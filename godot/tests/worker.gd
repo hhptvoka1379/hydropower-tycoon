@@ -22,6 +22,8 @@ func _ready() -> void:
 
 func _go() -> void:
 	await wait(0.5)
+	var st: Vector2 = m.land.spot("start")      # by the first jam: it walks in straight lines, and the gathering is not on its way
+	m.pos = Vector3(st.x, m.land.height(st.x, st.y), st.y)
 	await job.call(self)
 	done.emit()
 

@@ -101,7 +101,7 @@ func _ready() -> void:
 	solid = Solid.new()
 	solid.land = land
 	add_child(solid)
-	solid.wall(place.buildings, [place.satchel, place.mill_wheel])
+	solid.wall(place.buildings, [place.satchel, place.mill_wheel, place.buildings.litter])
 	solid.bed(place.mill_wheel.position)
 	solid.beds(place.sites)
 	player = Player.new()
@@ -157,9 +157,10 @@ func _ready() -> void:
 		sound[s] = a
 	sound.stream.play()
 	sound.rush.play()
-	var st: Vector2 = land.spot("start")
+	var begun: bool = tale.has("work") or tale.beyond      # before that you come upon the first gathering
+	var st: Vector2 = land.spot("start") if begun else land.spot("crossing") + Vector2(4.6, 0.6)
 	pos = Vector3(st.x, land.height(st.x, st.y), st.y)
-	yaw = 0.36
+	yaw = 0.36 if begun else PI * 0.5
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	for p: String in PARTS:
@@ -345,12 +346,11 @@ func use() -> void:
 	if ask("tool", [target_kind, target, hands.current(), hit_at]) or ask("use", [target_kind, target]):
 		hands.use()
 		return
-	if target_kind in ["bram", "tomas", "pike"]:
+	if target_kind in ["bram", "pike"]:
 		tale.tell("met", {who = target_kind})
 	match target_kind:
 		"satchel", "stall", "pike": _pike()
 		"bram", "horse": crew.ask_bram()
-		"tomas": place.tomas.say("No water, no hay. But loose it all at once and you’ll drown my meadow instead.")
 		"lad": crew.ask_lad(place.lads.find(target))
 		"loose": _loose(target)
 		_:
@@ -489,7 +489,6 @@ func _timber(dt: float) -> void:
 			tale.tell("finished", {jam = _number(s.i)})
 			if s.i == 0:
 				_mark("finished")
-				place.tomas.say("That’s the last of it out! Hark at that wheel!", 7.0)
 
 func _whose(b: RigidBody3D, wet: Dictionary) -> void:
 	for p: Dictionary in b.get_meta("parts"):
@@ -606,8 +605,6 @@ func _follow(out: Dictionary) -> void:
 		lost = 5.0
 		tale.tell("flood", {jam = n})
 		site.jam.load = 0.0
-		if site.i == 0:
-			place.tomas.say("My meadow’s under water! You’ll shore that bank with me, now!", 7.0)
 
 func shout(words: String) -> void:
 	if ask("shout", [words]):
@@ -646,7 +643,6 @@ func shout(words: String) -> void:
 			for f in [place.tomas, place.pike, place.bram] + place.lads:
 				if heard.call(f):
 					f.turn_to(pos)
-			if heard.call(place.tomas): place.tomas.say("And to you.")
 			if heard.call(place.pike): place.pike.say("Good day! Come and look.")
 		"Pull!":
 			if heard.call(place.bram):
@@ -665,18 +661,11 @@ func _water(dt: float) -> void:
 		tale.tell("running", {jam = _number(s.i)})
 		if s.i == 0:
 			_mark("running")
-			place.tomas.say("She’s running! She’s running!", 6.0)
 	tale.jam = _number(place.here)
 	var heard := 0.0
 	for s: Node3D in place.sites:
 		heard = maxf(heard, s.rush * (1.0 - smoothstep(60.0, 170.0, s.at.distance_to(Vector2(pos.x, pos.z)))))
 	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(heard)), 1.0 - exp(-dt * 2.0))
-	var first: Node3D = place.sites[0]
-	if first.jam.load > first.jam.ditches * 0.65 and not first.warned:
-		first.warned = true
-		place.tomas.say("The ditches! She’s running high! Go easy up there!", 5.0)
-	elif first.jam.load < 0.1:
-		first.warned = false
 	if lost > 0.0:             # the rest of the day goes while you shore up a bank
 		var go := minf(lost, dt * 1.2)
 		lost -= go

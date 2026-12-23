@@ -29,6 +29,14 @@ enum {PASTURE, MEADOW, BOG, DRY, BARLEY, WHEAT, FALLOW, WOOD, YARD, WITHY}
 const COVER := {meadow = MEADOW, bog = BOG, dry = DRY, barley = BARLEY, wheat = WHEAT, fallow = FALLOW, oakwood = WOOD, deepwood = WOOD, alders = WOOD, withies = WITHY, orchard = MEADOW, yard = YARD}
 
 static var sheet := "res://layout.json"      # which valley: far.gd names another before the world is built again
+static var ahead := {}                         # what `bake_ahead` worked out while you walked there
+
+var source := ""             # the sheet this one was read from
+var beyond := false          # the valley over the hill
+var extra := 0.0             # how much further off the banks are than the first river's
+var edge := EDGE             # as far as you can walk here
+var _hill := [25.0, 15.0]    # how high the sides stand, and how much that wanders
+var _foot := 13.0            # how far off the river they start to rise
 
 var layout: Dictionary
 var noise := FastNoiseLite.new()
@@ -59,15 +67,17 @@ var gates: Array[Transform3D] = []
 var stiles: Array[Transform3D] = []
 var stones: Array[Transform3D] = []
 var _plain: StandardMaterial3D
-var thickets := []                  # [mesh, where, which side of it the gap is not]
+var thickets := []                  # [-, where, which side of it the gap is not], told by scripts/thicket.gd
 var clear := []                     # [middle, radius] kept free of trees
 
 var _kept := {}                     # what is slow to work out, by name, kept on disk from one launch to the next
 var _stamp := ""                    # what it was worked out from
 var _fresh := false
 
-func _init() -> void:
-	layout = JSON.parse_string(FileAccess.get_file_as_string(sheet))
+func _init(path := sheet) -> void:
+	source = path
+	layout = JSON.parse_string(FileAccess.get_file_as_string(source))
+	_own()
 	pool_y = layout.stream.pool
 	low_y = layout.stream.trickle
 	_site = layout.jam[1]
@@ -93,20 +103,48 @@ func _init() -> void:
 	for i in layout.pools.size():
 		layout.pools[i][3] = b[7][i]
 
+## What the sheet says of this valley's own shape. The first one says nothing and has the old numbers.
+func _own() -> void:
+	beyond = layout.get("beyond", false)
+	extra = float(layout.stream.bank_half) - 8.0
+	_hill = layout.get("hill", _hill)
+	_foot = layout.get("plain", _foot)
+	if layout.has("edge"):
+		var e: Array = layout.edge
+		edge = Rect2(e[0], e[1], e[2], e[3])
+
+## The slow part of another valley, on a thread, so that it is there when the world is built from that sheet.
+static func bake_ahead(path: String) -> void:
+	var l: Node3D = load("res://scripts/land.gd").new(path)
+	if "--bare" not in OS.get_cmdline_user_args():
+		l._plan()
+		l._once("tiles", l._tiles)
+		for t: Array in l.trees:
+			l._once(t[0], l._tree.bind(t[0], t[0].hash() % 1000))
+	var all: Dictionary = l._kept
+	l._keep()
+	all.source = path
+	ahead = all
+	l.free()
+
 func spot(name_: String) -> Vector2:
 	return Vector2(layout[name_][0], layout[name_][1])
 
 # ---- kept from last time ----
 
 func _file() -> String:
-	return "user://valley-%s.bin" % sheet.get_file().get_basename()
+	return "user://valley-%s.bin" % source.get_file().get_basename()
 
 ## Anything kept is thrown away when this script, the sheet or Godot changes. Nothing is kept if they cannot be read.
 func _recall() -> void:
+	if ahead.get("source") == source:
+		_kept = ahead
+		ahead = {}
+		return
 	var code := FileAccess.get_file_as_string("res://scripts/land.gd")
 	if code.is_empty():
 		return
-	_stamp = (code + FileAccess.get_file_as_string(sheet) + str(Engine.get_version_info())).md5_text()
+	_stamp = (code + FileAccess.get_file_as_string(source) + str(Engine.get_version_info())).md5_text()
 	if not FileAccess.file_exists(_file()):
 		return
 	var f := FileAccess.open_compressed(_file(), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
@@ -158,7 +196,7 @@ func height(x: float, z: float) -> float:
 	var v := z - Z0
 	if u < 0.0 or v < 0.0 or u >= W - 1 or v >= D - 1:
 		return _lie(x, z, cx(z), fall(z))
-	if z > _site - 5.0 and z < _site + 10.0 and absf(x) < 9.5:      # the first jam's layout was picked on this exact ground
+	if not beyond and z > _site - 5.0 and z < _site + 10.0 and absf(x) < 9.5:      # the first jam's layout was picked on this exact ground
 		return _lie(x, z, cx(z), 0.0)
 	var i := int(u)
 	var j := int(v)
@@ -198,31 +236,31 @@ func _lie(x: float, z: float, mid: float, up: float) -> float:
 	var d := absf(side)
 	var n := noise.get_noise_2d(x, z) * 0.5 + 0.5
 	var y := lerpf(s.bed + n * 0.14, 0.0, smoothstep(s.bed_half, s.bank_half, d))
-	if d < 6.8:
+	if d < 6.8 + extra:
 		var away := INF
 		for j: Array in layout.jams:
 			away = minf(away, absf(z - j[1] - 3.0))
-		var bars := smoothstep(8.0, 17.0, away) * (1.0 - smoothstep(4.5, 6.8, d))
+		var bars := smoothstep(8.0, 17.0, away) * (1.0 - smoothstep(4.5 + extra, 6.8 + extra, d))
 		if bars > 0.0:      # clear of the jams the bed is all bars, with one thread of water wandering through
 			var thread := smoothstep(0.8, 3.6, absf(side - sin(z * 0.09 + 1.0) * 3.0))
 			y += bars * thread * (0.2 + maxf(0.0, noise.get_noise_2d(x * 1.8, z * 0.7 + 70.0)) * 0.3)
-			y = minf(y, lerpf(BAR, y, smoothstep(4.4, 5.6, d)))
+			y = minf(y, lerpf(BAR, y, smoothstep(4.4 + extra, 5.6 + extra, d)))
 	else:
-		var hill := 25.0 + 15.0 * noise.get_noise_2d(x * 0.1 + 300.0, z * 0.1)
-		var u := maxf(d - 13.0, 0.0)
-		y += hill * (1.0 - exp(-u * u * 0.00068 / 25.0)) + n * 0.5 * smoothstep(8.0, 16.0, d)
-		if side < 0.0 and d < 34.0:      # the meadow edge above each jam lies low and drowns
+		var hill: float = _hill[0] + _hill[1] * noise.get_noise_2d(x * 0.1 + 300.0, z * 0.1)
+		var u := maxf(d - _foot, 0.0)
+		y += hill * (1.0 - exp(-u * u * 0.00068 / 25.0)) + n * 0.5 * smoothstep(8.0 + extra, 16.0 + extra, d)
+		if side < 0.0 and d < 34.0 + extra:      # the meadow edge above each jam lies low and drowns
 			for j: Array in layout.jams:
 				var above: float = j[1] - z
 				if above > 6.0 and above < 62.0:
-					y -= 0.62 * smoothstep(6.8, 9.6, d) * (1.0 - smoothstep(17.0, 33.0, d + n * 8.0)) * smoothstep(6.0, 16.0, above) * (1.0 - smoothstep(36.0, 62.0, above))
-	if x > 236.0:           # over the hill the land goes down again, to a bigger river
+					y -= 0.62 * smoothstep(6.8 + extra, 9.6 + extra, d) * (1.0 - smoothstep(17.0 + extra, 33.0 + extra, d + n * 8.0)) * smoothstep(6.0, 16.0, above) * (1.0 - smoothstep(36.0, 62.0, above))
+	if x > 236.0 and not beyond:           # over the hill the land goes down again, to a bigger river
 		return lerpf(y + up, 6.0, maxf(smoothstep(236.0, 420.0, x), smoothstep(276.0, 326.0, x)))      # steep past the gate, to see it over the brow
 	return y + up
 
 ## The middle of that second river, only ever seen from the gate on the hill.
 func far_cx(z: float) -> float:
-	return 505.0 + 20.0 * sin(z * 0.011)
+	return (9000.0 if beyond else 505.0) + 20.0 * sin(z * 0.011)      # none to be seen once you are there
 
 ## Half its breadth. The great jam holds it back, so above that it has spread over the meadows.
 func far_half(z: float) -> float:
@@ -329,7 +367,7 @@ func _shelves() -> void:
 		for z in range(int(c.y) - wide, int(c.y) + wide + 1):
 			for x in range(int(c.x) - wide, int(c.x) + wide + 1):
 				var t := 1.0 - smoothstep(r, r * soft, Vector2(x, z).distance_to(c))
-				if t > 0.0 and absf(x - cx(z)) > 8.0:
+				if t > 0.0 and absf(x - cx(z)) > 8.0 + extra:
 					var k := (z - Z0) * W + x - X0
 					high[k] = lerpf(high[k], y, t)
 
@@ -379,7 +417,7 @@ func _stamp_line(l: Dictionary) -> void:
 		var x := X0 + k % W
 		var z := Z0 + k / W
 		var ends := smoothstep(5.0, 28.0, minf(i, line.size() - 1 - i))
-		var dry := smoothstep(7.5, 9.5, absf(x - cx(z)))      # ways and drains leave the river itself alone
+		var dry := smoothstep(7.5 + extra, 9.5 + extra, absf(x - cx(z)))      # ways and drains leave the river itself alone
 		match l.kind:
 			"ditch" when l.has("bed"):       # cut right through the bank, falling evenly from the river to its far end
 				var to: float = fall(z) + lerpf(l.bed[0], l.bed[1], i / (line.size() - 1.0))
@@ -409,7 +447,7 @@ func _dig() -> void:
 				var k := (z - Z0) * W + x - X0
 				high[k] = lerpf(p[3] - minf(0.8, r * 0.2), maxf(high[k], p[3] + 0.06), smoothstep(0.35, 1.0, d)) if d < 1.0 else maxf(high[k], p[3] + 0.06 * (1.6 - minf(d, 1.6)))
 	var m := spot("mill")
-	for z in range(int(m.y) - 4, int(m.y) + 5):
+	for z in range(int(m.y) - 4, int(m.y) + (-4 if beyond else 5)):      # no mill over the hill
 		for x in range(int(cx(z)) - 9, int(cx(z)) - 3):
 			var k := (z - Z0) * W + x - X0
 			high[k] = minf(high[k], lerpf(-1.55, 0.35, smoothstep(6.9, 8.2, cx(z) - x)))
@@ -441,9 +479,9 @@ func _paint_row(j: int) -> void:
 		var mud := 0.0
 		var pebbles := 0.0
 		var soil := 0.0
-		if d < 14.0:
+		if d < 14.0 + extra:
 			mud = 1.0 - smoothstep(-0.5, 0.02, y + n * 0.25)
-			if d < 6.5:
+			if d < 6.5 + extra:
 				pebbles = smoothstep(-0.05, 0.3, noise.get_noise_2d(x * 1.8, z * 0.7 + 70.0)) * 0.8 + 0.12
 		match kind:
 			BOG, WITHY: mud = maxf(mud, 0.36 + n * 0.5 + (0.4 if y < -0.12 else 0.0))
@@ -454,7 +492,7 @@ func _paint_row(j: int) -> void:
 			BARLEY: soil = 0.62 + n * 0.25
 			WHEAT: soil = 0.42 + n * 0.3
 			FALLOW: soil = 1.0
-		if i > 0 and i < W - 1 and j > 0 and j < D - 1 and d > 13.0:
+		if i > 0 and i < W - 1 and j > 0 and j < D - 1 and d > 13.0 + extra:
 			var steep := Vector2(high[k + 1] - high[k - 1], high[k + W] - high[k - W]).length() * 0.5
 			mud = maxf(mud, smoothstep(0.65, 1.25, steep) * 0.8)
 		s[i * 4] = int(clampf(mud, 0.0, 1.0) * 255.0)
@@ -524,6 +562,18 @@ static func _weave(across: int, down: int) -> PackedInt32Array:
 			out.append_array([k, k + 1, k + across + 1, k, k + across + 1, k + across])
 	return out
 
+func _tiles() -> Array:
+	var across := (W - 1) / TILE
+	var all := []
+	all.resize(across * ((D - 1) / TILE))
+	var build := func(k: int) -> void:
+		var made := []
+		for step: int in STEPS:
+			made.append(_tile(X0 + k % across * TILE, Z0 + k / across * TILE, step))
+		all[k] = made
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(build, all.size(), -1, true))
+	return all
+
 func _ground() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scripts/ground.gdshader")
@@ -536,16 +586,7 @@ func _ground() -> void:
 	m.set_shader_parameter("from", Vector2(X0, Z0))
 	m.set_shader_parameter("size", Vector2(W, D))
 	var across := (W - 1) / TILE
-	var tiles: Array = _once("tiles", func() -> Array:
-		var all := []
-		all.resize(across * ((D - 1) / TILE))
-		var build := func(k: int) -> void:
-			var made := []
-			for step: int in STEPS:
-				made.append(_tile(X0 + k % across * TILE, Z0 + k / across * TILE, step))
-			all[k] = made
-		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(build, all.size(), -1, true))
-		return all)
+	var tiles: Array = _once("tiles", _tiles)
 	for i in STEPS.size():
 		var side: int = TILE / STEPS[i] + 3
 		var index := _weave(side, side)
@@ -622,11 +663,11 @@ func _water() -> void:
 	for i in jams.size():
 		var z: float = jams[i][1]
 		var top: float = falls[i][0] if i < falls.size() else float(Z0)
-		var still := _ribbon(top, z, 84.0 if i in [0, 2] else 34.0, _still, flat)
+		var still := _ribbon(top, z, (84.0 if i in [0, 2] else 34.0) + extra, _still, flat)
 		if i == 0:      # wide enough for the channels it fills
-			_sheets.append([still, _ribbon(z, Z0 + D - 1, 34.0, _running, flat)])
+			_sheets.append([still, _ribbon(z, Z0 + D - 1, 34.0 + extra, _running, flat)])
 		else:
-			_sheets.append([still, _ribbon(z, falls[i - 1][1], 8.0, _running, fall)])
+			_sheets.append([still, _ribbon(z, falls[i - 1][1], 8.0 + extra, _running, fall)])
 	pool = _sheets[0][0]
 	low = _sheets[0][1]
 	var v := PackedVector3Array()
@@ -760,7 +801,7 @@ func _come_back() -> void:
 
 ## Where you need to see and work, the growth stays low.
 func _trodden(x: float, z: float) -> bool:
-	return x > cx(z) + 4.0 and x < cx(z) + 25.0 and z > -8.0 and z < 23.0
+	return x > cx(z) + 4.0 + extra and x < cx(z) + 25.0 + extra and z > -8.0 and z < 23.0
 
 func _free(x: float, z: float, room: float) -> bool:
 	for a in 5:
@@ -785,6 +826,13 @@ func _wild(kinds: Array, r: RandomNumberGenerator) -> String:
 func _plan() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 11
+	var mix: Dictionary = layout.get("trees", {})       # which trees grow here: by the water, in the grass, round the edge
+	for c: Array in layout.get("clear", []):
+		clear.append([Vector2(c[0], c[1]), c[2]])
+	for w: Array in layout.get("rows", []):             # [kind, metres apart, points]: trees planted in a line
+		var line := curve(w[2])
+		for i in range(0, line.size(), int(w[1])):
+			_tree_at(w[0], line[i].x, line[i].y, 1.0, r)
 	var oak := spot("oak")
 	trees.append(["great", Vector3(oak.x, height(oak.x, oak.y) - 0.2, oak.y), 1.2, 1.0])
 	clear.append([oak, 42.0])
@@ -799,11 +847,11 @@ func _plan() -> void:
 		var z := -590.0
 		while z < 342.0:
 			z += r.randf_range(4.5, 13.0)
-			var x: float = cx(z) + side * r.randf_range(9.2, 13.5)
-			var kind := cover[_cell(cx(z) + side * 20.0, z)]
+			var x: float = cx(z) + side * (r.randf_range(9.2, 13.5) + extra)
+			var kind := cover[_cell(cx(z) + side * (20.0 + extra), z)]
 			if not _free(x, z, 1.6) or r.randf() < 0.18:
 				continue
-			_tree_at("pollard" if kind in [DRY, BOG, MEADOW, WITHY] and r.randf() < 0.8 else _wild(["alder", "alder", "withy", "thorn", "pollard"], r), x, z, 1.0, r)
+			_tree_at("pollard" if kind in [DRY, BOG, MEADOW, WITHY] and r.randf() < 0.8 else _wild(mix.get("bank", ["alder", "alder", "withy", "thorn", "pollard"]), r), x, z, 1.0, r)
 	for a: Dictionary in layout.areas:
 		if a.kind in ["oakwood", "deepwood", "alders", "withies", "orchard"]:
 			_wood(a, r)
@@ -818,20 +866,20 @@ func _plan() -> void:
 		var p := Vector2((-1.0 if r.randf() < 0.5 else 1.0) * r.randf_range(258, 297), lerpf(Z0 + 2, Z0 + D - 3, u))
 		if r.randf() < 0.28:
 			p = Vector2(r.randf_range(-260, 260), r.randf_range(Z0 + 2, Z0 + 28) if r.randf() < 0.5 else r.randf_range(328, 349))
-		if absf(p.x - cx(p.y)) > 10.0 and _free(p.x, p.y, 1.8):
-			_tree_at(_wild(["oak", "elm", "ash", "thorn"], r), p.x, p.y, 1.0, r)
+		if absf(p.x - cx(p.y)) > 10.0 + extra and _free(p.x, p.y, 1.8):
+			_tree_at(_wild(mix.get("belt", ["oak", "elm", "ash", "thorn"]), r), p.x, p.y, 1.0, r)
 	for i in 210:      # odd trees left standing in the grass
 		var p := Vector2(r.randf_range(-250, 250), r.randf_range(-570, 320))
-		if absf(p.x - cx(p.y)) > 24.0 and cover[_cell(p.x, p.y)] == PASTURE and _free(p.x, p.y, 2.0):
-			_tree_at(_wild(["thorn", "thorn", "thorn", "ash", "oak", "elm"], r), p.x, p.y, r.randf_range(0.8, 1.15), r)
+		if absf(p.x - cx(p.y)) > 24.0 + extra and cover[_cell(p.x, p.y)] == PASTURE and _free(p.x, p.y, 2.0):
+			_tree_at(_wild(mix.get("field", ["thorn", "thorn", "thorn", "ash", "oak", "elm"]), r), p.x, p.y, r.randf_range(0.8, 1.15), r)
 	var c := spot("church")
 	for p: Vector2 in [Vector2(-12, 7), Vector2(11, -9), Vector2(12, 11)]:
 		_tree_at("yew", c.x + p.x, c.y + p.y, 1.0, r)
-	for i in 60:       # along the river over the hill
+	for i in (0 if beyond else 60):       # along the river over the hill
 		var z := r.randf_range(-220.0, 420.0)
 		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (far_half(z) + 4.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
+	r.state = 1431816941660058727      # the stones keep their places in the river, whatever is planted: floating timber is checked against them
 	_stones(r)
-	_thickets()
 
 ## Hedges and bare places that came later. By themselves and last, so that nothing planted before stands anywhere else.
 func _plan_late() -> void:
@@ -864,7 +912,7 @@ func _wood(a: Dictionary, r: RandomNumberGenerator) -> void:
 	for j in int(box.size.y / gap):
 		for i in int(box.size.x / gap):
 			var p := box.position + Vector2(i + 0.5 + r.randf_range(-loose, loose), j + 0.5 + r.randf_range(-loose, loose)) * gap
-			if not Geometry2D.is_point_in_polygon(_stray(a, p.x, p.y), ring) or absf(p.x - cx(p.y)) < 10.0 or not _free(p.x, p.y, 1.5 if gap > 3.0 else 0.8):
+			if not Geometry2D.is_point_in_polygon(_stray(a, p.x, p.y), ring) or absf(p.x - cx(p.y)) < 10.0 + extra or not _free(p.x, p.y, 1.5 if gap > 3.0 else 0.8):
 				continue
 			var kind: String = {oakwood = _wild(["oak", "oak", "ash", "elm", "withy", "thorn"], r), deepwood = _wild(["oak", "elm", "ash", "alder", "withy", "withy", "thorn"], r), alders = _wild(["alder", "alder", "withy"], r), withies = "withy", orchard = "apple"}[a.kind]
 			_tree_at(kind, p.x, p.y, 0.8 if a.kind == "withies" else 1.0, r)
@@ -881,7 +929,7 @@ func _hedge(points: Array, r: RandomNumberGenerator) -> void:
 			var p := line[i] + dir * walked
 			walked += 2.0
 			var worn := maxi(way[_cell(p.x, p.y)], maxi(way[_cell(p.x + dir.x, p.y + dir.y)], way[_cell(p.x - dir.x, p.y - dir.y)]))
-			if worn > 60 or absf(p.x - cx(p.y)) < 6.2:
+			if worn > 60 or absf(p.x - cx(p.y)) < 6.2 + extra:
 				gap.append(p)
 				continue
 			if not gap.is_empty():
@@ -895,7 +943,7 @@ func _hedge(points: Array, r: RandomNumberGenerator) -> void:
 
 func _gap(gap: Array[Vector2], dir: Vector2) -> void:
 	var p := (gap[0] + gap[-1]) * 0.5
-	if gap.size() > 5 or absf(p.x - cx(p.y)) < 12.0:
+	if gap.size() > 5 or absf(p.x - cx(p.y)) < 12.0 + extra:
 		return
 	var at := Transform3D(Basis(Vector3.UP, atan2(-dir.y, dir.x)), Vector3(p.x, height(p.x, p.y), p.y))
 	if gap.size() > 2:
@@ -905,7 +953,7 @@ func _gap(gap: Array[Vector2], dir: Vector2) -> void:
 
 func _stones(r: RandomNumberGenerator) -> void:
 	var f := spot("ford")
-	for i in 14:       # stepping stones, a stride apart, standing just clear of the trickle
+	for i in (0 if beyond else 14):       # stepping stones, a stride apart, standing just clear of the trickle
 		var x := f.x - 7.6 + i * 1.12
 		var z := f.y + sin(i * 1.7) * 0.22
 		var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.95, 0.8, 0.85) * r.randf_range(0.92, 1.1))
@@ -915,19 +963,19 @@ func _stones(r: RandomNumberGenerator) -> void:
 		stones.append(Transform3D(b, Vector3(x, y, z)))
 	for i in 420:
 		var z := r.randf_range(-580.0, 330.0)
-		var x := cx(z) + r.randf_range(-8.5, 8.5)
+		var x := cx(z) + r.randf_range(-8.5 - extra, 8.5 + extra)
 		var size := r.randf_range(0.25, 0.9)
 		if layout.jams.any(func(j: Array) -> bool: return absf(z - j[1]) < 9.0) or absf(z - f.y) < 4.0 or absf(z - layout.mill[1]) < 6.0 or absf(z - layout.bridge[1]) < 4.0:
 			continue
 		var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(size, size * r.randf_range(0.4, 0.7), size * r.randf_range(0.7, 1.1)))
 		var y := height(x, z) + size * 0.05
-		if absf(x - cx(z)) < 6.0:
+		if absf(x - cx(z)) < 6.0 + extra:
 			y = minf(y, fall(z) + AWASH - b.y.y * 0.5)
 		stones.append(Transform3D(b, Vector3(x, y, z)))
 	for i in 60:       # a few big ones out in the grass
 		var x := r.randf_range(-250, 250)
 		var z := r.randf_range(-570, 320)
-		if cover[_cell(x, z)] in [PASTURE, WOOD] and absf(x - cx(z)) > 20.0 and _free(x, z, 1.5):
+		if cover[_cell(x, z)] in [PASTURE, WOOD] and absf(x - cx(z)) > 20.0 + extra and _free(x, z, 1.5):
 			stones.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(1.5, 1.0, 1.2) * r.randf_range(0.5, 1.3)), Vector3(x, height(x, z), z)))
 
 ## A jam in one piece, for seeing from far off. site.gd shows it until you are near.
@@ -957,42 +1005,6 @@ func plain() -> StandardMaterial3D:
 		_plain.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
 		_plain.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return _plain
-
-## What has grown and fallen across the old way to the second jam. A person can squeeze by; a horse cannot.
-## Each is a piece by itself, in the order of `layout.thickets`, so a later job can clear them one at a time.
-func _thickets() -> void:
-	var way_in: PackedVector2Array
-	for l: Dictionary in layout.lines:
-		if l.kind == "overgrown":
-			way_in = curve(l.points)
-	for i in layout.thickets.size():
-		var t := Vector2(layout.thickets[i][0], layout.thickets[i][1])
-		var k := 0
-		for j in way_in.size():
-			if way_in[j].distance_squared_to(t) < way_in[k].distance_squared_to(t):
-				k = j
-		var dir := (way_in[mini(k + 1, way_in.size() - 1)] - way_in[maxi(k - 1, 0)]).normalized()
-		var side := 1.0 if i % 2 else -1.0
-		var p := way_in[k] + dir.orthogonal() * side * 0.75
-		var at := Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y)), Vector3(p.x, height(p.x, p.y) - 0.1, p.y))
-		var r := RandomNumberGenerator.new()
-		r.seed = 60 + i
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		var c := PackedColorArray()
-		for b in 40:            # arching bramble stems either side of the one gap
-			var mid := 0.0 if b < 26 else -side * 3.1
-			var half := 1.15 if b < 26 else 0.65
-			var foot := Vector3(mid + r.randf_range(-half, half), 0, r.randf_range(-0.9, 0.9))
-			var top := foot + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0.8, 1.5), r.randf_range(-0.5, 0.5))
-			var tip := Vector3(clampf(top.x + r.randf_range(-0.9, 0.9), mid - half - 0.3, mid + half + 0.3), r.randf_range(0.2, 0.9), top.z + r.randf_range(-0.8, 0.8))
-			_limb(v, n, c, foot, top, 0.018, 0.013, 3, Color(0.42, 0.27, 0.22))
-			_limb(v, n, c, top, tip, 0.013, 0.006, 3, Color(0.42, 0.3, 0.2))
-			for q in 11:
-				var u := r.randf()
-				_leaf(v, n, c, (foot.lerp(top, u * 2.0) if u < 0.5 else top.lerp(tip, u * 2.0 - 1.0)) + Vector3(0, r.randf_range(-0.1, 0.1), 0), Vector3(r.randf_range(-1, 1), 1, r.randf_range(-1, 1)), r.randf_range(0.08, 0.15), r, Color(0.37, 0.5, 0.2).lerp(Color(0.52, 0.44, 0.2), r.randf() * r.randf()))
-		_limb(v, n, c, Vector3(-side * 1.6 - 2.2, 0.16, -0.4), Vector3(-side * 1.6 + 2.2, 0.26, 0.5), 0.17, 0.11, 7, Color(0.38, 0.33, 0.27))      # a bough down across it all
-		thickets.append([Shape.surface(v, n, c), at, side])
 
 ## Everything of the land's that you cannot walk through, gathered into one shape for each square of ground.
 ## Buildings are not here: solid.gd takes those from their own meshes.
@@ -1030,14 +1042,9 @@ func solids() -> Array:
 		s.backface_collision = true
 		s.set_faces(squares[key])
 		out.append({shape = s, transform = Transform3D.IDENTITY})
-	for t: Array in thickets:       # one each, because these are meant to be cleared away
-		for b: Array in [[0.0, 2.9], [-t[2] * 3.1, 1.6]]:
-			var s := BoxShape3D.new()
-			s.size = Vector3(b[1], 1.5, 1.3)
-			out.append({shape = s, transform = t[1] * Transform3D(Basis(), Vector3(b[0], 0.75, 0))})
 	for way_: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:     # the end of the world, inside the outer woods
 		var wall := WorldBoundaryShape3D.new()
-		var at := Vector3(EDGE.position.x if way_.x < 0 else EDGE.end.x, 0, EDGE.position.y if way_.z < 0 else EDGE.end.y)
+		var at := Vector3(edge.position.x if way_.x < 0 else edge.end.x, 0, edge.position.y if way_.z < 0 else edge.end.y)
 		wall.plane = Plane(-way_, (-way_).dot(at))
 		out.append({shape = wall, transform = Transform3D.IDENTITY})
 	return out
@@ -1174,6 +1181,8 @@ const KINDS := {
 	yew = {tall = 6.0, girth = 0.5, spread = 0.85, bark = Color(0.45, 0.30, 0.22), leaf = [Color(0.16, 0.29, 0.15), Color(0.21, 0.35, 0.16)], size = 0.27, sprays = 11},
 	pollard = {tall = 2.3, girth = 0.36, spread = 0.0, bark = Color(0.47, 0.42, 0.34), leaf = [Color(0.67, 0.78, 0.40), Color(0.56, 0.70, 0.33)], size = 0.13, sprays = 10, slim = 0.4},
 	withy = {tall = 0.2, girth = 0.0, spread = 0.0, bark = Color(0.68, 0.55, 0.26), leaf = [Color(0.61, 0.74, 0.34), Color(0.51, 0.65, 0.27)], size = 0.1, sprays = 9, slim = 0.4},
+	willow = {tall = 7.0, girth = 0.45, spread = 1.15, bark = Color(0.42, 0.37, 0.29), leaf = [Color(0.72, 0.8, 0.5), Color(0.6, 0.72, 0.4)], size = 0.16, sprays = 3, slim = 0.35, weep = true},
+	poplar = {tall = 15.0, girth = 0.3, spread = 0.25, bark = Color(0.52, 0.5, 0.42), leaf = [Color(0.5, 0.66, 0.24), Color(0.38, 0.55, 0.2)], size = 0.2, sprays = 8, spire = true},
 }
 
 func _grow(limbs: Array, tips: Array, a: Vector3, dir: Vector3, length: float, thick: float, depth: int, spread: float, r: RandomNumberGenerator) -> void:
@@ -1211,6 +1220,32 @@ func dead_tree(tall: float, girth: float, seed_: int, boughs: Array) -> ArrayMes
 			boughs.append(l[1])
 	return Shape.surface(v, n, c)
 
+## A poplar: one straight stem, and short boughs that all go up beside it.
+func _spire(limbs: Array, tips: Array, k: Dictionary, r: RandomNumberGenerator) -> void:
+	var top := Vector3(r.randf_range(-0.2, 0.2), k.tall, r.randf_range(-0.2, 0.2))
+	limbs.append([Vector3.ZERO, top * 0.6, k.girth, k.girth * 0.5, 3])
+	limbs.append([top * 0.6, top, k.girth * 0.5, 0.02, 3])
+	for i in 30:
+		var t := lerpf(0.14, 0.93, i / 29.0)
+		var out := Vector3(cos(i * 2.4), 0, sin(i * 2.4))
+		var long := lerpf(3.2, 1.2, t) * r.randf_range(0.8, 1.2)
+		var tip := top * t + (out * 0.34 + Vector3.UP).normalized() * long
+		limbs.append([top * t, tip, k.girth * 0.3 * (1.0 - t * 0.6), 0.015, 2])
+		tips.append(top * t + (tip - top * t) * 0.6)
+		tips.append(tip)
+
+## A willow: whips that hang from the ends of the boughs.
+func _weep(limbs: Array, tips: Array, r: RandomNumberGenerator) -> void:
+	var hung := []
+	for i in range(0, tips.size(), 2):
+		var a: Vector3 = tips[i]
+		var b := a + Vector3(a.x * 0.18 + r.randf_range(-0.3, 0.3), -r.randf_range(1.4, 3.4), a.z * 0.18 + r.randf_range(-0.3, 0.3))
+		b.y = maxf(b.y, 0.9)
+		limbs.append([a, b, 0.012, 0.003, 1])
+		for t: float in [0.15, 0.32, 0.49, 0.66, 0.83, 1.0]:
+			hung.append(a.lerp(b, t))
+	tips.append_array(hung)
+
 ## The same tree three times: whole, then with the twigs left off, then the boughs, and each time fewer, larger sprays.
 ## Then once more to throw its shadow: fewer sprays still, as the light comes through between their leaves.
 ## Each look is [corners, normals, colours, uv], for `_cut`.
@@ -1220,8 +1255,12 @@ func _tree(kind: String, seed_: int) -> Array:
 	r.seed = seed_
 	var limbs := []
 	var tips := []
-	if k.spread > 0.0:
+	if k.has("spire"):
+		_spire(limbs, tips, k, r)
+	elif k.spread > 0.0:
 		_grow(limbs, tips, Vector3.ZERO, Vector3(r.randf_range(-0.06, 0.06), 1, r.randf_range(-0.06, 0.06)).normalized(), k.tall, k.girth, 3, k.spread, r)
+		if k.has("weep"):
+			_weep(limbs, tips, r)
 	else:              # cut back to a stump or a stool, with a head of straight rods
 		if k.girth > 0.0:
 			limbs.append([Vector3.ZERO, Vector3(0.1, k.tall * 0.8, 0), k.girth, k.girth * 0.85, 3])
@@ -1249,7 +1288,7 @@ func _tree(kind: String, seed_: int) -> Array:
 		for i in tips.size():
 			var each: int = [k.sprays, 3 if k.sprays > 4 else 1, int(i % (2 if k.sprays > 4 else 3) == 0), 3 if k.sprays > 4 else 1][look]
 			for s in each:
-				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35, 0.6][look]
+				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35, 0.6][look] * (0.25 if k.has("weep") else 1.0)
 				var tone: Color = k.leaf[0].lerp(k.leaf[1], r.randf() if kind not in ["thorn", "apple"] else float(r.randf() < 0.45))
 				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.2), 1.6, 3.9, 1.25][look], r, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), k.get("slim", 1.0), uv if look != 2 else null)
 		made.append([v, n, c, uv])
@@ -1394,18 +1433,11 @@ func _growth() -> void:
 	for s in stones:
 		grey.append(Color(0.52, 0.5, 0.44).darkened(r.randf() * 0.3))
 	_scatter(Shape.blob(0.2, 1), stones, grey, still, 50.0, 0.0, 130.0)
-	for t: Array in thickets:
-		var i := MeshInstance3D.new()
-		i.mesh = t[0]
-		i.transform = t[1]
-		i.material_override = bark
-		i.visibility_range_end = 90.0
-		add_child(i)
 	_grass = _paint("grass")
 	for k in SOWN.size():
 		var s: Array = SOWN[k]
 		tufts.append([_clump(s[0], s[1], s[2], s[3], s[4], s[5], k + 3), _clump(s[6], 1, s[2] * 2.6, s[3] * 1.7, 0, 0, k + 30)])
-	if not layout.get("beyond", false):
+	if not beyond:
 		_great_jam(still)
 
 ## What stops the river over the hill: from the gate a dark mark across the pale water, and too far off to tell.
@@ -1563,11 +1595,11 @@ func _sow(key: Vector2i, level: int, box: Array, parched: float, drowned: float)
 		var g := under * (1.2 + hue * 0.3)
 		var kind := 0
 		var size := 0.09 + tall * 0.15
-		var wet: bool = d < 15.0 and y - fall(z) < 0.12 - 0.02 * d
-		if d < 5.5 or (d < 9.0 and y - fall(z) < -0.72) or (land_ in [MEADOW, DRY] and y - fall(z) < -0.4):
+		var wet: bool = d < 15.0 + extra and y - fall(z) < 0.12 - 0.02 * (d - extra)
+		if d < 5.5 + extra or (d < 9.0 + extra and y - fall(z) < -0.72) or (land_ in [MEADOW, DRY] and y - fall(z) < -0.4):
 			continue
-		if (wet and d < 14.0 and n > -0.32 and not trodden) or (land_ in [BOG, WITHY] and luck < 0.42 * (1.0 - back * 0.85)):
-			if absf(z - _site) < 4.0 and d < 9.0:
+		if (wet and d < 14.0 + extra and n > -0.32 and not trodden) or (land_ in [BOG, WITHY] and luck < 0.42 * (1.0 - back * 0.85)):
+			if absf(z - _site) < 4.0 and d < 9.0 + extra:
 				continue
 			kind = 2
 			size = (0.75 + tall * 0.95) * (0.62 if land_ == BOG else 1.0)

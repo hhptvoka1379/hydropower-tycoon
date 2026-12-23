@@ -345,6 +345,28 @@ func _things() -> void:
 		stick.block(Vector3(-0.055 + i * 0.0105, 0.0042, 0.0052), Vector3(0.0024, 0.0082, 0.0032), Color(0.3, 0.215, 0.14), 0, Basis(Vector3.BACK, 0.12))
 	_thing("a tally stick, eleven days cut", stick, Vector3(0.026, -0.022, -0.052), Vector3(0.16, -0.06, -0.045), [Vector3(-0.32, 0.0, -1.02 + PI), Vector3(-0.07, 0, 1.72)])
 
+## How the purse is named: in pence while there are few, then in shillings.
+static func spoken(n: int) -> String:
+	if n < COUNT.size():
+		return COUNT[n]
+	if n < 24:
+		return _number(n) + " pence"
+	var s := n / 12
+	var d := n % 12
+	var out := _number(s) + " shillings"
+	if d == 0:
+		return out
+	return out + " and " + COUNT[d]
+
+static func _number(n: int) -> String:
+	const UNITS := ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+	const TENS := ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+	if n < 20:
+		return UNITS[n]
+	if n < 100:
+		return TENS[n / 10] + ("" if n % 10 == 0 else "-" + UNITS[n % 10])
+	return str(n)
+
 func buy(cost: int) -> bool:
 	if pence < cost:
 		return false
@@ -383,7 +405,7 @@ func step(dt: float) -> void:
 	mat.set_shader_parameter("day", lerpf(0.66, 1.0, smoothstep(0.2, 0.55, air.ambient_light_energy)) if air else 1.0)
 	for i in coins.size():
 		coins[i].visible = i < pence
-	things[0][1] = COUNT[pence]
+	things[0][1] = spoken(pence)
 	var n := nearest()
 	for i in things.size():
 		var it: Array = things[i]
