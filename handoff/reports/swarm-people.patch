@@ -1,0 +1,86 @@
+--- a/godot/scripts/buildings.gd
++++ b/godot/scripts/buildings.gd
+@@ -5,6 +5,7 @@
+ ## village is a handful of draw calls. solid.gd makes the same meshes solid.
+ 
+ const Shape := preload("res://scripts/shape.gd")
++const Pockets := preload("res://scripts/pockets.gd")
+ const STONE := Color(0.62, 0.58, 0.49)
+ const THATCH := Color(0.62, 0.51, 0.33)
+ const LIME := Color(0.87, 0.82, 0.7)
+@@ -752,8 +753,7 @@
+ 	satchel.position = Vector3(0.85, 1.28, 0.62)
+ 	n.add_child(satchel)
+ 	make_satchel(satchel)
+-	Shape.rod(n, Vector3(0.85, 1.94, 0.5), Vector3(0.73, 1.4, 0.62), 0.012, 0.012, Color(0.35, 0.21, 0.12), 4)
+-	Shape.rod(n, Vector3(0.85, 1.94, 0.5), Vector3(0.97, 1.4, 0.62), 0.012, 0.012, Color(0.35, 0.21, 0.12), 4)
++	Shape.rod(n, Vector3(0.85, 1.93, 0.5), Vector3(0.85, 2.33, 0.5), 0.008, 0.008, Color(0.2, 0.2, 0.21), 5)      # the hook
+ 	var tag := Shape.box(n, Vector3(0.2, 0.13, 0.008), Color(0.88, 0.82, 0.68), Vector3(0.85, 1.05, 0.79), Vector3(0, 0, 4))
+ 	tag.name = "tag"
+ 	Shape.words(n, "vi d.", 0.11, Color(0.14, 0.1, 0.08), Vector3(0.85, 1.05, 0.797))
+@@ -765,7 +765,4 @@
+ 	_body(n, "stall", b, Transform3D(Basis(), Vector3(0, 0.5, 0.35)))
+ 
+ static func make_satchel(n: Node3D) -> void:
+-	var hide := Color(0.44, 0.27, 0.15)
+-	Shape.box(n, Vector3(0.34, 0.27, 0.1), hide)
+-	Shape.box(n, Vector3(0.355, 0.17, 0.03), hide.darkened(0.15), Vector3(0, 0.055, 0.06), Vector3(-4, 0, 0))
+-	Shape.box(n, Vector3(0.05, 0.05, 0.02), Color(0.67, 0.55, 0.3), Vector3(0, -0.04, 0.075))
++	Pockets.hang(n)
+Only in b/godot/scripts: buildings.gd.orig
+--- a/godot/scripts/main.gd
++++ b/godot/scripts/main.gd
+@@ -399,11 +399,8 @@
+ func _carry() -> void:
+ 	var body: RigidBody3D = held.body
+ 	var tip: Vector3 = cam.to_local(body.to_global(held.at + Vector3(0, signf(held.at.y) * 0.1, 0)))
+-	var at := Vector3(0.24, -0.4, -0.57)
+-	if tip.z < -0.25:
+-		at = tip.limit_length(0.72)
+-	var wide := clampf(float(body.get_meta("r")) + 0.04, 0.15, 0.24)
+-	hands.empty([at + Vector3(-wide, -0.09, 0.03), Vector3(30, -40, 60), 0.7], [at + Vector3(wide, -0.09, 0.03), Vector3(30, 40, -60), 0.7])
++	var at := tip.limit_length(1.0) if tip.z < -0.25 else Vector3(0.24, -0.5, -0.8)
++	hands.carry(at, float(body.get_meta("r")), Haul.pace(drift.kg(body), drift.afloat(body)) < 0.6, cam.global_basis.inverse() * body.global_basis.y * -signf(held.at.y))
+ 
+ func _let_go() -> void:
+ 	if not held:
+@@ -744,7 +741,7 @@
+ 				_carry()
+ 			elif twine:
+ 				hands.empty([Vector3(-0.2, -0.27, -0.45), Vector3(20, -25, 40), 0.55], [Vector3(0.2, -0.24, -0.44), Vector3(20, 25, -60), 0.75])
+-			else:
++			elif not ask("grasp", []):
+ 				hands.hold()
+ 	hands.step(dt, clampf(speed / 2.5, 0.0, 1.5))
+ 	_water(dt)
+Only in b/godot/scripts: main.gd.orig
+--- a/godot/scripts/thicket.gd
++++ b/godot/scripts/thicket.gd
+@@ -600,7 +600,7 @@
+ 	m.player.position.z = lerpf(m.last_pos.z, m.player.position.z, 0.55)
+ 	gap = gap.limit_length(dt * 1.7)
+ 	end += Vector3(gap.x, 0, gap.y)
+-	end.y = move_toward(b[drag.end].y, _ground(end) + 0.55, dt * 1.5)
++	end.y = move_toward(b[drag.end].y, _ground(end) + 1.0, dt * 1.5)
+ 	var tail: Vector3 = b[other] - end
+ 	tail.y = 0.0
+ 	var far := Vector3(end.x, 0, end.z) + tail.normalized() * float(b.long)
+@@ -610,6 +610,18 @@
+ 	b.moved = true
+ 	b.left = b.heaves
+ 	_lay(b)
++
++## Your hands on the end of it. main.gd asks every frame that they hold nothing of its own.
++func grasp() -> bool:
++	if not drag:
++		return false
++	var b: Dictionary = spots[drag.i].bough
++	var end: Vector3 = b[drag.end]
++	var along: Vector3 = (b["b" if drag.end == "a" else "a"] - end).normalized()
++	var at: Vector3 = m.cam.to_local(end + along * 0.1)
++	at = at.limit_length(1.0) if at.z < -0.25 else Vector3(0.24, -0.5, -0.8)
++	m.hands.carry(at, b.fat, b.heaves > 3, m.cam.global_basis.inverse() * along)
++	return true
+ 
+ func _drop() -> void:
+ 	var i: int = drag.i
