@@ -69,6 +69,10 @@ func go(x: float, z: float, near := 0.5, run := false) -> bool:
 			since = t
 		elif t - since > 2.0:
 			var side := KEY_A if randf() < 0.5 else KEY_D
+			press(KEY_W, false)      # back out first: sideways alone does not get you out of a corner
+			await key(KEY_S, 0.4)
+			press(KEY_W, true)
+			t += 0.4
 			press(side, true)
 			await wait(0.8)
 			press(side, false)
