@@ -55,3 +55,24 @@ index 4a96551..d530647 100644
  	await shot("16-laid")
  	await w.go(9.6, 9.6)
  	await w.twine()
+diff --git a/godot/tests/worker.gd b/godot/tests/worker.gd
+index b9fcb85..353a43e 100644
+--- a/godot/tests/worker.gd
++++ b/godot/tests/worker.gd
+@@ -308,8 +308,6 @@ func whole(hire: bool) -> void:
+ 	while m.played < 2400.0 and not m.when.has("finished"):
+ 		var out := loose_in_stream()
+ 		balked = balked.filter(func(b: Variant) -> bool: return is_instance_valid(b))
+-		if out.all(func(b: RigidBody3D) -> bool: return b in balked):
+-			balked.clear()
+ 		out = out.filter(func(b: RigidBody3D) -> bool: return b not in balked)
+ 		out.sort_custom(func(b: RigidBody3D, c: RigidBody3D) -> bool: return b.global_position.distance_to(m.pos) < c.global_position.distance_to(m.pos))
+ 		if not out.is_empty():
+@@ -317,6 +315,7 @@ func whole(hire: bool) -> void:
+ 			if is_instance_valid(out[0]) and drift.in_stream(out[0], m.RUNNING):
+ 				balked.append(out[0])        # leave it for now and see to another
+ 			continue
++		balked.clear()               # what is left may be pinned under the jam: get a log out of that first, then try again
+ 		if m.opened:
+ 			await wait(1.0)
+ 			continue

@@ -63,12 +63,21 @@ were missed. It no longer skips them, and it now checks that every field has a w
 | look_valley check | pass | pass |
 | jam | pass | pass |
 | body | pass | pass |
-| tour | 1 FAIL (the map) | pass, 4 of 4 |
-| haul, all parts | not there | 1 run: all but the "by hand" part, which failed. Alone, that part passed 3 of 3. Being looked into |
+| tour | 1 FAIL (the map) | pass, 6 of 6 |
+| haul, all parts | not there | all parts pass but "by hand", which fails in 3 of 11 runs, see below |
+
+**The "by hand" part still fails now and then in the merged game**, and hauling alone passed 12 of 12. In the case that
+was traced, a loose log lies pinned under one that is still part of the jam. The test's robot levered at it forever and
+never freed the one on top. The patch makes it go back to the jam, and the three stuck seeds that were run again then
+passed. Still open: once a log could not be levered loose, once one log was never got out, and once it took 31 minutes
+where 25 are allowed. Whether a player can meet the first of these is not known. It is not the water change, and it also
+happened once with valley's obstacles switched off. To repeat one: call `seed(5)` at the start of `_hand` in
+`tests/haul.gd` and run `only hand`.
 
 ## Speed
 
-iMac, i9-9900K and Radeon Pro Vega 48, vsync off, one run each, with other work on the Mac. Views at 1440 by 900:
+iMac, i9-9900K and Radeon Pro Vega 48, vsync off, one run each, with other work on the Mac, before a last small change
+to shade and hedges that did not add triangles. Views at 1440 by 900:
 
 | View | Alone, ms | Triangles | Calls | Together, ms | Triangles | Calls |
 |---|---|---|---|---|---|---|
@@ -107,11 +116,12 @@ last walk had two frames over 40 ms.
 ```bash
 git apply handoff/reports/valley-for-hauling.patch
 ```
-It makes four changes:
+It makes five changes:
 - `scripts/main.gd`: `water_at` asks the land for the water's level. Now you walk through a metre of water above the
   second jam as if it were dry.
 - `tests/tour.gd`: the map check walks the new valley, not the old small one.
 - `tests/tour.gd`: the logs for the bunch are laid furthest first.
+- `tests/worker.gd`: the robot frees more of the jam when the loose logs left are pinned under it.
 - `tests/haul.gd`: waits 360 s for the timber, because the mill is 262 m down the stream now.
 
 **4. Hauling, later.** The horse should be 1.2 m wide and refuse the river once she walks to the second jam.
@@ -131,3 +141,4 @@ tours with hauling 22d583d, so there is nothing to ask for.
 - Trees and hedges are planted in 50 m squares. Smaller ones save triangles but cost more draw calls and time.
 - Textures are made by `tools/make_art.cjs`, so there is no licence to keep.
 - Stepping stones lie just clear of the trickle and go under when the stream runs, so timber can float over them.
+- `handoff/check.sh` tests and times the merged game on another Mac with one command. It uploads nothing.
