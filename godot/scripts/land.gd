@@ -7,6 +7,7 @@ extends Node3D
 
 const Shape := preload("res://scripts/shape.gd")
 const Jam := preload("res://logic/jam.gd")
+const Tale := preload("res://logic/tale.gd")
 const X0 := -300             # the worked-out ground, a point a metre
 const Z0 := -600
 const W := 601
@@ -21,6 +22,8 @@ const AWASH := -1.04         # stones in the bed stand no higher: clear of the t
 const BAR := -1.07           # nor do the bars in the middle: a log lies about 0.25 deep in the running stream, at -0.8
 const UPPER := [136, 108, 59]      # the jams further up: picked so that every crest stands above the pool
 const EDGE := Rect2(-284, -584, 568, 918)      # as far as you can walk
+const DAYS := {parched = 1.5, drowned = 2.0}   # how long each meadow by the first jam takes to come back once the stream runs
+const FAR_JAM := 74.0        # how far along the river over the hill the great jam lies
 
 enum {PASTURE, MEADOW, BOG, DRY, BARLEY, WHEAT, FALLOW, WOOD, YARD, WITHY}
 const COVER := {meadow = MEADOW, bog = BOG, dry = DRY, barley = BARLEY, wheat = WHEAT, fallow = FALLOW, oakwood = WOOD, deepwood = WOOD, alders = WOOD, withies = WITHY, orchard = MEADOW, yard = YARD}
@@ -45,6 +48,8 @@ var way := PackedByteArray()        # how worn, 0 to 255
 var cover := PackedByteArray()      # what the land is used for
 var splat := PackedByteArray()      # mud, way, stones, plough
 var tint := PackedByteArray()
+var mend := PackedByteArray()       # the colour each place comes back to, and how much of it
+var eased := {parched = 0.0, drowned = 0.0}    # how far each meadow has come back
 var _rows := []
 var _site := 0.0
 
@@ -77,15 +82,16 @@ func _init() -> void:
 	_recall()
 	var b: Array = _once("ground", func() -> Array:
 		_bake()
-		return [high, way, cover, splat, tint, clear.duplicate(), layout.pools.map(func(p: Array) -> float: return p[3])])
+		return [high, way, cover, splat, tint, mend, clear.duplicate(), layout.pools.map(func(p: Array) -> float: return p[3])])
 	high = b[0]
 	way = b[1]
 	cover = b[2]
 	splat = b[3]
 	tint = b[4]
-	clear = b[5].duplicate()
+	mend = b[5]
+	clear = b[6].duplicate()
 	for i in layout.pools.size():
-		layout.pools[i][3] = b[6][i]
+		layout.pools[i][3] = b[7][i]
 
 func spot(name_: String) -> Vector2:
 	return Vector2(layout[name_][0], layout[name_][1])
@@ -97,10 +103,10 @@ func _file() -> String:
 
 ## Anything kept is thrown away when this script, the sheet or Godot changes. Nothing is kept if they cannot be read.
 func _recall() -> void:
-	var from := FileAccess.get_file_as_string("res://scripts/land.gd")
-	if from.is_empty():
+	var code := FileAccess.get_file_as_string("res://scripts/land.gd")
+	if code.is_empty():
 		return
-	_stamp = (from + FileAccess.get_file_as_string(sheet) + str(Engine.get_version_info())).md5_text()
+	_stamp = (code + FileAccess.get_file_as_string(sheet) + str(Engine.get_version_info())).md5_text()
 	if not FileAccess.file_exists(_file()):
 		return
 	var f := FileAccess.open_compressed(_file(), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
@@ -128,7 +134,7 @@ func _keep() -> void:
 
 # ---- the shape of the valley ----
 
-## The middle of the river. tools/make_art.cjs and `_river_shader` repeat this sum.
+## The middle of the river. tools/make_art.cjs repeats this sum.
 func cx(z: float) -> float:
 	var s: Dictionary = layout.stream
 	var mid: float = layout.jam[1]
@@ -216,7 +222,11 @@ func _lie(x: float, z: float, mid: float, up: float) -> float:
 
 ## The middle of that second river, only ever seen from the gate on the hill.
 func far_cx(z: float) -> float:
-	return 545.0 + 24.0 * sin(z * 0.011)
+	return 505.0 + 20.0 * sin(z * 0.011)
+
+## Half its breadth. The great jam holds it back, so above that it has spread over the meadows.
+func far_half(z: float) -> float:
+	return lerpf(46.0, 15.0, smoothstep(FAR_JAM - 14.0, FAR_JAM + 30.0, z))
 
 func _bake() -> void:
 	high.resize(W * D)
@@ -242,6 +252,7 @@ func _bake() -> void:
 	for r: Array in _rows:
 		splat.append_array(r[0])
 		tint.append_array(r[1])
+		mend.append_array(r[2])
 	_rows.clear()
 
 func _each_row(work: Callable) -> void:
@@ -350,7 +361,7 @@ func _stamp_line(l: Dictionary) -> void:
 				var d := line[i].distance_to(Vector2(x, z))
 				if not near.has(k) or d < near[k][0]:
 					near[k] = [d, i]
-	if l.has("bed"):
+	if l.has("bed") and not l.has("drain"):
 		for i in range(0, line.size(), 3):
 			clear.append([line[i], wide + 1.6])
 	var level := PackedFloat32Array()
@@ -416,8 +427,10 @@ func _paint_row(j: int) -> void:
 	var up := fall(z)
 	var s := PackedByteArray()
 	var t := PackedByteArray()
+	var back := PackedByteArray()
 	s.resize(W * 4)
 	t.resize(W * 3)
+	back.resize(W * 4)
 	for i in W:
 		var x := float(X0 + i)
 		var k := j * W + i
@@ -451,12 +464,22 @@ func _paint_row(j: int) -> void:
 		var g: Array = GREENS[kind]
 		var broad := noise.get_noise_2d(x * 0.35, z * 0.35 + 500.0)
 		var c: Color = g[0].lerp(g[1], clampf(0.5 + n * 0.7 + broad * 0.8, 0.0, 1.0))
+		var better := c
+		var much := 0.0
+		if kind == DRY or (kind == BOG and z > layout.jams[1][1]):      # what the first jam parched, and what it drowned
+			better = GREENS[MEADOW][0].lerp(GREENS[MEADOW][1], clampf(0.5 + n * 0.7 + broad * 0.8, 0.0, 1.0))
+			much = smoothstep(-0.75, -0.35, y)
 		if kind == PASTURE and z > layout.jam[1]:      # no water below the jam
+			much = 1.0
 			c = c.lerp(GREENS[DRY][0], clampf(0.3 + broad, 0.0, 0.5) * (1.0 - smoothstep(60.0, 190.0, d)))
 		t[i * 3] = c.r8
 		t[i * 3 + 1] = c.g8
 		t[i * 3 + 2] = c.b8
-	_rows[j] = [s, t]
+		back[i * 4] = better.r8
+		back[i * 4 + 1] = better.g8
+		back[i * 4 + 2] = better.b8
+		back[i * 4 + 3] = int(much * 255.0)
+	_rows[j] = [s, t, back]
 
 func _ready() -> void:
 	_plan()
@@ -466,7 +489,10 @@ func _ready() -> void:
 		_ground()
 		_water()
 		_growth()
+	_ditches()
 	_keep()
+	for which: String in eased:
+		ease(which, eased[which])
 
 # ---- the ground as drawn ----
 
@@ -503,6 +529,9 @@ func _ground() -> void:
 	m.set_shader_parameter("grain", load("res://textures/ground.png"))
 	m.set_shader_parameter("splat", ImageTexture.create_from_image(Image.create_from_data(W, D, false, Image.FORMAT_RGBA8, splat)))
 	m.set_shader_parameter("tint", ImageTexture.create_from_image(Image.create_from_data(W, D, false, Image.FORMAT_RGB8, tint)))
+	m.set_shader_parameter("mend", ImageTexture.create_from_image(Image.create_from_data(W, D, false, Image.FORMAT_RGBA8, mend)))
+	m.set_shader_parameter("weir", _site)
+	_earth = m
 	m.set_shader_parameter("from", Vector2(X0, Z0))
 	m.set_shader_parameter("size", Vector2(W, D))
 	var across := (W - 1) / TILE
@@ -556,18 +585,6 @@ var _still: ShaderMaterial
 var _running: ShaderMaterial
 var _ponds: ShaderMaterial
 
-## The water shader works the banks out for itself and only knows the old short river, so it is told this one.
-## ponytail: does nothing once the shader stops asking where the middle of the river is; then delete it.
-func _river_shader() -> Shader:
-	var s: Dictionary = layout.stream
-	var mid: float = layout.jam[1]
-	var sum := "%f * (sin(z * %f + %f) - sin(%f))" % [s.amp, s.freq, s.phase, mid * s.freq + s.phase]
-	for b: Array in s.bends:
-		sum += " + smoothstep(%f, %f, abs(z - %f)) * %f * sin(z * %f + %f)" % [s.bends_from[0], s.bends_from[1], mid, b[0], b[1], b[2]]
-	var out := Shader.new()
-	out.code = load("res://scripts/water.gdshader").code.replace("bend * (sin(z * 0.06 + 0.4) - sin(0.28))", sum)
-	return out
-
 ## A ribbon of water along the river. `level` gives its height at z; the node's own height is added to that.
 func _ribbon(z0: float, z1: float, half: float, m: Material, level: Callable) -> MeshInstance3D:
 	var v := PackedVector3Array()
@@ -592,18 +609,12 @@ func _pour(v: PackedVector3Array, index: PackedInt32Array, m: Material) -> MeshI
 	return i
 
 func _water() -> void:
-	var s := _river_shader()
 	_still = ShaderMaterial.new()
 	_running = ShaderMaterial.new()
 	_ponds = ShaderMaterial.new()
-	for m: ShaderMaterial in [_still, _running]:
-		m.shader = s
-		m.set_shader_parameter("speed", 0.03 if m == _still else 0.55)
-	# Away from the river that shader took every pool to lie under the river's reeds, and painted it all in their dark.
-	# Here the reeds stand round wherever you look instead. Does nothing, and is not needed, with a shader that asks no `cx`.
-	_ponds.shader = Shader.new()
-	_ponds.shader.code = load("res://scripts/water.gdshader").code.replace("cx(wpos.z)", "wpos.x")
-	_ponds.set_shader_parameter("speed", 0.03)
+	for m: ShaderMaterial in [_still, _running, _ponds]:
+		m.shader = load("res://scripts/water.gdshader")
+		m.set_shader_parameter("speed", 0.55 if m == _running else 0.03)
 	var flat := func(_z: float) -> float: return 0.0
 	var jams: Array = layout.jams
 	var falls: Array = layout.stream.falls
@@ -622,7 +633,7 @@ func _water() -> void:
 	for j in 41:
 		var z := -300.0 + j * 20.0
 		for side in [-1.0, 1.0]:
-			v.append(Vector3(far_cx(z) + side * 15.0, 6.2, z))
+			v.append(Vector3(far_cx(z) + side * far_half(z), 6.2, z))
 	index.append_array(_weave(2, 41))
 	for p: Array in layout.pools:
 		var first := v.size()
@@ -651,6 +662,98 @@ func set_levels(p: float, l: float, i := 0) -> void:
 	if i < _sheets.size():
 		_sheets[i][0].position.y = _tops[i] + p
 		_sheets[i][1].position.y = l
+
+# ---- the meadows by the first jam come back ----
+
+const INSIDE := 34.0 / 3.0   # how far off the middle the stream's own sheet stops beside the parched meadow
+var _earth: ShaderMaterial
+var _drains := []            # [its line from the river's edge inland, the water in it, how many metres that has come]
+var _looked := 0.0
+var _sown := {parched = 0, drowned = 0}
+
+## The ditches in the parched meadow. The stream's own sheet is cut away over them, as it would fill them all at once;
+## each has a tongue of water instead, that comes in from the river.
+func _ditches() -> void:
+	for l: Dictionary in layout.lines:
+		if l.has("drain"):
+			var line := Array(curve(l.points)).filter(func(p: Vector2) -> bool: return cx(p.y) - p.x > INSIDE)
+			line.push_front(Vector2(cx(line[0].y) - INSIDE, line[0].y))
+			var n := MeshInstance3D.new()
+			n.material_override = _still
+			n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			low.add_child(n)
+			_drains.append([line, n, -1.0])
+	if _drains.is_empty():
+		return
+	var a := low.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
+	var was: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+	var index := PackedInt32Array()
+	for i in range(0, was.size(), 3):
+		var p := (v[was[i]] + v[was[i + 1]] + v[was[i + 2]]) / 3.0
+		if p.x > cx(p.z) - INSIDE or p.z > _site + 60.0:
+			index.append_array(was.slice(i, i + 3))
+	a[Mesh.ARRAY_INDEX] = index
+	low.mesh = ArrayMesh.new()
+	low.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+
+## A meadow comes back: "parched", below the first jam, or "drowned", above it. 0 is as you found it, 1 is good hay.
+## Water is all along the ditches a twelfth of the way, and the grass follows it.
+func ease(which: String, how_far: float) -> void:
+	how_far = clampf(how_far, 0.0, 1.0)
+	eased[which] = how_far
+	if _earth:
+		_earth.set_shader_parameter("eased", Vector2(eased.parched, eased.drowned))
+	if _sown[which] != int(how_far * 8.0):       # sown again a little better, a square at a time
+		_sown[which] = int(how_far * 8.0)
+		for key: Vector2i in _patches:
+			if (key.y * PATCH + PATCH > _site) if which == "parched" else (key.y * PATCH < _site):
+				_patches[key].stale = true
+				_behind = true
+	if which == "parched":
+		for d: Array in _drains:
+			var far := minf(how_far * 12.0, 1.0) * d[0].size()
+			if d[2] != far:
+				d[2] = far
+				_tongue(d[0], d[1], far)
+
+## Water `far` metres along a ditch, thinning to nothing at its tip. It rides on the stream, whose child it is.
+func _tongue(line: Array, n: MeshInstance3D, far: float) -> void:
+	if far < 0.5:
+		n.mesh = null
+		return
+	var v := PackedVector3Array()
+	var rows := mini(ceili(far) + 1, line.size())
+	for i in rows:
+		var p: Vector2 = line[i]
+		var along: Vector2 = (line[mini(i + 1, line.size() - 1)] - line[maxi(i - 1, 0)]).normalized()
+		for side: float in [-1.7, 1.7]:
+			var q := p + along.orthogonal() * side
+			if i == 0:         # it starts where the stream's own sheet ends
+				q.x = cx(q.y) - INSIDE
+			v.append(Vector3(q.x, -0.3 * (1.0 - smoothstep(0.0, 4.0, far - i)) if far < line.size() else 0.0, q.y))
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_INDEX] = _weave(2, rows)
+	n.mesh = ArrayMesh.new()
+	n.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+
+## By the days that have gone since the first jam's stream ran, which the tale keeps for when you come back over the hill.
+func _heal() -> void:
+	var t := Tale.now
+	var m := get_parent()
+	if t == null or t.beyond or not "hour" in m:
+		return
+	var now: float = t.day + m.hour / 24.0
+	if not t.kept.has("ran"):
+		if not t.has("running", {jam = 0}):
+			return
+		t.kept.ran = now
+	for which: String in DAYS:
+		var far: float = clampf((now - t.kept.ran) / DAYS[which], 0.0, 1.0)
+		if far != eased[which]:
+			ease(which, far)
 
 # ---- where everything stands ----
 
@@ -707,7 +810,7 @@ func _plan() -> void:
 			for i in a.points.size():
 				_hedge([a.points[i], a.points[(i + 1) % a.points.size()]], r)
 	for l: Dictionary in layout.lines:
-		if l.kind == "hedge":
+		if l.kind == "hedge" and not l.has("late"):
 			_hedge(l.points, r)
 	for i in 330:      # the belts that close the valley, thick where you could otherwise walk out
 		var u := r.randf()
@@ -725,9 +828,19 @@ func _plan() -> void:
 		_tree_at("yew", c.x + p.x, c.y + p.y, 1.0, r)
 	for i in 60:       # along the river over the hill
 		var z := r.randf_range(-220.0, 420.0)
-		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (18.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
+		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (far_half(z) + 4.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
 	_stones(r)
 	_thickets()
+	var bare := []             # last, so that nothing planted before stands anywhere else for it
+	for l: Dictionary in layout.lines:
+		if l.has("late"):
+			_hedge(l.points, r)
+		if l.has("drain"):
+			bare.append_array(curve(l.points))
+	for p: Array in layout.get("wayside", {}).values():
+		bare.append(Vector2(p[0], p[1]))
+	trees = trees.filter(func(t: Array) -> bool:
+		return not bare.any(func(p: Vector2) -> bool: return p.distance_squared_to(Vector2(t[1].x, t[1].z)) < 7.0))
 
 func _wood(a: Dictionary, r: RandomNumberGenerator) -> void:
 	var ring := _ring(a.points)
@@ -1264,6 +1377,27 @@ func _growth() -> void:
 	for k in SOWN.size():
 		var s: Array = SOWN[k]
 		tufts.append([_clump(s[0], s[1], s[2], s[3], s[4], s[5], k + 3), _clump(s[6], 1, s[2] * 2.6, s[3] * 1.7, 0, 0, k + 30)])
+	_great_jam(still)
+
+## What stops the river over the hill: from the gate a dark mark across the pale water, and too far off to tell.
+func _great_jam(m: Material) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 9
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	for i in 260:
+		var u := r.randf_range(-1.0, 1.0)
+		var z := r.randfn(0.0, 0.42)
+		var tall := 6.5 * exp(-z * z * 2.5) * (1.0 - 0.45 * u * u) * r.randf()
+		var at := Vector3(far_cx(FAR_JAM) + u * 32.0, 6.4 + tall, FAR_JAM + z * 13.0)
+		var way_ := Vector3(r.randf_range(-1, 1), r.randf_range(-0.28, 0.28), r.randf_range(-1, 1)).normalized() * r.randf_range(3.0, 8.0)
+		_limb(v, n, c, at - way_, at + way_, r.randf_range(0.3, 0.8), 0.2, 5, Color(0.2, 0.16, 0.13).lerp(Color(0.33, 0.28, 0.23), r.randf()))
+	var i := MeshInstance3D.new()
+	i.mesh = Shape.surface(v, n, c)
+	i.material_override = m
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(i)
 
 # ---- grass, sown around you as you go ----
 
@@ -1282,7 +1416,11 @@ var _patches := {}           # square -> {level, nodes, task, box}
 var _here := Vector2(INF, INF)
 var _behind := false         # more squares to sow than hands to sow them
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_looked += dt
+	if _looked > 0.4:
+		_looked = 0.0
+		_heal()
 	var cam := get_viewport().get_camera_3d()
 	if tufts.is_empty() or cam == null:
 		return
@@ -1322,15 +1460,16 @@ func _tend(p: Vector2, hands: int) -> void:
 			var far := p.distance_to((Vector2(key) + Vector2(0.5, 0.5)) * PATCH)
 			if far > FAR:
 				continue
-			var e: Dictionary = _patches.get_or_add(key, {level = -1, nodes = [], task = -1, box = []})
+			var e: Dictionary = _patches.get_or_add(key, {level = -1, nodes = [], task = -1, box = [], stale = false})
 			var level := 0 if far < NEAR or (e.level == 0 and far < NEAR + 6.0) else 1
-			if e.level != level and e.task < 0 and hands <= 0:
+			if (e.level != level or e.stale) and e.task < 0 and hands <= 0:
 				_behind = true
-			elif e.level != level and e.task < 0:
+			elif (e.level != level or e.stale) and e.task < 0:
 				hands -= 1
 				e.level = level
+				e.stale = false
 				e.box = []
-				e.task = WorkerThreadPool.add_task(_sow.bind(key, level, e.box))
+				e.task = WorkerThreadPool.add_task(_sow.bind(key, level, e.box, eased.parched, eased.drowned))
 
 func _plant(key: Vector2i, e: Dictionary) -> void:
 	for n: Node in e.nodes:
@@ -1361,7 +1500,7 @@ const OLIVE := Color(0.5, 0.55, 0.23)
 const GREEN := Color(0.4, 0.58, 0.2)
 
 ## Runs on another thread: only reads the baked ground, and leaves its answer in `box`.
-func _sow(key: Vector2i, level: int, box: Array) -> void:
+func _sow(key: Vector2i, level: int, box: Array, parched: float, drowned: float) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = hash(key)
 	var made: Array[PackedFloat32Array] = []
@@ -1389,13 +1528,16 @@ func _sow(key: Vector2i, level: int, box: Array) -> void:
 		var y := height(x, z)
 		var n := noise.get_noise_2d(x * 1.7 - 40.0, z * 1.7)
 		var trodden := _trodden(x, z)
-		var g := Color(tint[c * 3] / 255.0, tint[c * 3 + 1] / 255.0, tint[c * 3 + 2] / 255.0) * (1.2 + hue * 0.3)
+		var back: float = (parched if z > _site else drowned) * (mend[c * 4 + 3] / 255.0)
+		var under := Color(tint[c * 3] / 255.0, tint[c * 3 + 1] / 255.0, tint[c * 3 + 2] / 255.0)
+		under = under.lerp(Color(mend[c * 4] / 255.0, mend[c * 4 + 1] / 255.0, mend[c * 4 + 2] / 255.0), back)
+		var g := under * (1.2 + hue * 0.3)
 		var kind := 0
 		var size := 0.09 + tall * 0.15
 		var wet: bool = d < 15.0 and y - fall(z) < 0.12 - 0.02 * d
-		if d < 5.5 or (d < 9.0 and y - fall(z) < -0.72) or (land_ == MEADOW and y - fall(z) < -0.4):
+		if d < 5.5 or (d < 9.0 and y - fall(z) < -0.72) or (land_ in [MEADOW, DRY] and y - fall(z) < -0.4):
 			continue
-		if (wet and d < 14.0 and n > -0.32 and not trodden) or (land_ in [BOG, WITHY] and luck < 0.42):
+		if (wet and d < 14.0 and n > -0.32 and not trodden) or (land_ in [BOG, WITHY] and luck < 0.42 * (1.0 - back * 0.85)):
 			if absf(z - _site) < 4.0 and d < 9.0:
 				continue
 			kind = 2
@@ -1412,10 +1554,14 @@ func _sow(key: Vector2i, level: int, box: Array) -> void:
 					kind = 4 if luck > 0.9 else 1
 					size = 0.3 + tall * 0.3
 				DRY:
-					if luck < 0.45:
+					if luck < 0.45 * (1.0 - back):
 						continue
-					kind = 1 if luck > 0.8 else 0
-					size = 0.1 + tall * 0.18
+					kind = 4 if luck > 1.0 - back * 0.08 else (1 if luck > 0.8 - back * 0.7 else 0)
+					size = lerpf(0.1, 0.26, back) + tall * lerpf(0.18, 0.28, back)
+				BOG:
+					if hue < back:
+						kind = 1
+						size = 0.2 + tall * 0.28
 				BARLEY, WHEAT:
 					var ring := 0.5                    # sown in rows along the lands
 					z = roundf(z / ring) * ring + (hue - 0.5) * 0.12
@@ -1437,7 +1583,7 @@ func _sow(key: Vector2i, level: int, box: Array) -> void:
 			g = Color(0.5, 0.5, 0.86) if land_ == WOOD else [Color(0.98, 0.84, 0.25), Color(0.97, 0.95, 0.88)][int(hue * 2.0) % 2]
 			if level == 1:
 				kind = 0
-				g = g.lerp(Color(tint[c * 3] / 255.0, tint[c * 3 + 1] / 255.0, tint[c * 3 + 2] / 255.0), 0.45)
+				g = g.lerp(under, 0.45)
 		var broad := 0.95 if kind != 2 else size * 0.75
 		var u := cos(turn) * broad
 		var v := sin(turn) * broad

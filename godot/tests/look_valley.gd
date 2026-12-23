@@ -35,6 +35,14 @@ const VIEWS := {   # hour, x, z, look at, metres above your eyes
 	"jam3": [14.0, 32.0, -310.0, Vector3(13, 1.4, -330), 0],
 	"jam4": [9.0, 1.0, -458.0, Vector3(-16, 2.2, -480), 0],
 	"withies": [16.0, 10.0, 172.0, Vector3(-30, 1.0, 168), 0],
+	"ditch": [14.0, -6.0, 22.0, Vector3(-20, -0.5, 14), 0],
+	"ditches": [14.0, -4.0, 24.0, Vector3(-30, -1.0, 24), 9],
+	"across": [11.0, -34.0, -88.0, Vector3(-39, 0.2, -98), 0],
+	"across2": [11.0, 2.0, -226.0, Vector3(-11, 0.8, -212), 0],
+	"heron": [10.0, -97.0, -376.0, Vector3(-86, 7.5, -372), 0],
+	"bird": [10.0, -88.0, -378.5, Vector3(-84.4, 8.0, -372.6), 1.5],
+	"bound": [10.0, 30.0, -236.0, Vector3(33, 2.2, -239), 0],
+	"hurdles": [16.0, 37.0, 127.0, Vector3(41, 0.8, 131), 0],
 	"dawn": [6.4, 10.0, -12.0, Vector3(-12, 0.6, -60), 0],
 	"dusk": [18.6, 44.0, 112.0, Vector3(10, 1.0, 170), 0],
 	"above": [12.0, 60.0, 120.0, Vector3(-20, 0.0, -60), 70],
@@ -53,6 +61,14 @@ func _initialize() -> void:
 
 func _go() -> void:
 	var a := OS.get_cmdline_user_args()
+	for w in a:                    # "healed=0.5": the meadows by the first jam, that far back to health
+		if w.begins_with("healed="):
+			m.place.sites[0].opened = true
+			for i in 60:
+				m._water(0.5)
+			m.land.ease("parched", float(w.trim_prefix("healed=")))
+			m.land.ease("drowned", float(w.trim_prefix("healed=")))
+	a = Array(a).filter(func(w: String) -> bool: return not w.begins_with("healed="))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
 	DisplayServer.window_set_size(Vector2i(3420, 2082))
@@ -145,7 +161,7 @@ func _waters(land: Node3D) -> void:
 	var was: float = land.low_y
 	land.set_levels(land.pool_y, -0.8)       # as it runs once the first jam is open
 	for a: Dictionary in land.layout.areas:
-		if a.kind != "meadow":
+		if a.kind not in ["meadow", "dry"]:
 			continue
 		var good := 0
 		for l: Dictionary in land.layout.lines:
