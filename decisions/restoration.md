@@ -20,10 +20,12 @@ debris jams choking a stream and restore it, while a water mill on that stream e
 **The bargain:** the steward lends you a broken-down cottage from day one. It is granted to you only
 if the neighbours vouch that the water runs. (My way of joining your two answers.)
 
-**Opening:** steward and neighbours gather on the path where their properties meet. Fields and ditches
-fed by the stream are in view and visibly short of water; each says what is wrong for them.
+**Opening:** steward and neighbours gather on the path where their properties meet, in a dry spring.
+One jam, three complaints, all in view: the meadow below it is dry (no water, no hay, no winter feed), the
+meadow above it is a bog, and the mill wheel has stopped. Each says what is wrong for them.
 
-**Valley (one, hand-built):** the path crossing, fields and irrigation ditches, the mill and its
+**Valley (one, hand-built):** the path crossing, hay meadows and their water channels, grain
+fields that rely on rain, the mill and its
 wheel, your cottage, the pack-horse path, four jams upstream of rising difficulty, a lookout.
 
 **People (names are placeholders):**
@@ -118,6 +120,9 @@ Decided by the user:
   One key shouts and brings up a message wheel. There is a map.
 - No generic typeface and no cookie-cutter UI. The UI is settled before more is built, and judged in a
   3D scene, not in HTML.
+- The stream waters hay meadows, not grain. Neighbours want access to it so their land has water at all.
+  Why: `docs/research/england-1670s.md`. The opening's spoken lines are still to be written, and sharp:
+  nobody just says "my wheel's stopped".
 
 Not decided: engine, what the other keys do, how the wheel, map and pockets look.
 The flat jam page is only a rules test. A 3D jam needs its rules reworked for a real tangle.
