@@ -48,13 +48,12 @@ var pos: Vector3:
 		player.position = p
 		player.velocity = Vector3.ZERO
 		last_pos = p
+		_at_jam(p)
 		solid.follow(p)
 var player: CharacterBody3D
 var solid: Node3D
 var drift: Node3D
 var last_pos := Vector3.ZERO
-var surge := 0.0             # the rush below the jam, 0 to 1, dying away
-var rush := 0.0
 var yaw := 0.0
 var pitch := -0.08
 var speed := 0.0
@@ -66,10 +65,18 @@ var held := {}               # the timber you have hold of
 var twine: Node3D            # the ball of twine, when it is in your hand
 var glow: StandardMaterial3D
 var hit_at := Vector3.ZERO
-var shown := -0.2           # the water as drawn, easing after what the rules say
-var below := -1.12           # the same below the jam, before any rush
-var warned := false
-var opened := false
+var opened: bool:            # these four are those of the jam you are at; every jam in place.sites has its own
+	get: return place.site.opened
+	set(v): place.site.opened = v
+var shown: float:
+	get: return place.site.shown
+	set(v): place.site.shown = v
+var surge: float:
+	get: return place.site.surge
+	set(v): place.site.surge = v
+var rush: float:
+	get: return place.site.rush
+	set(v): place.site.rush = v
 var lost := 0.0              # hours still to pass while you shore up a bank
 var lad_prod := 0.0
 var pictures := 0
@@ -79,7 +86,6 @@ var played := 0.0
 var when := {}               # seconds played at the first log out, the stream running, and finished
 var took := 0                # times the water took you
 var how := {}                # how each log got out of the stream: hand, bunch, horse or water
-var quiet := 0.0             # how long the stream has run with nothing loose in it
 var turning := 0.0           # the mill wheel, 0 to 1
 var worst := 0.0
 
@@ -97,6 +103,7 @@ func _ready() -> void:
 	add_child(solid)
 	solid.wall(place.buildings, [place.satchel, place.mill_wheel])
 	solid.bed(place.mill_wheel.position)
+	solid.beds(place.sites)
 	player = Player.new()
 	drift = Drift.new()
 	for b: Node3D in [player, drift]:
@@ -226,7 +233,7 @@ func _exit_tree() -> void:
 		WorkerThreadPool.wait_for_task_completion(t)
 	if frames > 60:
 		print("played %d s, %.0f frames a second, slowest frame %.0f ms, %d pictures, purse %d, satchel %s, horse hired %s, " % [played, frames / played, worst * 1000.0, pictures, pockets.pence, pockets.satchel, crew.rented or crew.hauled > 0]
-			+ "first log out %s, stream running %s, finished %s, floods %d, swept off your feet %d, " % (["first", "running", "finished"].map(_clock) + [place.jam.floods, took])
+			+ "first log out %s, stream running %s, finished %s, floods %d, swept off your feet %d, " % (["first", "running", "finished"].map(_clock) + [place.sites.reduce(func(n: int, s: Node3D) -> int: return n + s.jam.floods, 0), took])
 			+ "logs left by hand %d, bunch %d, horse %d, water %d" % ["hand", "bunch", "horse", "water"].map(func(w: String) -> int: return ways().count(w)))
 
 ## How each log left the stream. One drawn up the bank and left lying there went by hand.
@@ -456,12 +463,13 @@ func _timber(dt: float) -> void:
 	if held and not is_instance_valid(held.body):
 		held = {}
 	var blocked := false
-	var any := false
+	var wet := {}              # which jams still have timber loose in the stream
 	for b: RigidBody3D in drift.loose.duplicate():
 		if drift.gripped(b):
-			any = any or drift.in_stream(b, RUNNING)
+			if drift.in_stream(b, RUNNING):
+				_whose(b, wet)
 		elif drift.in_stream(b, RUNNING):
-			any = true
+			_whose(b, wet)
 			if absf(b.global_position.z - land.layout.mill[1]) < 6.0:
 				blocked = true
 				for p: Dictionary in b.get_meta("parts"):
@@ -472,13 +480,28 @@ func _timber(dt: float) -> void:
 		var was: RigidBody3D = held.body
 		_let_go()
 		drift.slip(was)
-	turning = move_toward(turning, 1.0 if opened and not blocked else 0.0, dt * 0.4)
+	turning = move_toward(turning, 1.0 if place.sites[0].opened and not blocked else 0.0, dt * 0.4)
 	place.mill_wheel.rotation.x += dt * 0.55 * turning
-	quiet = quiet + dt if opened and not any else 0.0
-	if quiet > 3.0 and not when.has("finished"):
-		_mark("finished")
-		tale.tell("finished", {jam = tale.jam})
-		place.tomas.say("That’s the last of it out! Hark at that wheel!", 7.0)
+	for s: Node3D in place.sites:
+		s.quiet = s.quiet + dt if s.opened and not wet.has(s.i) else 0.0
+		if s.quiet > 3.0 and not s.done:
+			s.done = true
+			tale.tell("finished", {jam = _number(s.i)})
+			if s.i == 0:
+				_mark("finished")
+				place.tomas.say("That’s the last of it out! Hark at that wheel!", 7.0)
+
+func _whose(b: RigidBody3D, wet: Dictionary) -> void:
+	for p: Dictionary in b.get_meta("parts"):
+		wet[place.site_of(p.id).i] = true
+
+## How the tale counts jams: 0 to 3 up this stream, then 4 for the great one over the hill.
+func _number(i: int) -> int:
+	return i + 4 if tale.beyond else i
+
+func _at_jam(p: Vector3) -> void:
+	place.near(p)
+	tale.jam = _number(place.here)
 
 func _pike() -> void:
 	place.pike.turn_to(pos)
@@ -515,20 +538,21 @@ func _tool() -> void:
 func _prod() -> void:
 	sound.knock.pitch_scale = 0.7
 	sound.knock.play()
-	place.jam.prod()
+	place.site_near(hit_at).jam.prod()
 	var s: CPUParticles3D = place._spray(hit_at, 14, 0.8)
 	get_tree().create_timer(8.0).timeout.connect(func() -> void: s.emitting = false)
 	get_tree().create_timer(9.5).timeout.connect(s.queue_free)
 
 ## Put your back into it. What stirs is what it holds.
 func _heave(id: String, strength: float) -> void:
-	var got: String = place.jam.heave(id, strength)
+	var site: Node3D = place.site_of(id)
+	var got: String = site.jam.heave(id, strength)
 	sound.knock.pitch_scale = {"stuck": 0.55, "brush": 0.8, "stirs": 1.0, "free": 1.15}[got]
 	sound.knock.play()
 	match got:
 		"brush":
 			sound.rustle.play()
-			for c: Node3D in place.brush[id]:
+			for c: Node3D in site.brush[id]:
 				var tw := c.create_tween()
 				tw.tween_property(c, "rotation:z", 0.12, 0.08)
 				tw.tween_property(c, "rotation:z", 0.0, 0.3)
@@ -543,48 +567,47 @@ func _harm(out: Dictionary) -> float:
 
 ## Timber that is about to let the water go tells you: it groans, and the spouts jump.
 func _groan(id: String) -> void:
-	var c: RefCounted = place.jam.copy()
+	var site: Node3D = place.site_of(id)
+	var c: RefCounted = site.jam.copy()
 	var harm := _harm(c.take(id))
 	if harm < 0.12:
 		return
 	sound.knock.pitch_scale = 0.38
 	sound.knock.play()
-	for s: CPUParticles3D in place.spill.slice(0, 5):
+	for s: CPUParticles3D in site.spill:
 		s.initial_velocity_max = 1.2 + minf(harm, 0.6) * 7.0
 	get_tree().create_timer(1.6).timeout.connect(func() -> void:
-		for s: CPUParticles3D in place.spill.slice(0, 5):
+		for s: CPUParticles3D in site.spill:
 			s.initial_velocity_max = 1.2)
 
 ## What the water and the neighbours do once a log is out.
 func _follow(out: Dictionary) -> void:
+	var site: Node3D = place.sites[out.site]
+	var n := _number(site.i)
 	_drop_sight()
 	_mark("first")
-	tale.tell("log_out", {id = out.get("id", ""), jam = tale.jam, by = "horse" if crew.tied else "hand"})
+	tale.tell("log_out", {id = out.id, jam = n, by = "horse" if crew.tied else "hand"})
 	for id: String in out.swept:
-		tale.tell("log_out", {id = id, jam = tale.jam, by = "water"})
-	surge = maxf(surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
+		tale.tell("log_out", {id = id, jam = n, by = "water"})
+	site.surge = maxf(site.surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
 	if out.fell.size() > 1:
 		for i in mini(out.fell.size(), 4):
 			get_tree().create_timer(0.15 + i * 0.13).timeout.connect(func() -> void: sound.knock.play())
 	if out.drop > 0.2 or not out.swept.is_empty():
-		var s: CPUParticles3D = place._spray(Vector3(place.jam.x0, shown - 0.3, -0.6), 150, 2.4)
+		var s: CPUParticles3D = site.spray(Vector3(site.at.x, site.shown - 0.3, site.at.y + 1.4), 150, 2.4)
 		get_tree().create_timer(3.5).timeout.connect(func() -> void: s.emitting = false)
 		get_tree().create_timer(5.0).timeout.connect(s.queue_free)
 		for i in 2:
 			var lad: Node3D = place.lads[i]
-			if lad.wade or land.height(lad.position.x, lad.position.z) < -0.5:
+			if place.site_near(lad.position) == site and (lad.wade or land.height(lad.position.x, lad.position.z) < site.up - 0.5):
 				crew.stand_clear(i)
 				lad.say(["Oi! Call out next time!", "I’m soaked through!"][i])
 	if out.flood:
 		lost = 5.0
-		tale.tell("flood", {jam = tale.jam})
-		place.jam.load = 0.0
-		place.tomas.say("My meadow’s under water! You’ll shore that bank with me, now!", 7.0)
-	elif not opened and place.jam.open():
-		opened = true
-		_mark("running")
-		tale.tell("running", {jam = tale.jam})
-		place.tomas.say("She’s running! She’s running!", 6.0)
+		tale.tell("flood", {jam = n})
+		site.jam.load = 0.0
+		if site.i == 0:
+			place.tomas.say("My meadow’s under water! You’ll shore that bank with me, now!", 7.0)
 
 func shout(words: String) -> void:
 	if ask("shout", [words]):
@@ -629,37 +652,31 @@ func shout(words: String) -> void:
 			if heard.call(place.bram):
 				crew.pull()
 
-## The water follows the rules: down as the jam gives, and up below when it goes in a rush.
+## The water follows the rules: down as a jam gives, and up below it when it goes in a rush.
 func _water(dt: float) -> void:
-	var j: RefCounted = place.jam
 	for i in 2:
 		var lad: Node3D = place.lads[i]
 		if lad.wade and not lad.moving():
 			lad_prod += dt
-	if lad_prod > 9.0:
-		lad_prod = 0.0
-		j.prod()
-	j.pass_time(dt)
-	if not opened and j.open():
-		opened = true
-		_mark("running")
-		tale.tell("running", {jam = tale.jam})
-		place.tomas.say("She’s running! She’s running!", 6.0)
-	shown = lerpf(shown, RUNNING if opened else j.level, 1.0 - exp(-dt * 0.5))
-	surge = maxf(0.0, surge - dt / 15.0)
-	rush = lerpf(rush, clampf(maxf(surge, j.load / j.ditches * 0.35), 0.0, 1.0), 1.0 - exp(-dt * 2.5))
-	below = lerpf(below, RUNNING if opened else float(land.layout.stream.trickle), 1.0 - exp(-dt * 0.3))
-	place.sink(j.EMPTY if opened else shown, dt)
-	land.set_levels(shown, below + rush * 0.6)
-	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(rush)), 1.0 - exp(-dt * 2.0))
-	for s: CPUParticles3D in place.spill.slice(0, 5):
-		s.position.y = minf(-0.62, shown - 0.15)
-		s.emitting = not opened
-	if j.load > j.ditches * 0.65 and not warned:
-		warned = true
+			if lad_prod > 9.0:
+				lad_prod = 0.0
+				place.site_near(lad.position).jam.prod()
+	for s: Node3D in place.water(dt, pos):
+		tale.tell("running", {jam = _number(s.i)})
+		if s.i == 0:
+			_mark("running")
+			place.tomas.say("She’s running! She’s running!", 6.0)
+	tale.jam = _number(place.here)
+	var heard := 0.0
+	for s: Node3D in place.sites:
+		heard = maxf(heard, s.rush * (1.0 - smoothstep(60.0, 170.0, s.at.distance_to(Vector2(pos.x, pos.z)))))
+	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(heard)), 1.0 - exp(-dt * 2.0))
+	var first: Node3D = place.sites[0]
+	if first.jam.load > first.jam.ditches * 0.65 and not first.warned:
+		first.warned = true
 		place.tomas.say("The ditches! She’s running high! Go easy up there!", 5.0)
-	elif j.load < 0.1:
-		warned = false
+	elif first.jam.load < 0.1:
+		first.warned = false
 	if lost > 0.0:             # the rest of the day goes while you shore up a bank
 		var go := minf(lost, dt * 1.2)
 		lost -= go
@@ -670,20 +687,12 @@ func _water(dt: float) -> void:
 func water_at(p: Vector3) -> float:
 	return land.water_level(p.x, p.z)
 
-## How the water runs at a place, in metres a second.
+## How the water runs at a place, in metres a second; and the same for timber.
 func flow(p: Vector3) -> Vector3:
-	var way := Vector3(land.cx(p.z + 1.0) - land.cx(p.z), 0, 1).normalized()
-	var side := absf(p.x - land.cx(p.z)) / float(land.layout.stream.bank_half)
-	var slack := clampf(1.25 - side * side, 0.0, 1.0)            # slower by the banks
-	if p.z < land.layout.jam[1]:
-		return way * (0.05 + rush * 1.6 * clampf(1.0 + (p.z - land.layout.jam[1]) / 9.0, 0.0, 1.0)) * slack
-	return way * (lerpf(0.35, 0.9, inverse_lerp(land.layout.stream.trickle, RUNNING, below)) + rush * 5.2) * slack
+	return place.flow(p)
 
-## The same for timber: at the mill the race draws everything in under the wheel.
 func race(p: Vector3) -> Vector3:
-	var z: float = land.layout.mill[1]
-	var into := Vector3(land.cx(z) - 5.3 - p.x, 0, z - 1.0 - p.z)
-	return flow(p).lerp(into.limit_length(1.0), smoothstep(z - 12.0, z - 4.0, p.z))
+	return place.race(p)
 
 func _walk(dt: float) -> void:
 	var w := Vector2.ZERO
