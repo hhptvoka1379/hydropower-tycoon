@@ -17,7 +17,7 @@ const KNEE := 0.6            # the deepest water she will walk into
 const BANK := 0.5            # and the steepest bank she will take, one in two
 const WOOD := 1              # the jam that only Bram's old way leads to
 const SETTLE := 8.0          # she sets off once you have been at another jam this long, in seconds. Trial number
-const LOOK := 200            # how much ground anyone looks over in one frame, in cells
+const LOOK := 100            # how much ground anyone looks over in one frame, in cells
 const CALL := 9.0            # how near Bram comes before he speaks
 
 var m: Node3D
@@ -34,6 +34,7 @@ var pulling := false
 var reach := 0.0
 var route: Array[Vector2] = []
 var up_next := false         # still drawing it out of the stream, with the path to follow
+var bearing := false         # past the pile next, by the line the load comes in on
 var hauled := 0
 var yard := 0                # the jam she is working
 var bound_for := -1          # the jam she is walking to
@@ -43,7 +44,7 @@ var led_up := false          # the thicket's part had the two of them until just
 var grumbled := -1           # the jam Bram has said she cannot get to
 var lads: Array[Dictionary] = []
 var patience := PATIENCE
-var trod := {}               # everyone's way: instance id -> {queue, path, fed, stuck, balks, look, at, thin, t}
+var trod := {}               # everyone's way: instance id -> {queue, path, fed, stuck, balks, look, at, was, thin, t}
 
 func _ready() -> void:
 	m = get_parent()
@@ -67,6 +68,7 @@ func _process(dt: float) -> void:
 	for f in land.get_children():
 		if f.get_script() == Folk and not (led and f in [place.horse, place.bram]):
 			_walk(f, dt)
+			_way_of(f).was = f.position
 	_horse(dt)
 	_follow_you(dt)
 	for i in lads.size():
@@ -180,6 +182,8 @@ func _walk(f: Node3D, dt: float) -> void:
 		w.look = null
 		w.fed = f.goal
 		if f.goal != Vector3.INF:
+			if f.position.distance_to(w.was) < 0.3:
+				f.position = w.was            # the step he took before he had looked
 			w.queue.append(_flat(f.goal))
 			w.balks = 0
 			_leg(f, w)
@@ -203,7 +207,7 @@ func _way_of(f: Node3D) -> Dictionary:
 	var k := f.get_instance_id()
 	if not trod.has(k):
 		var none: Array[Vector2] = []
-		trod[k] = {queue = none, path = PackedVector2Array(), fed = Vector3.INF, stuck = [], balks = 0, look = null, at = Vector3.ZERO, thin = false, t = 0.0}
+		trod[k] = {queue = none, path = PackedVector2Array(), fed = Vector3.INF, stuck = [], balks = 0, look = null, at = Vector3.ZERO, was = f.position, thin = false, t = 0.0}
 	return trod[k]
 
 ## Send someone by way of these places.
@@ -269,7 +273,7 @@ func _feed(f: Node3D, w: Dictionary) -> void:
 
 ## How `f` sees the ground just now. `thin` is somebody picking a way through where it is close.
 func _ways(f: Node3D, thin := false) -> RefCounted:
-	var wide := 0.6 if f.is_horse else (0.26 if thin else 0.28)
+	var wide := 0.6 if f.is_horse else 0.28
 	var q := PhysicsShapeQueryParameters3D.new()
 	var shape := CylinderShape3D.new()
 	shape.radius = wide
@@ -542,6 +546,7 @@ func _untie() -> void:
 	cargo = null
 	reach = 0.0
 	up_next = false
+	bearing = false
 	route.clear()
 
 func _load_at() -> Vector3:
@@ -583,6 +588,7 @@ func pull() -> void:
 func halt() -> void:
 	if pulling:
 		pulling = false
+		bearing = false
 		route.clear()
 		place.bram.say("Whoa, Juno.")
 
@@ -596,6 +602,8 @@ func _horse(dt: float) -> void:
 	if pulling and not h.moving():
 		if route.is_empty() and reach == 0.0:
 			_set_out()
+		elif route.is_empty() and bearing:
+			_bear_round()
 		elif route.is_empty():
 			place.bram.say("That’s as far as she can fetch it.")
 			_untie()
@@ -658,7 +666,7 @@ func _set_out() -> void:
 	var p := _load_at()
 	var side := _side(yard)
 	if p.z <= _pile(yard).z + 9.4:
-		route.assign([Vector2(_pile(yard).x + side * 16.0, _lane(yard))])
+		_past_the_pile()
 	elif (p.x - land.cx(p.z)) * side < 7.0:
 		up_next = true
 		route.assign([Vector2(place.horse.position.x + side * 18.0, place.horse.position.z)])
@@ -673,7 +681,18 @@ func _up_the_path() -> void:
 		route.append(Vector2(land.cx(z) + side * PATH, z))
 		z -= 4.0
 	route.append(Vector2(_pile(yard).x - side * 4.6, _lane(yard)))
-	route.append(Vector2(_pile(yard).x + side * 16.0, _lane(yard)))
+	_past_the_pile()
+
+## On until the load is nearly at the pile, however long the rope.
+func _past_the_pile() -> void:
+	route.append(Vector2(_pile(yard).x + _side(yard) * maxf(5.0, reach - 9.0), _lane(yard)))
+	bearing = true
+
+## Then past it. A load that has come in askew she brings across, by bearing round behind the pile.
+func _bear_round() -> void:
+	bearing = false
+	var over: float = _lane(yard) - _load_at().z
+	route.append(Vector2(_pile(yard).x + _side(yard) * maxf(16.0, reach + 8.0), _pile(yard).z + minf(over * 1.5, 9.0) if over > 0.5 else _lane(yard)))
 
 # ---- the lads ----
 
@@ -826,7 +845,9 @@ func _seek(i: int) -> void:
 	if n:
 		c.on = n
 		c.job = "hack"
-		lad.go(n.global_position.x, n.global_position.z)
+		var to := _flat(n.global_position)
+		to += (to - _flat(lad.position)).normalized().orthogonal() * [-0.7, 0.7][i % 2]      # room for two to swing
+		lad.go(to.x, to.y)
 		return
 	if _flat(lad.position).distance_to(_at(c.yard)) > 45.0:
 		_down_tools(i)

@@ -58,7 +58,7 @@ func straight(from: Vector2, to: Vector2) -> bool:
 	var last: float = rise.call(from)
 	for i in range(1, n + 1):
 		var p := from.lerp(to, float(i) / n)
-		if _spot(p) > 1.0 and (step * i > 0.3 or _spot(from) <= 1.0):      # you may be up against something, and leave it
+		if _spot(p) > 1.0 and (step * i > 0.3 or _spot(p) > _spot(from)):      # you may be up against something, and leave it
 			return false
 		var y: float = rise.call(p)
 		if absf(y - last) > steep * step:

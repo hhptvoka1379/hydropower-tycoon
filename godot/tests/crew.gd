@@ -80,7 +80,7 @@ func _run() -> void:
 	var only := a[a.find("only") + 1] if "only" in a else ""
 	if only in ["", "ways"]:
 		_ways()
-	for part: String in ["round", "valley", "home"]:
+	for part: String in ["round", "valley", "far", "home"]:
 		if only in ["", part]:
 			print("-- ", part)
 			seed(7)
@@ -177,7 +177,7 @@ func _watch() -> void:
 	q.collision_mask = 1
 	for f in land.get_children():
 		if f.get_script() == Folk and f.visible and f.moving():
-			q.shape.radius = 0.42 if f.is_horse else 0.18
+			q.shape.radius = 0.42 if f.is_horse else 0.14      # elbows may brush the leaves
 			q.transform.origin = f.position + Vector3(0, 0.9, 0)
 			for hit: Dictionary in m.get_world_3d().direct_space_state.intersect_shape(q, 4):
 				var b: StaticBody3D = hit.collider
@@ -306,6 +306,45 @@ func _valley(_w: Node) -> void:
 	await until(func() -> bool: return false, 1.0)
 	await until(func() -> bool: return place.lads.all(func(l: Node3D) -> bool: return not l.moving()), 30.0)
 	check("and come out of the water when the stream runs %s" % [place.lads.map(func(l: Node3D) -> Vector3: return l.position.snappedf(0.1))], place.lads.all(func(l: Node3D) -> bool: return not l.wade and land.height(l.position.x, l.position.z) > up.up - 0.6))
+	dry_and_clear()
+
+## Every jam: room for all of them to stand, she gets there by herself, and what she draws goes on that jam's pile.
+func _far(_w: Node) -> void:
+	await begin()
+	var t: Node3D = m.parts.back()
+	for n: Node3D in t.clumps.duplicate():
+		while n in t.clumps:
+			t.hack(n)
+	crew.rented = true
+	for i in 2:
+		crew.stand_clear(i)
+	await w.wait(0.1)
+	for i in place.sites.size():
+		var s: Node3D = place.sites[i]
+		var ok := true
+		for spot: Array in [[place.horse, crew._stand_at(i)], [place.bram, crew._stand_at(i) + Vector2(crew._side(i) * 1.4, -1.3)], [place.lads[0], crew._clear(i, 0)], [place.lads[1], crew._clear(i, 1)]]:
+			if crew._ways(spot[0]).at(crew._ways(spot[0])._cell(spot[1])) > 1.0:
+				ok = false
+				print("     jam %d: no room at %s for %s" % [i + 1, spot[1].snappedf(0.1), "her" if spot[0].is_horse else "a man"])
+		check("there is dry open ground to stand on at jam %d" % (i + 1), ok)
+		if i < 2:                                 # seen to already
+			continue
+		await w.stand(s.pile_at.x - 3.0, s.pile_at.z + 5.0)
+		await until(func() -> bool: return crew.yard == i and crew.bound_for < 0, 300.0)
+		check("she comes to jam %d (%.1f m off)" % [i + 1, flat(place.horse.position).distance_to(crew._stand_at(i))], crew.yard == i and flat(place.horse.position).distance_to(crew._stand_at(i)) < 1.5)
+		s.dress()
+		var big: Dictionary = {}
+		for p: Dictionary in s.jam.logs:
+			if not p.brush and crew.Haul.fit_for_horse(crew.Haul.heft(p.long, p.r), 1) and (big.is_empty() or p.a.y > big.a.y):
+				big = p
+		if big.is_empty():
+			print("     nothing in jam %d she could draw without cutting" % (i + 1))
+			continue
+		crew.tie(big.id, null)
+		await until(func() -> bool: return not place.horse.moving(), 60.0)
+		crew.pull()
+		await until(func() -> bool: return not crew.tied, 120.0)
+		check("and draws %s to its pile (%d there)" % [big.id, s.pile.pile.size()], s.pile.pile.size() > 0)
 	dry_and_clear()
 
 func _home(_w: Node) -> void:
