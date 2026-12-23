@@ -42,8 +42,8 @@ void fragment() {
 		c = mix(c, vec3(0.55, 0.12, 0.07), smoothstep(0.0008, -0.0006, cross_));
 	}
 	c = mix(c, vec3(0.022, 0.016, 0.011), a * (0.86 + 0.14 * noise(pos * 400.0)));
-	c *= 0.82;
+	c *= 0.52;           // paper in the open would dazzle
 	ALBEDO = FRONT_FACING ? c : texture(paper, pos).rgb * 0.7;
-	EMISSION = c * 0.06;
+	EMISSION = c * 0.2;
 	ROUGHNESS = 1.0;
 }
