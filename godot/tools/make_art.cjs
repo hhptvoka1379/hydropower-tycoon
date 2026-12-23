@@ -94,9 +94,9 @@ for (const l of L.lines) {
   if (l.kind === 'hedge') { for (let i = 0; i < l.points.length - 1; i++) { const [a, b] = [l.points[i], l.points[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9); for (let k = 0; k < n; k++) ink += at([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n + 2], .13, bush); } continue; }
   const d = smooth(l.points);
   if (l.kind === 'ditch' || l.kind === 'rill') ink += stroke(d, 1.2);
-  else if (l.kind === 'lane') ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="6.5"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.6"/>`;
+  else if (l.kind === 'lane' || l.kind === 'road') ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="6.5"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.6"/>`;
   else if (l.kind === 'sunken' || l.kind === 'hollow') ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="9" stroke-dasharray="1.4 4"/><path d="${d}" fill="none" stroke="#fff" stroke-width="4"/>` + stroke(d, 1.6);
-  else ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${l.kind === 'pack' ? 2.6 : 1.9}" stroke-dasharray="${l.kind === 'pack' ? '8 5' : '4 4.5'}"/>`;
+  else ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${l.kind === 'pack' ? 2.6 : 1.9}" stroke-dasharray="${{ pack: '8 5', overgrown: '.6 5' }[l.kind] || '4 4.5'}" stroke-linecap="round"/>`;
 }
 const clear = (x, z) => ![...L.jams, L.lookout, L.sheepfold, L.spring, L.barn, L.oak, L.cottage].some(p => Math.hypot(p[0] - x, p[1] - z) < 22) && Math.abs(x - cx(z)) > 14;
 for (const a of L.areas) {
@@ -104,7 +104,7 @@ for (const a of L.areas) {
   if (a.hedge) { ink += stroke(q.map((p, i) => (i ? 'L' : 'M') + pt(p)).join(' ') + 'Z', 2);
     const zs = q.map(p => p[1]), lo = Math.min(...zs), hi = Math.max(...zs);
     for (let z = lo + 5; z < hi; z += a.kind === 'fallow' ? 11 : 6.5) { let run = null; for (let x = -300; x <= 300; x += 3) { const inn = within(x, z + (x % 40) * .03, q) && within(x + 3, z, q); if (inn && run === null) run = x; if (!inn && run !== null) { ink += stroke(`M${pt([run + 3, z])} Q${pt([(run + x) / 2, z + rnd() * 3 - 1.5])} ${pt([x - 3, z])}`, a.kind === 'fallow' ? 2 : 1); run = null; } } } }
-  else if (a.kind === 'oakwood') spots(q, 21, (x, z) => { if (clear(x, z)) ink += at([x, z], .24 + rnd() * .07, tree); });
+  else if (a.kind === 'oakwood' || a.kind === 'deepwood') spots(q, 21, (x, z) => { if (clear(x, z)) ink += at([x, z], .24 + rnd() * .07, tree); });
   else if (a.kind === 'orchard') spots(q, 14, (x, z) => { ink += at([x, z], .16, tree); });
   else if (a.kind === 'alders' || a.kind === 'withies') spots(q, 13, (x, z) => { if (clear(x, z)) ink += at([x, z], .19, bush); });
   else if (a.kind === 'bog') spots(q, 13, (x, z) => { ink += stroke(`M${X(x) - 5} ${Z(z)} h10 M${X(x) - 2} ${Z(z)} l-2 -5 M${X(x)} ${Z(z)} v-6 M${X(x) + 2} ${Z(z)} l2 -5`, 1.3); });

@@ -27,7 +27,11 @@ const VIEWS := {   # hour, x, z, look at, metres above your eyes
 	"fold": [15.0, -150.0, -208.0, Vector3(-168, 13, -226), 0],
 	"corn": [12.0, 128.0, 60.0, Vector3(190, 14, 10), 0],
 	"wood": [11.0, 0.0, -80.0, Vector3(-6, 1.5, -108), 0],
-	"jam2": [10.0, -27.0, -134.0, Vector3(-42, 0.0, -150), 0],
+	"jam2": [11.0, -22.0, -139.0, Vector3(-42, 1.0, -150), 0],
+	"overgrown": [12.0, 17.0, -118.5, Vector3(-2, 2.0, -126), 0],
+	"bog3": [10.0, 21.0, -347.0, Vector3(-50, 1.0, -372), 0],
+	"road": [10.0, 200.0, 151.0, Vector3(262, 27.0, 132), 0],
+	"gate": [15.0, 277.5, 125.0, Vector3(420, 12.0, 90), 0],
 	"jam3": [14.0, 32.0, -310.0, Vector3(13, 1.4, -330), 0],
 	"jam4": [9.0, 1.0, -458.0, Vector3(-16, 2.2, -480), 0],
 	"withies": [16.0, 10.0, 172.0, Vector3(-30, 1.0, 168), 0],
@@ -154,7 +158,7 @@ func _check() -> void:
 	q.shape = body
 	q.collision_mask = 1
 	for l: Dictionary in land.layout.lines:
-		if l.kind in ["hedge", "ditch", "rill"]:
+		if l.kind in ["hedge", "ditch", "rill", "overgrown"]:
 			continue
 		var line: PackedVector2Array = land.curve(l.points)
 		var blocked := []
@@ -167,7 +171,7 @@ func _check() -> void:
 			m.pos = Vector3(p.x, land.height(p.x, p.y), p.y)
 			await physics_frame
 			q.transform = Transform3D(Basis(), m.pos + Vector3(0, 1.12, 0))
-			var bridge: bool = p.distance_to(land.spot("bridge")) < 13.0 or p.distance_to(land.spot("ford")) < 13.0
+			var bridge: bool = p.distance_to(land.spot("bridge")) < 13.0 or p.distance_to(land.spot("ford")) < 13.0 or p.distance_to(land.spot("gate")) < 4.0
 			if not bridge and not m.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 				blocked.append(p.round())
 			if land.water_depth(p.x, p.y) > 0.02 and absf(p.x - land.cx(p.y)) > 8.5:
@@ -179,6 +183,19 @@ func _check() -> void:
 					blocked.append("steep at %s" % p.round())
 			last = p
 		check("the %s from %s to %s is clear, dry and never steeper than 1 in 2 (%.2f) %s %s" % [l.kind, l.points[0], l.points[-1], steep, blocked.slice(0, 4), wet.slice(0, 4)], blocked.is_empty() and wet.is_empty() and steep < 0.5)
+	for i in land.thickets.size():
+		var t: Transform3D = land.thickets[i][1]
+		m.pos = t.origin
+		await physics_frame
+		var room := [0.0, 0.0]       # the widest way past for a person, and for a horse
+		for who in 2:
+			body.radius = [0.28, 0.6][who]
+			for k in 38:
+				q.transform = Transform3D(Basis(), t * Vector3(-land.thickets[i][2] * k * 0.1, 1.22, 0))
+				if m.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+					room[who] += 1
+		body.radius = 0.28
+		check("thicket %d lets you by but not a horse %s" % [i + 1, room], room[0] > 0 and room[1] == 0)
 	var space: PhysicsDirectSpaceState3D = m.get_world_3d().direct_space_state
 	var c: Vector2 = land.spot("cottage")
 	var house := Transform3D(Basis(Vector3.UP, -0.5), Vector3(c.x, land.height(c.x, c.y) - 0.05, c.y))

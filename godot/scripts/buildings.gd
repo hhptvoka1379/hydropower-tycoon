@@ -700,9 +700,27 @@ func _small_things() -> void:
 		var o := Vector3(cos(turn * TAU / 3.0), 0, sin(turn * TAU / 3.0))
 		k.beam(GREY, b + o * 1.7 - Vector3(0, 0.3, 0), b + Vector3(0, 2.6, 0), 0.15, 0.15)
 	k.drum("wood", GREY, _ground(l.x + 1.0, l.y + 0.2) + Vector3(0, 0.22, 0), _ground(l.x + 2.4, l.y - 1.6) + Vector3(0, 0.22, 0), 0.26, 0.24, 9)
-	# the old stone where three holdings meet
+	# the old stone where three holdings meet, and felled trunks for the manor's jury to sit on
 	var c: Vector2 = land.spot("crossing")
 	k.box("stone", STONE.darkened(0.12), Vector3(0.55, 1.5, 0.3), _ground(c.x + 3.2, c.y - 2.4) + Vector3(0, 0.35, 0), Vector3(4, 25, 7))
+	for t: Array in [[Vector2(-5.6, 2.2), Vector2(-3.4, 4.8)], [Vector2(-1.8, 5.4), Vector2(1.2, 5.6)]]:
+		var a := _ground(c.x + t[0].x, c.y + t[0].y)
+		var e := _ground(c.x + t[1].x, c.y + t[1].y)
+		k.drum("wood", GREY, a + Vector3(0, 0.2, 0), e + Vector3(0, 0.2, 0), 0.25, 0.22, 9)
+	# the road over the hill, shut at the parish bound
+	var g_: Vector2 = land.spot("gate")
+	var out := Vector2(23, -6).normalized()            # which way the road runs there
+	var over := Vector2(-out.y, out.x)
+	k.at = Transform3D(Basis(Vector3.UP, atan2(-over.y, over.x)), _ground(g_.x, g_.y))
+	for x in [-2.0, 2.0]:
+		k.beam(OAK, Vector3(x, -0.5, 0), Vector3(x, 1.65, 0), 0.24, 0.24)
+	for y in [0.3, 0.55, 0.8, 1.05, 1.3]:
+		k.beam(GREY, Vector3(-1.95, y, 0), Vector3(1.95, y, 0), 0.05, 0.11)
+	k.beam(GREY, Vector3(-1.9, 0.3, 0.05), Vector3(1.9, 1.3, 0.05), 0.04, 0.1)
+	k.beam(GREY, Vector3(1.9, 0.25, 0), Vector3(1.9, 1.4, 0), 0.08, 0.1)
+	k.at = Transform3D.IDENTITY
+	for s_ in [-1.0, 1.0]:
+		_fence(k, [g_ + over * s_ * 2.2, g_ + over * s_ * 9.0 + out * 0.8, g_ + over * s_ * 17.0], "wall")
 	_raise(k)
 
 func _stall(p: Vector2) -> void:

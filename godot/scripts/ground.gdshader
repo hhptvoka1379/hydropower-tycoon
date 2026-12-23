@@ -19,8 +19,17 @@ void fragment() {
 	vec4 g = mix(a * 0.62 + b * 0.38, b * 0.45 + c * 0.55, far);
 	vec2 u = (w.xz - from + (c.ga - b.ga) * 2.4 + (b.rb - 0.45) * 1.1 + 0.5) / size;
 	vec4 s = texture(splat, u);
-	s *= step(0.0, min(min(u.x, u.y), min(1.0 - u.x, 1.0 - u.y)));
-	vec3 grass = texture(tint, u).rgb * (0.32 + 0.95 * g.r);
+	float inside = step(0.0, min(min(u.x, u.y), min(1.0 - u.x, 1.0 - u.y)));
+	s *= inside;
+	vec3 grass = texture(tint, u).rgb;
+	if (inside < 0.5) {        // other people's fields, too far off to be more than patches
+		vec2 f = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94)) * w.xz / vec2(74.0, 52.0);
+		float which = fract(sin(dot(floor(f), vec2(12.9, 78.2))) * 43758.5);
+		grass = mix(vec3(0.13, 0.22, 0.035), which < 0.75 ? vec3(0.22, 0.27, 0.06) : vec3(0.17, 0.11, 0.06), which < 0.75 ? which : 0.8);
+		vec2 rim = abs(fract(f) - 0.5) * vec2(74.0, 52.0);
+		grass = mix(grass, vec3(0.035, 0.06, 0.018), max(step(35.6, rim.x), step(24.6, rim.y)));
+	}
+	grass *= 0.32 + 0.95 * g.r;
 	// Edges break up along the grain: stones stand proud, grass creeps in over mud.
 	float mud = smoothstep(0.28, 0.62, s.r + (g.g - g.r) * 0.55);
 	float way = smoothstep(0.3, 0.6, s.g + (g.a - g.r) * 0.6);
