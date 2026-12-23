@@ -25,12 +25,17 @@ func key(k: Key, held := 0.0) -> void:
 		Input.parse_input_event(e)
 		await wait(held if down and held > 0.0 else 0.06)
 
-func click() -> void:
+## `glance`: if the click empties your hands, look straight up before anything else can be under them.
+func click(glance := false) -> void:
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
 		e.pressed = down
 		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+		if glance and m.target == null:
+			m.pitch = 1.2
+			m.cam.rotation.x = 1.2
 		await wait(0.06)
 
 func slide(d: Vector2) -> void:
@@ -194,6 +199,7 @@ func by_hand() -> void:
 	await wait(60.0)
 	check("the pool bleeds down with no flood (%.2f)" % jam.level, jam.level < -0.5 and jam.floods == 0)
 	var stirred := false
+	var clicked := false
 	for turn in 420:
 		if jam.open():
 			break
@@ -217,7 +223,13 @@ func by_hand() -> void:
 				if m.target_kind != "log":
 					break
 				var was: Vector3 = m.target.position
-				await click()
+				var held: int = jam.logs.size()
+				await click(true)
+				if jam.logs.size() < held and not clicked:      # looking up as it came free: nothing there to touch
+					clicked = true
+					check("your hands are empty once a log is free (%s)" % m.target_kind, m.target == null and m.target_kind == "")
+					await click()
+					break
 				stirred = stirred or (is_instance_valid(m.target) and m.target and m.target.position != was)
 				await wait(0.2)
 			await wait(1.0)

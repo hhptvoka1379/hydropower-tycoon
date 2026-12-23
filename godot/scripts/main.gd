@@ -225,14 +225,19 @@ func _find_target() -> void:
 		kind = hit.collider.get_meta("kind")
 		thing = hit.collider.get_meta("thing")
 		hit_at = hit.position
+	target_kind = kind
 	if thing == target:
 		return
 	if is_instance_valid(target):
 		_shine(target, null)
 	target = thing
-	target_kind = kind
 	if thing and kind not in ["stall", "stack"]:
 		_shine(thing, glow)
+
+## What you had hold of is gone.
+func _empty() -> void:
+	target = null
+	target_kind = ""
 
 func _shine(n: Node, m: Material) -> void:
 	if n is MeshInstance3D:
@@ -257,7 +262,7 @@ func _pike() -> void:
 		place.pike.say("That’s the only one I had. Mind the strap.")
 	elif pockets.buy(SATCHEL_COST):
 		pockets.satchel = true
-		target = null
+		_empty()
 		place.satchel.visible = false
 		place.satchel.position.y = -50.0
 		sound.rustle.play()
@@ -283,7 +288,7 @@ func _tool() -> void:
 		sound.rustle.play()
 		if t == "billhook":
 			var gone := target
-			target = null
+			_empty()
 			place.cut(gone)
 	elif target_kind == "log":
 		var id: String = target.get_meta("id")
@@ -340,7 +345,7 @@ func _groan(id: String) -> void:
 
 ## What the water and the neighbours do once a log is out.
 func _follow(out: Dictionary) -> void:
-	target = null
+	_empty()
 	surge = maxf(surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
 	if out.fell.size() > 1:
 		for i in mini(out.fell.size(), 4):
