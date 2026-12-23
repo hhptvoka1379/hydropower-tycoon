@@ -56,6 +56,9 @@ input[type=range] { accent-color: var(--ink); width: 130px; vertical-align: midd
   <div class="pair"><button id="near">Closer</button><button id="far">Farther</button><button id="whole">Whole</button></div>
   <div class="pair"><button id="save">Save</button><button id="open">Open</button><button id="fresh">New sheet</button></div>
   <button id="png">Save as a picture</button>
+  <button id="valley" title="Choose the game’s layout.json">Open the valley as it is</button>
+  <button id="hide" hidden>Hide the valley</button>
+  <input id="layout" type="file" accept=".json,application/json" hidden>
   <div><input id="w" type="number" aria-label="Metres from west to east"> by <input id="h" type="number" aria-label="Metres from north to south"> metres</div>
   <input id="file" type="file" accept=".json,application/json" hidden>
 </nav>
@@ -86,6 +89,10 @@ const PLACES = {
   bridge: { name: 'Bridge', many: 1, mask: 'M4 74V60Q50 16 96 60V74H82V68Q50 38 18 68V74Z', pen: 'M4 74V60Q50 16 96 60V74H82V68Q50 38 18 68V74Z', thin: 'M50 39V53M34 43L38 57M66 43L62 57M20 51L25 63M80 51L75 63' },
   lookout: { name: 'Lookout', mask: 'M4 84C22 78 34 44 50 40C66 44 78 78 96 84Z', pen: 'M4 84C22 78 34 44 50 40C66 44 78 78 96 84M50 40V22M46 16a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M41 30L59 26', thin: 'M57 48L62 80M64 56L71 81M71 66L79 82M49 48L51 72' },
   pools: { name: 'Fish pools', mask: 'M8 40C10 24 52 22 56 36C58 52 10 56 8 40ZM42 74C44 58 88 56 94 70C96 88 44 92 42 74Z', pen: 'M8 40C10 24 52 22 56 36C58 52 10 56 8 40ZM42 74C44 58 88 56 94 70C96 88 44 92 42 74Z', thin: 'M24 38q9 -9 18 0q-9 9 -18 0l-6 -5v10ZM60 74q9 -9 18 0q-9 9 -18 0l-6 -5v10Z' },
+  gate: { name: 'Gate on the hill', mask: 'M6 26H94V78H6Z', pen: 'M8 84V24M92 84V32M8 36H92M8 54H92M8 72H92M8 72L92 36M50 36V72' },
+  spring: { name: 'Spring', mask: 'M18 44C24 16 76 16 82 44L70 88H30Z', pen: 'M18 46C24 16 76 16 82 46M18 46H82M34 46C38 34 62 34 66 46M50 46V58C34 64 62 74 42 84', thin: 'M20 68q8 -6 16 0M62 72q8 -6 16 0M26 90q10 -7 20 0t20 0' },
+  well: { name: 'Well', mask: 'M22 84V56H30V30L50 8L70 30V56H78V84Z', pen: 'M24 84V56H76V84ZM30 56V26M70 56V26M18 32L50 8L82 32M50 20V38M42 38H58L55 50H45Z', thin: 'M24 70H76M42 56V70M60 70V84M38 70V84' },
+  stile: { name: 'Stile', many: 1, mask: 'M28 18H72V84H28Z', pen: 'M34 84V24M66 84V24M20 38H80M20 56H80M26 72H74', thin: 'M4 84Q10 62 22 70M78 70Q90 62 96 84' },
   horse: { name: 'Where the horse stands', mask: 'M10 46C13 35 30 35 52 37C60 32 63 22 69 15L73 9L92 33L88 38L80 34C78 42 76 50 72 56L30 64C14 61 10 54 10 46Z', pen: 'M10 46C13 35 30 35 52 37C60 32 63 22 69 15L73 9L76 15C83 19 89 27 92 33L88 38L80 34C78 42 76 50 72 56L73 92H66L63 65C51 69 39 68 30 64L29 92H22L20 64C14 61 10 54 10 46ZM10 46C3 52 5 65 3 73' },
   tomas: { name: 'Thomas’s meadow', mask: 'M6 78C8 48 20 38 28 36C36 38 48 48 50 78ZM54 82C56 58 64 50 72 48C80 50 90 58 92 82Z', pen: 'M6 78C8 48 20 38 28 36C36 38 48 48 50 78ZM54 82C56 58 64 50 72 48C80 50 90 58 92 82ZM28 36V26M72 48V39', thin: 'M28 42C22 50 18 62 16 74M29 42C34 50 38 62 40 74M28 46V74M72 54C67 60 64 70 63 78M73 54C78 60 81 70 82 78' },
   bog: { name: 'The bog meadow', pen: 'M22 70C24 52 20 40 14 30M34 70V24M44 70C44 54 50 42 58 34M66 82V42M76 82C76 66 80 56 88 48M34 24V37M35 24V37M66 42V54M67 42V54', thin: 'M4 74q10 -7 20 0t20 0t20 0M34 88q10 -7 20 0t20 0t20 0' },
@@ -108,7 +115,7 @@ const TOOLS = { hand: { name: 'Move things' }, ...KINDS, rub: { name: 'Rub out',
 for (const k in KINDS) KINDS[k].say ??= (KINDS[k].area ? 'Draw round the edge; it closes itself.' : 'Draw it where it goes. Start near the end of the last one to carry on.') + HOW;
 
 // ---- the map: never changed in place, so undo is only a list of older ones ----
-let now = { w: 450, h: 900, places: [], ink: [] }, base = null, undo = [], redo = [], saved = null, file = null;
+let now = { w: 900, h: 930, places: [], ink: [] }, base = null, undo = [], redo = [], saved = null, file = null;
 let tool = 'hand', sel = null, live = null, paced = null, carry = null, grab = null, over = null, notice = '', kept = null;
 let view = { s: 1, x: 0, y: 0 }, shown = view, rest = 0, mouse = [0, 0], dirty = true;
 const widths = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, v.w ? v.w[0] : 1]));
@@ -161,11 +168,16 @@ function onFoot(metres) {
 const lengthOf = s => long(ways(now).find(w => w.from.includes(s)).thin);
 
 // ---- the file ----
+// The spot on the sheet that is 0, 0: where the valley was opened, else the first jam, else where the first jam lies in the valley now.
+function originOf(m) {
+  if (m.valley) return m.o;
+  const j = m.places.find(p => p.id === 'jam1'); return j ? [j.x, j.z] : [m.w / 2, r(m.h * 593 / 930)];
+}
 function toFile(m) {
-  const o = m.places.find(p => p.id === 'jam1') || { x: m.w / 2, z: m.h / 2 }, at = p => [r(p[0] - o.x), r(p[1] - o.z)];
+  const [X, Z] = originOf(m), o = { x: X, z: Z }, at = p => [r(p[0] - o.x), r(p[1] - o.z)];
   const list = a => a.length ? '[\n' + a.map(i => JSON.stringify(i)).join(',\n') + '\n]' : '[]';
   return `{
-"size": ${JSON.stringify({ x0: r(-o.x), z0: r(-o.z), w: m.w, h: m.h })},
+"size": ${JSON.stringify({ x0: r(-o.x), z0: r(-o.z), w: m.w, h: m.h })},${m.valley ? '\n"valley": true,' : ''}
 "places": ${list(m.places.map(p => ({ ...p, x: r(p.x - o.x), z: r(p.z - o.z) })))},
 "lines": ${list(ways(m).map(l => ({ kind: l.kind, width: l.width, points: l.thin.map(at) })))},
 "areas": ${list(m.ink.filter(s => kind(s.kind).area).map(s => ({ kind: s.kind, points: thin(s.points).map(at) })))},
@@ -178,7 +190,7 @@ function fromFile(text) {
   const { x0, z0, w, h } = f.size, at = p => [r(num(p[0]) - num(x0)), r(num(p[1]) - num(z0))];
   if (!(num(w) > 0 && num(h) > 0)) throw Error('the sheet has no size');
   return {
-    w, h,
+    w, h, ...(f.valley && { valley: true, o: at([0, 0]) }),
     places: (f.places || []).map(p => { const [x, z] = at([p.x, p.z]); return { id: String(p.id), x, z, turn: num(p.turn ?? 0), ...(p.own && { own: true }) }; }),
     ink: (f.ink?.length ? f.ink : [...f.lines || [], ...f.areas || []]).map(s => ({ kind: String(s.kind), width: num(s.width ?? 1), points: s.points.map(at) })).filter(s => s.points.length),
   };
@@ -197,7 +209,7 @@ async function save() {
     } catch (e) { if (e.name === 'AbortError') return; file = null; put(); }
   } else put();
   saved = m;
-  notice = 'Saved.' + (m.places.some(p => p.id === 'jam1') ? '' : ' The first jam is not on the sheet yet, so for now everything is measured from the middle.');
+  notice = 'Saved.' + (m.valley || m.places.some(p => p.id === 'jam1') ? '' : ' The first jam is not on the sheet, so everything is measured from where it lies in the valley now.');
   draw();
 }
 function replace(m) {
@@ -206,8 +218,61 @@ function replace(m) {
 }
 async function open(f) {
   let m;
-  try { m = fromFile(await f.text()); } catch (e) { notice = 'That file is not a map I can read: ' + e.message; return draw(); }
+  try {
+    const text = await f.text(), j = JSON.parse(text);
+    if (j.stream && j.map) return openValley(text); // the game's own file, picked with the wrong button
+    m = fromFile(text);
+  } catch (e) { notice = 'That file is not a map I can read: ' + e.message; return draw(); }
   replace(m);
+}
+
+// ---- the valley as the game has it now, faint under the drawing ----
+const UNDER = 'valley-under';
+let under = null, hidden = false;
+function river(s, mid, z0, h) { // the same sum as cx() in scripts/land.gd
+  const at = z => {
+    const t = Math.max(0, Math.min(1, (Math.abs(z - mid) - s.bends_from[0]) / (s.bends_from[1] - s.bends_from[0]))), on = t * t * (3 - 2 * t);
+    return s.bends.reduce((x, b) => x + on * b[0] * Math.sin(z * b[1] + b[2]), s.amp * (Math.sin(z * s.freq + s.phase) - Math.sin(mid * s.freq + s.phase)));
+  };
+  return Array.from({ length: Math.ceil(h / 4) + 1 }, (_, i) => { const z = z0 + Math.min(h, i * 4); return [r(at(z)), z]; });
+}
+function readValley(text) {
+  const f = JSON.parse(text);
+  if (!(f.map && f.stream && f.jam && Array.isArray(f.lines) && Array.isArray(f.areas))) throw Error('there is no valley in it');
+  const spot = (id, p) => p ? [[id, p[0], p[1]]] : [];
+  return {
+    jam: f.jam, map: f.map, half: f.stream.bank_half, river: river(f.stream, f.jam[1], f.map.z0, f.map.h),
+    ways: f.lines.map(l => ({ kind: l.kind, width: l.width || 1, points: l.points })), fields: f.areas.map(a => ({ kind: a.kind, points: a.points })), houses: f.houses || [],
+    places: [...(f.jams || [f.jam]).flatMap((p, i) => spot('jam' + (i + 1), p)), ...['mill', 'cottage', 'church', 'stall', 'crossing', 'gate', 'ford', 'bridge', 'lookout', 'spring', 'sheepfold', 'barn', 'well', 'horse', 'tomas'].flatMap(k => spot(k, f[k])), ...spot('tree', f.oak)],
+  };
+}
+// Lays the valley under the sheet and sets down whatever the sheet has not got, where the game has it.
+function openValley(text) {
+  finish();
+  try { under = readValley(text); } catch (e) { notice = 'I cannot find the valley in that file: ' + e.message; return draw(); }
+  try { localStorage.setItem(UNDER, JSON.stringify(under)); } catch {}
+  const { map, jam } = under, empty = !now.ink.length && !now.places.length;
+  const m = empty ? { w: map.w, h: map.h, places: [], ink: [], valley: true, o: [r(jam[0] - map.x0), r(jam[1] - map.z0)] } : { ...now, valley: true, o: originOf(now) };
+  const places = [...m.places];
+  for (const [id, x, z] of under.places) {
+    const p = [r(m.o[0] + x - jam[0]), r(m.o[1] + z - jam[1])];
+    if (!places.some(o => o.id === id) && p[0] >= 0 && p[1] >= 0 && p[0] <= m.w && p[1] <= m.h) places.push({ id, x: p[0], z: p[1], turn: 0 });
+  }
+  hidden = false; sel = paced = carry = null; tool = 'hand'; dirty = true;
+  commit({ ...m, places }); whole(); notice = 'The valley as it is lies faintly under the sheet. Draw over it, and drag things where you want them.';
+}
+function underlay(c, m) {
+  const u = unit(m), o = originOf(m), path = (pts, shut) => { c.beginPath(); pts.forEach(p => c.lineTo(...p)); shut && c.closePath(); };
+  c.save(); c.translate(o[0] - under.jam[0], o[1] - under.jam[1]); c.globalAlpha = .34; c.strokeStyle = c.fillStyle = '#5b4a33'; c.lineJoin = c.lineCap = 'round';
+  for (const a of under.fields) { path(a.points, true); c.globalAlpha = /wood|alders|withies|orchard/.test(a.kind) ? .13 : .05; c.fill(); c.globalAlpha = .28; c.lineWidth = u; c.stroke(); }
+  c.globalAlpha = .34;
+  for (const l of under.ways) {
+    path(l.points); c.lineWidth = l.kind === 'hedge' ? 2.4 * u : Math.max(l.width, 1.6 * u); c.setLineDash(l.kind === 'hedge' ? [u, 4 * u] : /path|overgrown|hollow|sunken/.test(l.kind) ? [6 * u, 4 * u] : []); c.stroke();
+  }
+  c.setLineDash([]); c.lineWidth = 1.6 * u;
+  for (const k of [-1, 1]) { path(under.river.map(p => [p[0] + k * under.half, p[1]])); c.stroke(); }
+  for (const [x, z, yaw, w, d] of under.houses) { c.save(); c.translate(x, z); c.rotate(-yaw); c.fillRect(-w / 2, -d / 2, w, d); c.restore(); }
+  c.restore();
 }
 function picture() {
   finish();
@@ -342,7 +407,7 @@ function render() {
   }
   if (dirty) {
     clearTimeout(rest); shown = { ...view }; cv.style.transform = '';
-    lay(g); g.save(); g.beginPath(); g.rect(0, 0, now.w, now.h); g.clip(); paint(g, now, INK, [...toSheet([0, 0]), ...toSheet([innerWidth, innerHeight])]); g.restore(); dirty = false;
+    lay(g); g.save(); g.beginPath(); g.rect(0, 0, now.w, now.h); g.clip(); if (under && !hidden) underlay(g, now); paint(g, now, INK, [...toSheet([0, 0]), ...toSheet([innerWidth, innerHeight])]); g.restore(); dirty = false;
   }
   Object.assign($('sheet').style, { left: view.x + 'px', top: view.y + 'px', width: now.w * view.s + 'px', height: now.h * view.s + 'px' });
   lay(t); t.strokeStyle = t.fillStyle = CHALK; t.lineCap = t.lineJoin = 'round';
@@ -380,6 +445,7 @@ function slip(s) {
   $('undo').disabled = !undo.length; $('redo').disabled = !redo.length;
   for (const b of document.querySelectorAll('[data-tool]')) b.setAttribute('aria-pressed', b.dataset.tool === tool);
   for (const b of document.querySelectorAll('[data-id]')) b.classList.toggle('down', now.places.some(p => p.id === b.dataset.id));
+  $('hide').hidden = !under; $('hide').textContent = hidden ? 'Show the valley' : 'Hide the valley';
   for (const d of ['w', 'h']) if (document.activeElement !== $(d)) $(d).value = now[d];
   const far = [1000, 500, 200, 100, 50, 20, 10, 5, 2, 1].find(n => n * view.s <= 232) || 1;
   $('bar').style.width = far * view.s + 'px'; $('far100').textContent = onFoot(far);
@@ -503,7 +569,10 @@ $('undo').onclick = () => { finish(); step(undo, redo); }; $('redo').onclick = (
 $('near').onclick = () => zoom(1.4); $('far').onclick = () => zoom(1 / 1.4); $('whole').onclick = whole;
 $('save').onclick = save; $('png').onclick = picture; $('open').onclick = () => $('file').click();
 $('file').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) open(f); };
-$('fresh').onclick = () => replace({ w: now.w, h: now.h, places: [], ink: [] });
+$('fresh').onclick = () => replace({ w: now.w, h: now.h, places: [], ink: [], ...(now.valley && { valley: true, o: now.o }) });
+$('valley').onclick = () => $('layout').click();
+$('layout').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) openValley(await f.text()); };
+$('hide').onclick = () => { hidden = !hidden; dirty = true; draw(); };
 $('off').onclick = takeOff;
 $('own').onclick = () => { const { own, ...p } = chosen(); commit({ ...now, places: swap(now.places, sel.i, own ? p : { ...p, own: true }) }); };
 $('flip').onclick = () => commit(change({ points: [...chosen().points].reverse() }));
@@ -521,6 +590,7 @@ function follow() { // the same map in two windows: take up what the other one d
 }
 addEventListener('storage', follow); addEventListener('focus', follow);
 
+try { under = JSON.parse(localStorage.getItem(UNDER)); } catch {}
 try { const was = localStorage.getItem(KEY); if (was) now = JSON.parse(kept = was); } catch { notice = 'The browser will not keep this sheet for you. Save it to a file before you close it.'; }
 resize(); whole(); document.fonts.load('italic 19px Fell').then(draw);
 </script>
