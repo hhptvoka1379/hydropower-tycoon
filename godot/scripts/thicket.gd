@@ -600,7 +600,7 @@ func _drag(dt: float) -> void:
 	m.player.position.z = lerpf(m.last_pos.z, m.player.position.z, 0.55)
 	gap = gap.limit_length(dt * 1.7)
 	end += Vector3(gap.x, 0, gap.y)
-	end.y = move_toward(b[drag.end].y, _ground(end) + 0.55, dt * 1.5)
+	end.y = move_toward(b[drag.end].y, _ground(end) + 1.0, dt * 1.5)
 	var tail: Vector3 = b[other] - end
 	tail.y = 0.0
 	var far := Vector3(end.x, 0, end.z) + tail.normalized() * float(b.long)
@@ -610,6 +610,18 @@ func _drag(dt: float) -> void:
 	b.moved = true
 	b.left = b.heaves
 	_lay(b)
+
+## Your hands on the end of it. main.gd asks every frame that they hold nothing of its own.
+func grasp() -> bool:
+	if not drag:
+		return false
+	var b: Dictionary = spots[drag.i].bough
+	var end: Vector3 = b[drag.end]
+	var along: Vector3 = (b["b" if drag.end == "a" else "a"] - end).normalized()
+	var at: Vector3 = m.cam.to_local(end + along * 0.1)
+	at = at.limit_length(1.0) if at.z < -0.25 else Vector3(0.24, -0.5, -0.8)
+	m.hands.carry(at, b.fat, b.heaves > 3, m.cam.global_basis.inverse() * along)
+	return true
 
 func _drop() -> void:
 	var i: int = drag.i

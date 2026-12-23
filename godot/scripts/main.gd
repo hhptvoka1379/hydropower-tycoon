@@ -399,11 +399,8 @@ func _hand_at() -> Vector3:
 func _carry() -> void:
 	var body: RigidBody3D = held.body
 	var tip: Vector3 = cam.to_local(body.to_global(held.at + Vector3(0, signf(held.at.y) * 0.1, 0)))
-	var at := Vector3(0.24, -0.4, -0.57)
-	if tip.z < -0.25:
-		at = tip.limit_length(0.72)
-	var wide := clampf(float(body.get_meta("r")) + 0.04, 0.15, 0.24)
-	hands.empty([at + Vector3(-wide, -0.09, 0.03), Vector3(30, -40, 60), 0.7], [at + Vector3(wide, -0.09, 0.03), Vector3(30, 40, -60), 0.7])
+	var at := tip.limit_length(1.0) if tip.z < -0.25 else Vector3(0.24, -0.5, -0.8)
+	hands.carry(at, float(body.get_meta("r")), Haul.pace(drift.kg(body), drift.afloat(body)) < 0.6, cam.global_basis.inverse() * body.global_basis.y * -signf(held.at.y))
 
 func _let_go() -> void:
 	if not held:
@@ -744,7 +741,7 @@ func _process(dt: float) -> void:
 				_carry()
 			elif twine:
 				hands.empty([Vector3(-0.2, -0.27, -0.45), Vector3(20, -25, 40), 0.55], [Vector3(0.2, -0.24, -0.44), Vector3(20, 25, -60), 0.75])
-			else:
+			elif not ask("grasp", []):
 				hands.hold()
 	hands.step(dt, clampf(speed / 2.5, 0.0, 1.5))
 	_water(dt)
