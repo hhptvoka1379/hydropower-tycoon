@@ -22,36 +22,38 @@
    once you are 45 m away. Nothing can be clicked.
 
 ## How long a start takes
-Work in `land.gd` only, without drawing: 3.9 s at the first start, 0.8 s after that (18 MB kept in `user://valley-layout.bin`). It is made
-again when `land.gd`, the sheet or Godot changes, or when the file is spoilt. It is written aside and moved into place.
-A whole kept start on this iMac, with other checks running: 8.6 to 10.8 s. By part: scripts and textures 1.3 s, land 1.0 s, place 2.0 s
-(buildings 0.7 of it), solid 0.6 s, weather 0.45 s, **hands 2.4 s**, pockets 0.3 s. `tests/look_start.gd` prints this.
+Measured by `tests/look_start.gd` on this iMac when it was fairly quiet, all joined parts in: **5.2 s** from the start of the engine to the
+first picture, twice in a row, and 8.3 s when the ground has to be worked out first. With other checks running it was 8.6 to 15.4 s.
+The ground, its tiles and the trees are kept in `user://valley-<sheet>.bin` (18 MB), one file for each valley. It is made again when
+`land.gd`, the sheet or Godot changes, or when the file is spoilt, and is written aside and moved into place.
+What is left of a kept start: land 0.5 s, place 0.8 s (buildings a third of it), **hands 0.9 s**, solid 0.3 s.
 
 ## Decisions
 - The ditches are cut deeper, to 0.16 m or more below the running stream, and end 3 to 5 m sooner, where the ground rises.
-- Later hedges and cleared spots are in `_plan_late`, with their own dice, so no older tree, hedge or stone has moved. A few trees
-  that stood in the ditches or on the three new things are gone.
-- The first jam's ground from z -7 to 8 is the same to the last bit (compared as a checksum before and after).
+- Later hedges and cleared spots are in `_plan_late`, with their own dice, so my changes moved no older tree or hedge. A few trees that
+  stood in the ditches or on the new things are gone. Joining far did move trees: its new wood by the gate is planted first.
+- The first jam's ground is the same to the last bit: 0 of 11,191 heights differ from before this work (z -7 to 8, x -60 to 120, every
+  half metre). Elsewhere only the ditches, the ground past the gate and far's lane differ, and two stones now lie in the ditches.
+- In the join, both sides of `land.gd` are kept. `far.json` got an empty `fallen` and `wayside`, as its check asks for every entry.
 
 ## Checks
-RESULTS
+On the joined game (67443e1), all passed: valley 67, far 43, tour 34, body 13, jam 12, sites 29, thicket 27, days 50, channels 45,
+manor 49, kept 5, paper 15, and of haul: mill 3, bunch 5, hand 4, horse 4. New are the horse's ways to the second jam, the climb over
+the fallen trees, the meadows by the tale's clock (all in valley) and `tests/kept.gd` for the file on disk.
+The new views draw in 4 to 7 ms at 3420 by 2082 here.
 
 ## What does not work, or was not checked
-- The green comes in eight steps for blades of grass, a square at a time; the ground itself changes smoothly.
+- One full run of `haul` failed its "hand" part (6 logs on the pile) while the Mac was busy. Alone, the same part passed on the code
+  from before this work and on mine. The valley's first report had the same.
+- The grass thickens in eight steps, a square at a time; the ground itself changes smoothly.
 - The third bog does not drain when the third jam opens. Only the two meadows of the brief do.
-- The ends of hedges still look like plain green boxes close to, as before; they have more leaves now.
-- The heron is built of simple shapes and does not land in a pose of its own.
-- The drawn map (`art/map.png`) was not made again: it lacks the new hedge and the slightly shorter ditches.
-- Not measured: the M5, a walk through the whole valley, and two games starting at the same moment.
+- The ends of hedges still look like plain green boxes close to, though with more leaves than before.
+- `art/map.png` was not made again: it lacks the new hedge and the slightly shorter ditches.
+- Not checked: the M5, a walk through the whole valley, two games starting at the same moment, and how well the jams still hide
+  from each other now that the trees stand elsewhere (4 to 8% of jam 3 and 4 showed before).
 
 ## Requests
-1. **people, `hands.gd`: 2.4 s of every start**, the largest part left. Its hands could be made once and kept, as in `land.gd`.
-2. **lead, joining far with this.** `swarm-joined` merges without conflict (tried at PINNED). `swarm-far` clashes in `land.gd` in
-   six places. Take both sides, thus:
-   - `_recall`: far's lines, but call the text `code`, not `from`.
-   - `_lie`: far's `extra` line and `and not beyond`, with my `maxf(smoothstep(236.0, 420.0, x), smoothstep(276.0, 326.0, x))`.
-   - `far_cx`: `return (9000.0 if beyond else 505.0) + 20.0 * sin(z * 0.011)`, and keep `far_half`.
-   - the trees by that river: my line, then far's `r.state` line, only after checking that its number still gives the same stones.
-   - `dead_tree`, `_spire` and `_weep`: keep all three.
-   - `_sow`: far's `+ extra`, with my `land_ in [MEADOW, DRY]` and `0.42 * (1.0 - back * 0.85)`.
+1. **lead:** take `claude/swarm-valley` as it is; `swarm-joined` at bb0204d is already in it. No change to `main.gd` is needed.
+2. **people, `hands.gd`:** the largest part left of every start, 0.9 to 2.4 s. What it makes could be kept, as in `land.gd`.
 3. **channels:** when the third jam's bog should dry, `_paint_row` and `eased` in `land.gd` are where a third meadow goes.
+4. **path or crew:** the horse check in `tests/look_valley.gd` counts on the thickets standing in the way when the game starts.
