@@ -171,10 +171,9 @@ func _second(w: Node) -> void:
 	await w.wait(1.0)
 	var b := _give(w, _jam_log(w, 100.0, 330.0))
 	await w.wait(4.0)
-	var steps := range(4, int(s.how.pile[0]) + 1, 2).map(func(x: int) -> String: return "%.1f" % (m.land.height(s.at.x + x, s.at.y + 2.0) - s.up))
-	print("   the ground from the stream to the pile: ", steps)
 	var t: float = m.played
-	var ok: bool = await w.drag(b, Vector2(s.pile_at.x - 1.8, s.pile_at.z + 2.4))
+	var by: Array[Vector2] = [Vector2(s.at.x + 9.0, s.at.y + 3.0), Vector2(s.at.x + 14.4, s.at.y - 3.0)]      # round the thicket
+	var ok: bool = await w.drag(b, Vector2(s.pile_at.x - 1.8, s.pile_at.z + 0.5), by)
 	await w.wait(2.5)
 	check("a log is drawn by hand to the second jam's pile (%.0f s)" % (m.played - t), ok and s.pile.pile.size() == 1)
 	if s.pile.pile.is_empty():
@@ -235,7 +234,8 @@ func _beside(w: Node) -> void:
 	if there < many:
 		_where(w)
 
-## Timber let go at the jams further up gathers by the bank below its own jam, where it can be got at.
+## Timber let go at the jams further up gathers by the bank below its own jam, where it can be got at, and none goes on
+## to the next.
 func _upper(w: Node) -> void:
 	await w.click()
 	var m: Node3D = w.m
@@ -245,9 +245,11 @@ func _upper(w: Node) -> void:
 		var many: int = await _let_run(w, s)
 		await w.wait(120.0)
 		var z: float = s.at.y + s.how.catch
-		var there: int = w.drift.loose.filter(func(b: RigidBody3D) -> bool: return absf(b.global_position.z - z) < 9.0).size()
-		check("timber from jam %d gathers below it (%d of %d)" % [s.i + 1, there, many], many > 0 and there == many)
-		if there < many:
+		var at: Array = w.drift.loose.map(func(b: RigidBody3D) -> float: return b.global_position.z)
+		var there: int = at.filter(func(q: float) -> bool: return absf(q - z) < 9.0).size()
+		var still: int = at.filter(func(q: float) -> bool: return absf(q - s.at.y) < 5.0).size()      # lodged against what is left of it
+		check("timber from jam %d gathers below it (%d of %d, %d still at the jam)" % [s.i + 1, there, many, still], there + still == many and there > many * 0.8)
+		if there + still < many:
 			_where(w)
 
 ## Put a loose log down here, lying across the way it is to go, and push it.

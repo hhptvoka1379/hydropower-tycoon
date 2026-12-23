@@ -141,8 +141,8 @@ func torn(g: Dictionary) -> bool:
 ## Slide it along the ground: a heave of the lever, or a log rolling out of the face of the jam.
 func shove(body: RigidBody3D, by: Vector3, pace_ := 1.0) -> void:
 	wake(body)
-	if body.global_position.distance_to(body.get_meta("shoved", Vector3.INF)) < 0.1:
-		body.set_meta("wrench", 1.5)      # the last heave did nothing: this one wrenches it out from under whatever holds it
+	if body.get_meta("wrench", 0.0) > 0.0 or body.global_position.distance_to(body.get_meta("shoved", Vector3.INF)) < 0.1:
+		body.set_meta("wrench", 6.0)      # the last heave did nothing: from here on it is wrenched out from under whatever holds it
 	body.set_meta("shoved", body.global_position)
 	body.set_meta("shove", [Vector3(by.x, 0, by.z).normalized() * pace_, Vector2(by.x, by.z).length() / pace_])
 
@@ -199,19 +199,19 @@ func _physics_process(dt: float) -> void:
 ## Jams, piles and people stop a loose log, unless it lies in them already: one just drawn out of the face, or that
 ## the jam has settled on, slides clear first. So nothing is wedged for good, and nothing is thrown. What the horse
 ## or a lad draws is their business. Roots and stubs catch on things only on dry ground, or no log would float far.
-## Nor does a standing jam keep what you have hold of: pull for a moment and it comes out from under.
+## Nor does a standing jam keep what you have hold of: pull for a moment and it comes out from under, and stays clear until you let go.
 func _firm(body: RigidBody3D, dt: float) -> void:
 	if body.freeze:
 		return
 	var wrench: float = maxf(0.0, body.get_meta("wrench", 0.0) - dt)
-	var clear := true
+	var clear: bool = not (body.has_meta("shove") and body.get_meta("mild") > 0.0)      # just freed, it rolls right out of the face
 	for g in grips:
 		if g.body == body:
-			clear = g.to.get_object() == get_parent()
+			clear = clear and g.to.get_object() == get_parent()
 			var off: Vector3 = g.to.call() - body.to_global(g.at)
 			g.stuck = g.get("stuck", 0.0) + dt if clear and Vector2(off.x, off.z).length() > 0.5 and body.linear_velocity.length() < 0.25 else 0.0
-			if g.stuck > 1.0:
-				wrench = 1.5
+			g.out = g.get("out", false) or g.stuck > 0.8
+			clear = clear and not g.out
 	body.set_meta("wrench", wrench)
 	clear = clear and wrench == 0.0
 	if clear:
@@ -300,7 +300,10 @@ func _shoved(body: RigidBody3D, dt: float) -> void:
 	var s: Array = body.get_meta("shove")
 	var p := body.global_position
 	var up: float = (land.height(p.x + s[0].x * 0.3, p.z + s[0].z * 0.3) - land.height(p.x, p.z)) / 0.3
-	body.linear_velocity = Vector3(s[0].x, maxf(up, 0.0) + 0.1 if up > 0.05 else body.linear_velocity.y, s[0].z)
+	var rise: float = maxf(up, 0.0) + 0.1 if up > 0.05 else body.linear_velocity.y
+	if body.get_meta("wrench", 0.0) > 0.0:
+		rise = maxf(rise, 1.1)         # up and over whatever log it met
+	body.linear_velocity = Vector3(s[0].x, rise, s[0].z)
 	s[1] -= dt
 	if s[1] <= 0.0:
 		body.remove_meta("shove")

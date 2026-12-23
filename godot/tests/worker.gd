@@ -22,6 +22,8 @@ func _ready() -> void:
 
 func _go() -> void:
 	await wait(0.5)
+	var st: Vector2 = m.land.spot("start")      # by the first jam: it walks in straight lines, and the gathering is not on its way
+	m.pos = Vector3(st.x, m.land.height(st.x, st.y), st.y)
 	await job.call(self)
 	done.emit()
 
@@ -43,7 +45,7 @@ func flat(p: Vector3) -> Vector2:
 func go(x: float, z: float, near := 0.5, run := false) -> bool:
 	var s: Node3D = place.site_near(m.player.position)
 	var here := flat(m.player.position)
-	if not s.opened and (here.y - s.at.y) * (z - s.at.y) < 0.0 and absf(z - s.at.y) > 2.0 and maxf(absf(x - s.at.x), absf(here.x - s.at.x)) < 8.0:
+	if not s.opened and (here.y - s.at.y) * (z - s.at.y) < 0.0 and absf(z - s.at.y) > 2.0 and minf(absf(x - s.at.x), absf(here.x - s.at.x)) < 8.0:
 		var bank: float = s.at.x + (9.2 if x > s.at.x else -9.2)      # the jam stands between: round its end by the bank, as anyone would
 		await go(bank, here.y, 0.7)
 		await go(bank, z, 0.7)
