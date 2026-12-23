@@ -1,0 +1,57 @@
+diff --git a/godot/scripts/main.gd b/godot/scripts/main.gd
+index 28a3aab..999a29b 100644
+--- a/godot/scripts/main.gd
++++ b/godot/scripts/main.gd
+@@ -616,7 +616,7 @@ func _water(dt: float) -> void:
+ # ---- every frame ----
+ 
+ func water_at(p: Vector3) -> float:
+-	return shown if p.z < land.layout.jam[1] else land.low_y
++	return land.water_level(p.x, p.z)
+ 
+ ## How the water runs at a place, in metres a second.
+ func flow(p: Vector3) -> Vector3:
+diff --git a/godot/tests/haul.gd b/godot/tests/haul.gd
+index 1acd3d2..af798cc 100644
+--- a/godot/tests/haul.gd
++++ b/godot/tests/haul.gd
+@@ -157,7 +157,7 @@ func _mill(w: Node) -> void:
+ 		m._follow(m.place.take(low.id))
+ 		await w.wait(1.5)
+ 	var many: int = w.drift.loose.size()
+-	await w.wait(150.0)
++	await w.wait(360.0)
+ 	var z: float = m.land.layout.mill[1]
+ 	var there: int = w.drift.loose.filter(func(b: RigidBody3D) -> bool: return absf(b.global_position.z - z) < 6.0).size()
+ 	check("loose timber reaches the mill (%d of %d)" % [there, many], there == many)
+diff --git a/godot/tests/tour.gd b/godot/tests/tour.gd
+index 4a96551..d530647 100644
+--- a/godot/tests/tour.gd
++++ b/godot/tests/tour.gd
+@@ -105,7 +105,7 @@ func _play() -> void:
+ 	await shot("04-map-early")
+ 	check("P swaps straight to the map", m.mode == "map" and not m.pockets.open)
+ 	var early: float = m.paper.drawn()
+-	for p in [[17, 5], [21, -8], [27, -8], [19, 20], [9, 28], [9, -20]]:
++	for p in [[47, 60], [142, 108], [24, 150], [-3, -80], [24, -184], [20, -366]]:
+ 		await stand(p[0], p[1])
+ 	check("the map fills in as you walk", m.paper.drawn() > early * 2.0)
+ 	await stand(10, 4)
+@@ -271,7 +271,7 @@ func haul_and_bundle() -> void:
+ 	await w.drag(got[0], Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
+ 	await wait(2.5)
+ 	check("one is dragged to the pile by hand", m.how.values().count("hand") == 1 and m.place.pile.pile.size() == 2)
+-	var row := 6.4
++	var row := 8.0                    # the furthest first: each comes up from the stream behind you, and would ride over any nearer
+ 	var laid := []
+ 	for b: RigidBody3D in got.slice(1):
+ 		if laid.size() == 3:
+@@ -280,7 +280,7 @@ func haul_and_bundle() -> void:
+ 		await wait(1.0)
+ 		if is_instance_valid(b) and b.global_position.x > 8.0:        # one may lie pinned under a heavier; leave it and take the next
+ 			laid.append(b)
+-			row += 0.6
++			row -= 0.6
+ 	await shot("16-laid")
+ 	await w.go(9.6, 9.6)
+ 	await w.twine()

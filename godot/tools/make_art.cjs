@@ -1,4 +1,5 @@
-// Draws the woodcuts: the broadside of keys and the ink of the map. Run: node godot/tools/make_art.cjs
+// Draws the woodcuts (the broadside of keys, the ink of the map) and the grain in textures/.
+// Run: node godot/tools/make_art.cjs [sheet | map | paper | textures]      a name redraws only that
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const G = path.join(__dirname, '..');
@@ -64,33 +65,108 @@ ${row('tools', 'O', 'Take up another tool', 'The rod, the billhook, the lever, o
 ${row('map', 'P', 'Unfold your map', 'You draw it as you walk.')}
 <hr><div class="foot">Walk with W A S D. &nbsp;Look with mouse, trackpad or arrows.<br>Click to use what is in your hands, or to deal with whoever is before you.<br><i>Click to fold this away. H unfolds it again.</i></div>`;
 
-// ---- map ink, in world metres ----
-const { map: M, stream: S } = L, K = 12;
-const cx = z => S.amp * (Math.sin(z * S.freq + S.phase) - Math.sin(-2 * S.freq + S.phase));
-const X = x => (x - M.x0) * K, Z = z => (z - M.z0) * K;
-const pathAt = (f, a, b) => { let d = ''; for (let z = a; z <= b; z += 1.5) d += `${d ? 'L' : 'M'}${X(f(z)).toFixed(1)} ${Z(z).toFixed(1)} `; return d; };
-const at = (p, s, body) => `<g transform="translate(${X(p[0])} ${Z(p[1])}) scale(${s}) translate(-50 -80)">${body}</g>`;
-const stroke = (d, w = 4) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const hatch = (x, y, w, h, g) => { let d = ''; for (let i = 0; i < w + h; i += g) d += `M${x + Math.min(i, w)} ${y + Math.max(0, i - w)} L${x + Math.max(0, i - h)} ${y + Math.min(i, h)} `; return stroke(d, 1.8); };
-const house = stroke('M14 80 V44 L36 18 H78 L94 44 V80 Z M14 44 H94 M36 18 L52 44 V80 M26 80 V60 H38 V80') + hatch(54, 46, 38, 32, 7);
-const tree = stroke('M50 80 V56 M50 58 C22 60 22 36 36 34 C32 14 62 8 66 28 C86 30 82 60 50 58', 5) + hatch(48, 28, 22, 26, 6);
-let ink = stroke(pathAt(z => cx(z) - 4.4, -45, 45), 6) + stroke(pathAt(z => cx(z) + 4.4, -45, 45), 6);
-for (let z = -43; z < 45; z += 2.2) if (Math.abs(z + 2) > 2.5) ink += stroke(`M${X(cx(z) - 2.6 + rnd() * 1.5)} ${Z(z)} q 9 -7 18 0 t 18 0`, 2.6);
-ink += `<path d="${pathAt(z => cx(z) + 8.5, -45, 45)}" fill="none" stroke="${INK}" stroke-width="4.5" stroke-dasharray="13 11"/>`;
-ink += stroke(Array.from({ length: 13 }, () => `M${X(-4.6 + rnd() * 2)} ${Z(-4 + rnd() * 4)} L${X(2.6 + rnd() * 2)} ${Z(-4 + rnd() * 4)}`).join(' '), 7);
-for (let i = 0; i < 6; i++) for (let j = 0; j < 7; j++) ink += stroke(`M${X(-52)} ${Z(-26 + i * 9.4 + j)} Q ${X(-32)} ${Z(-26 + i * 9.4 + j + rnd() - .5)} ${X(-13)} ${Z(-26 + i * 9.4 + j)}`, j ? 1.8 : 5);
-ink += at(L.mill, 1.25, house + stroke('M112 66 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0 M112 44 V88 M90 66 H134 M97 51 L127 81 M127 51 L97 81', 4));
-ink += at(L.cottage, 1.1, house) + at(L.church, 1.35, stroke('M10 80 V48 H56 V80 Z M10 48 L20 30 H56 M56 80 V22 L72 -8 L88 22 V80 Z M72 -8 V-26 M64 -19 H80 M66 40 v14 h12 v-14 z') + hatch(58, 58, 28, 22, 6));
-ink += at(L.stall, .95, stroke('M16 80 V34 M84 80 V34 M8 34 H92 L80 14 H20 Z M16 58 H84 M36 14 L30 34 M64 14 L70 34')) + at([L.horse[0] + 2, L.horse[1] + 1], .5, `<g transform="translate(-50 -100)">${line('M20 92 C26 70 60 70 104 74 C120 64 126 44 138 30 L146 18 L152 30 C166 38 178 54 184 66 L176 76 L160 68 C156 84 152 100 144 112 L146 184 H132 L126 130 C102 138 78 136 60 128 L58 184 H44 L40 128 C28 122 20 108 20 92 Z', 8)}</g>`);
-for (const [x, z] of [[20, -34], [27, -37], [35, -28], [44, -14], [52, -8], [38, 2], [47, 10], [55, 22], [40, 27], [30, 34], [22, 38], [50, 37], [-22, -38], [-34, -36], [-46, -39], [-24, 39], [-38, 38], [-50, 35], [17, -24], [30, 14]]) ink += at([x, z], .55 + rnd() * .25, tree);
-const map = `<style>${css}</style><svg width="${M.w * K}" height="${M.h * K}"><defs>${rough('r', .03, 6)}</defs><g filter="url(#r)">${ink}</g></svg>`;
+// ---- map ink, in world metres. Drawn at 1200 by 900 and printed twice as fine.
+// The sheet is wider than the valley, so east to west is stretched to fill it; the little pictures are not.
+// White strokes are read as bare paper by paper.gdshader. ----
+const { map: M, stream: S } = L, FINE = 2;
+const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+// Keep in step with Land.cx.
+const cx = z => S.amp * (Math.sin(z * S.freq + S.phase) - Math.sin(L.jam[1] * S.freq + S.phase)) + ease(...S.bends_from, Math.abs(z - L.jam[1])) * S.bends.reduce((t, [a, f, p]) => t + a * Math.sin(z * f + p), 0);
+const X = x => (x - M.x0) * 1200 / M.w, Z = z => (z - M.z0) * 900 / M.h;
+const pt = ([x, z]) => `${X(x).toFixed(1)} ${Z(z).toFixed(1)}`;
+const stroke = (d, w = 2) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const at = (p, s, body) => `<g transform="translate(${X(p[0])} ${Z(p[1])}) scale(${s}) translate(-50 -80)"><g fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${body}</g></g>`;
+const p_ = (d, w = 5) => `<path d="${d}" stroke-width="${w}"/>`;
+const solid = d => `<path d="${d}" fill="${INK}"/>`;
+const hatch = (x, y, w, h, g) => { let d = ''; for (let i = 0; i < w + h; i += g) d += `M${x + Math.min(i, w)} ${y + Math.max(0, i - w)} L${x + Math.max(0, i - h)} ${y + Math.min(i, h)} `; return p_(d, 2.4); };
+const smooth = q => { let d = `M${pt(q[0])} `; for (let i = 0; i < q.length - 1; i++) { const a = q[i - 1] || q[i], b = q[i], c = q[i + 1], e = q[i + 2] || c; d += `C${pt([b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6])} ${pt([c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6])} ${pt(c)} `; } return d; };
+const within = (x, z, q) => { let t = false; for (let i = 0, j = q.length - 1; i < q.length; j = i++) if ((q[i][1] > z) !== (q[j][1] > z) && x < (q[j][0] - q[i][0]) * (z - q[i][1]) / (q[j][1] - q[i][1]) + q[i][0]) t = !t; return t; };
+const house = p_('M14 80 V44 L36 18 H78 L94 44 V80 Z M14 44 H94 M36 18 L52 44 V80 M26 80 V60 H38 V80') + hatch(54, 46, 38, 32, 8);
+const tree = p_('M50 80 V56 M50 58 C22 60 22 36 36 34 C32 14 62 8 66 28 C86 30 82 60 50 58', 6) + hatch(48, 28, 22, 26, 7);
+const bush = p_('M30 80 C18 62 36 50 46 56 C54 44 74 54 68 66 C80 72 72 82 60 80 Z', 6) + hatch(50, 60, 16, 16, 6);
+const spots = (q, gap, draw) => { const xs = q.map(p => p[0]), zs = q.map(p => p[1]); for (let z = Math.min(...zs); z < Math.max(...zs); z += gap * .8) for (let x = Math.min(...xs); x < Math.max(...xs); x += gap) { const a = x + (rnd() - .5) * gap * .8, b = z + (rnd() - .5) * gap * .6; if (within(a, b, q)) draw(a, b); } };
+let ink = '';
+const shore = side => { let d = ''; for (let z = -595; z <= 335; z += 4) d += `${d ? 'L' : 'M'}${pt([cx(z) + side * 7.5, z])} `; return stroke(d, 3.4); };
+ink += shore(-1) + shore(1);
+for (let z = -588; z < 335; z += 11) if (!L.jams.some(j => Math.abs(j[1] - z) < 9)) ink += stroke(`M${X(cx(z) - 4 + rnd() * 3)} ${Z(z)} q 2.5 -2.4 5 0 t 5 0`, 1.3);
+for (const j of L.jams) ink += stroke(Array.from({ length: 9 }, () => `M${pt([j[0] - 10 + rnd() * 5, j[1] - 5 + rnd() * 10])} L${pt([j[0] + 6 + rnd() * 5, j[1] - 5 + rnd() * 10])}`).join(' '), 3);
+for (const l of L.lines) {
+  if (l.kind === 'hedge') { for (let i = 0; i < l.points.length - 1; i++) { const [a, b] = [l.points[i], l.points[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9); for (let k = 0; k < n; k++) ink += at([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n + 2], .13, bush); } continue; }
+  const d = smooth(l.points);
+  if (l.kind === 'ditch' || l.kind === 'rill') ink += stroke(d, 1.2);
+  else if (l.kind === 'lane' || l.kind === 'road') ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="6.5"/><path d="${d}" fill="none" stroke="#fff" stroke-width="3.6"/>`;
+  else if (l.kind === 'sunken' || l.kind === 'hollow') ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="9" stroke-dasharray="1.4 4"/><path d="${d}" fill="none" stroke="#fff" stroke-width="4"/>` + stroke(d, 1.6);
+  else ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${l.kind === 'pack' ? 2.6 : 1.9}" stroke-dasharray="${{ pack: '8 5', overgrown: '.6 5' }[l.kind] || '4 4.5'}" stroke-linecap="round"/>`;
+}
+const clear = (x, z) => ![...L.jams, L.lookout, L.sheepfold, L.spring, L.barn, L.oak, L.cottage].some(p => Math.hypot(p[0] - x, p[1] - z) < 22) && Math.abs(x - cx(z)) > 14;
+for (const a of L.areas) {
+  const q = a.points;
+  if (a.hedge) { ink += stroke(q.map((p, i) => (i ? 'L' : 'M') + pt(p)).join(' ') + 'Z', 2);
+    const zs = q.map(p => p[1]), lo = Math.min(...zs), hi = Math.max(...zs);
+    for (let z = lo + 5; z < hi; z += a.kind === 'fallow' ? 11 : 6.5) { let run = null; for (let x = -300; x <= 300; x += 3) { const inn = within(x, z + (x % 40) * .03, q) && within(x + 3, z, q); if (inn && run === null) run = x; if (!inn && run !== null) { ink += stroke(`M${pt([run + 3, z])} Q${pt([(run + x) / 2, z + rnd() * 3 - 1.5])} ${pt([x - 3, z])}`, a.kind === 'fallow' ? 2 : 1); run = null; } } } }
+  else if (a.kind === 'oakwood' || a.kind === 'deepwood') spots(q, 21, (x, z) => { if (clear(x, z)) ink += at([x, z], .24 + rnd() * .07, tree); });
+  else if (a.kind === 'orchard') spots(q, 14, (x, z) => { ink += at([x, z], .16, tree); });
+  else if (a.kind === 'alders' || a.kind === 'withies') spots(q, 13, (x, z) => { if (clear(x, z)) ink += at([x, z], .19, bush); });
+  else if (a.kind === 'bog') spots(q, 13, (x, z) => { ink += stroke(`M${X(x) - 5} ${Z(z)} h10 M${X(x) - 2} ${Z(z)} l-2 -5 M${X(x)} ${Z(z)} v-6 M${X(x) + 2} ${Z(z)} l2 -5`, 1.3); });
+  else if (a.kind === 'meadow' || a.kind === 'dry') spots(q, 15, (x, z) => { ink += stroke(`M${X(x) - 2.5} ${Z(z)} l-1.5 -4 M${X(x)} ${Z(z)} v-5 M${X(x) + 2.5} ${Z(z)} l1.5 -4`, 1.1); });
+}
+// the hills either side, as a traveller would sketch them
+for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = s * (318 + (i * 2 % 3) * 34 + rnd() * 24), z = -545 + i * 100 + rnd() * 40, w = 30 + rnd() * 30, up = w * (.7 + rnd() * .7);
+  ink += stroke(`M${pt([x - w, z])} Q${pt([x - w * .35, z - up])} ${pt([x, z - up * .72])} T${pt([x + w, z])}`, 2.8) + stroke([.15, .3, .45, .6, .75].map(t => `M${pt([x + w * t, z - up * (.66 - t * .58)])} l${7 + rnd() * 4} ${13 - t * 8}`).join(' '), 1.3); }
+ink += at(L.oak, .5, tree) + at(L.mill, .42, house + p_('M112 66 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0 M112 44 V88 M90 66 H134 M97 51 L127 81 M127 51 L97 81', 4));
+ink += at(L.cottage, .36, house) + L.houses.map(h => at(h, .25, house)).join('');
+ink += at([L.church[0] + 6, L.church[1] + 8], .52, p_('M10 80 V48 H56 V80 Z M10 48 L20 30 H56 M56 80 V10 H88 V80 Z M56 10 V2 H63 V10 M69 10 V2 H76 V10 M82 10 V2 H88 V10 M66 34 v14 h12 v-14 z') + hatch(58, 52, 28, 28, 7));
+ink += at(L.stall, .24, p_('M16 80 V34 M84 80 V34 M8 34 H92 L80 14 H20 Z M16 58 H84 M36 14 L30 34 M64 14 L70 34', 7));
+ink += `<g transform="translate(${X(L.horse[0] + 20)} ${Z(L.horse[1] - 6)}) scale(.12) translate(-100 -100)" fill="none" stroke="${INK}" stroke-width="13" stroke-linejoin="round"><path d="M20 92 C26 70 60 70 104 74 C120 64 126 44 138 30 L146 18 L152 30 C166 38 178 54 184 66 L176 76 L160 68 C156 84 152 100 144 112 L146 184 H132 L126 130 C102 138 78 136 60 128 L58 184 H44 L40 128 C28 122 20 108 20 92 Z"/></g>`;
+ink += at(L.sheepfold, .3, p_('M20 60 C20 40 80 40 80 60 C80 84 60 84 54 84 M40 83 C24 80 20 74 20 60 M28 50 v10 M44 46 v10 M60 46 v10 M72 52 v10', 7)) + at(L.barn, .34, p_('M10 80 L34 34 L58 80 M34 34 L84 58 L96 80 M58 80 L84 58 M20 60 H48 M46 80 L70 50', 6));
+ink += at(L.spring, .26, p_('M22 70 a28 12 0 1 0 56 0 a28 12 0 1 0 -56 0 M50 58 V30 M50 38 C40 30 34 34 32 42 M50 38 C60 30 66 34 68 42', 7)) + at(L.lookout, .36, p_('M8 80 Q50 34 92 80 M50 56 V6 M50 8 L78 18 L50 28', 6));
+ink += stroke(Array.from({ length: 7 }, (_, i) => { const x = L.ford[0] - 8 + i * 2.7; return `M${pt([x, L.ford[1]])} l.1 0`; }).join(' '), 3.4) + stroke(`M${pt([cx(240) - 10, 237])} L${pt([cx(240) + 10, 237])} M${pt([cx(240) - 10, 243])} L${pt([cx(240) + 10, 243])}`, 2.2);
+const map = `<style>${css}</style><svg width="1200" height="900"><defs>${rough('r', .045, 3)}</defs><g filter="url(#r)">${ink}</g></svg>`;
 
 const sheetPaper = `<style>*{margin:0}</style><svg width="700" height="700"><filter id="p"><feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="5" seed="8"/><feColorMatrix values="0 0 0 0 .86  0 0 0 0 .79  0 0 0 0 .64  .5 .4 0 0 -.18"/></filter><rect width="700" height="700" fill="#e9dfc6"/><rect width="700" height="700" filter="url(#p)" opacity=".75"/></svg>`;
 
+// ---- grain for the ground and the buildings: grey, tiling, coloured by the shader or the mesh ----
+const lattice = (s) => { let q = s; const v = Array.from({ length: 4096 }, () => (q = (q * 48271) % 2147483647) / 2147483647); return (x, y, n) => v[(((x % n) + n) % n * 57 + ((y % n) + n) % n * 131 + n * 7) & 4095]; };
+const noise = (s) => { const g = lattice(s); return (u, v, n, tall = n) => { const x = u * n, y = v * tall, i = Math.floor(x), j = Math.floor(y), J = ((j % tall) + tall) % tall, K = (J + 1) % tall, e = t => t * t * (3 - 2 * t), a = e(x - i), b = e(y - j); return (g(i, J, n) * (1 - a) + g(i + 1, J, n) * a) * (1 - b) + (g(i, K, n) * (1 - a) + g(i + 1, K, n) * a) * b; }; };
+const fbm = (s, o = 5) => { const f = noise(s); return (u, v, n) => { let t = 0, a = .5, m = 0; for (let i = 0; i < o; i++, n *= 2, a *= .55) { t += f(u, v, n) * a; m += a; } return t / m; }; };
+const cells = (s) => { const g = lattice(s), h = lattice(s + 9), c = lattice(s + 17); return (u, v, n, tall = n) => { const x = u * n, y = v * tall, i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, id = 0; for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const I = ((i + p) % n + n) % n, J = ((j + q) % tall + tall) % tall, d = Math.hypot(i + p + .1 + .8 * g(I, J, 997) - x, j + q + .1 + .8 * h(I, J, 991) - y); if (d < a) { b = a; a = d; id = c(I, J, 983); } else if (d < b) b = d; } return [a, b, id]; }; };
+const crc = (() => { const t = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n >>> 0; }); return b => { let c = ~0; for (const x of b) c = t[(c ^ x) & 255] ^ c >>> 8; return ~c >>> 0; }; })();
+function png(name, n, ch, f) {      // written straight out, because a browser canvas spoils colour where alpha is low
+  const row = n * ch + 1, raw = Buffer.alloc(row * n);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) [].concat(f(x / n, y / n, x, y)).forEach((v, k) => raw[y * row + 1 + x * ch + k] = Math.max(0, Math.min(255, v * 255)));
+  const part = (t, d) => { const b = Buffer.concat([Buffer.from(t), d]), o = Buffer.alloc(b.length + 8); o.writeUInt32BE(d.length); b.copy(o, 4); o.writeUInt32BE(crc(b), b.length + 4); return o; };
+  const head = Buffer.alloc(13); head.writeUInt32BE(n); head.writeUInt32BE(n, 4); head[8] = 8; head[9] = ch === 4 ? 6 : 0;
+  fs.mkdirSync(path.join(G, 'textures'), { recursive: true });
+  fs.writeFileSync(path.join(G, 'textures', name + '.png'), Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), part('IHDR', head), part('IDAT', require('zlib').deflateSync(raw, { level: 9 })), part('IEND', Buffer.alloc(0))]));
+}
+function textures() {
+  // ground: r blades of grass, g mud, b stones, a turned earth
+  const N = 1024, turf = new Float32Array(N * N), base = fbm(3), a = fbm(11), b = fbm(23), c = cells(31), e = cells(47), c2 = cells(77);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) turf[y * N + x] = .16 + .3 * base(x / N, y / N, 9);
+  for (let i = 0; i < 42000; i++) {      // blades laid over one another, the later ones lighter
+    let x = rnd() * N, y = rnd() * N; const t = rnd() * 6.283, l = 9 + rnd() * 22, v = .22 + .5 * (i / 42000) * (.55 + .45 * rnd()) + .22 * base(x / N, y / N, 9);
+    let dx = Math.cos(t), dy = Math.sin(t); const bend = (rnd() - .5) * .09;
+    for (let k = 0; k < l; k++) { x += dx; y += dy; [dx, dy] = [dx - dy * bend, dy + dx * bend]; for (const o of k < l * .6 ? [0, 1] : [0]) turf[((y | 0) + N) % N * N + ((x + o | 0) + N) % N] = v * (.72 + .4 * k / l); }
+  }
+  png('ground', N, 4, (u, v, x, y) => {
+    const q = c(u, v, 34), s = c2(u, v, 13), crack = Math.min(1, (s[1] - s[0]) * 14 + a(u, v, 14) * .7);
+    const w = e(u, v, 26), near = Math.min(1, (q[1] - q[0]) * 3.2);
+    return [turf[y * N + x], (.32 + .5 * a(u, v, 8)) * (.62 + .38 * crack) + (b(u, v, 120) - .5) * .12,
+      (.2 + near * (.35 + .4 * q[2])) * (.85 + .3 * b(u, v, 60)), .08 + Math.min(1, (w[1] - w[0]) * 3) * (.1 + .2 * w[2]) + .62 * a(u, v, 15) + (b(u, v, 128) - .5) * .24];
+  });
+  const st = cells(5), f = fbm(61), g = fbm(71, 3);
+  png('stone', 512, 1, (u, v) => { const j = f(u, v, 5) * .06, q = st(u + j, v + j, 6, 11); return (.3 + Math.min(1, (q[1] - q[0]) * 6) * (.45 + .28 * q[2])) * (.8 + .4 * f(u, v, 18)); });
+  png('thatch', 512, 1, (u, v) => { const k = noise(83); const s = k(u, v + g(u, v, 4) * .4, 180, 9) * .5 + k(u, v, 90, 9) * .3 + g(u, v, 9) * .35; return (.18 + .72 * s) * (.8 + .2 * Math.min(1, ((v * 5 + g(u, v, 8) * .5) % 1) * 4)); });
+  png('wood', 512, 1, (u, v) => { const k = noise(91), w = g(u, v, 3) * .06; return .42 + .3 * k(u + w, v, 64, 4) + .22 * k(u + w, v, 160, 16) - .3 * Math.max(0, k(u + w * .5, v, 40, 2) - .78) * 4; });
+  png('lime', 512, 1, (u, v) => .66 + .26 * f(u, v, 6) + .12 * (b(u, v, 60) - .5) - .16 * Math.max(0, .1 - Math.abs(f(u + .4, v, 4) - .5)) * 6);
+}
+
 (async () => {
+  if (!process.argv[2] || process.argv[2] === 'textures') textures();
   const b = await chromium.launch();
-  for (const [name, html, w, h] of [['sheet', sheet, 1000, 1400], ['map', map, M.w * K, M.h * K], ['paper', sheetPaper, 700, 700]]) {
-    const p = await b.newPage({ viewport: { width: w, height: h } });
+  for (const [name, html, w, h, fine] of [['sheet', sheet, 1000, 1400, 1], ['map', map, 1200, 900, FINE], ['paper', sheetPaper, 700, 700, 1]]) {
+    if (process.argv[2] && process.argv[2] !== name) continue;
+    const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: fine });
     await p.setContent(html); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(200);
     await p.screenshot({ path: path.join(G, 'art', name + '.png'), omitBackground: true }); await p.close();
   }
