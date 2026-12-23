@@ -29,7 +29,7 @@ static func pace(kg: float, afloat := 0.0) -> float:
 
 ## How far one heave of the lever shifts it along the ground.
 static func pry(kg: float, afloat := 0.0) -> float:
-	return clampf(150.0 / felt(kg, afloat), 0.12, 0.5)
+	return clampf(200.0 / felt(kg, afloat), 0.12, 0.5)
 
 ## How much of the current at the log you feel through your arms.
 static func tug(kg: float, afloat: float) -> float:

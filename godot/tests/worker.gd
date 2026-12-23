@@ -176,7 +176,9 @@ func pry(body: RigidBody3D) -> bool:
 	while is_instance_valid(body) and drift.in_stream(body, m.RUNNING) and heaves < 150:
 		var p := body.global_position
 		var side := 1.0 if p.x > m.land.cx(p.z) - 1.0 else -1.0
-		await go(p.x - side * 1.4, p.z, 0.3)
+		var reach: float = absf(body.global_basis.y.x) * float(body.get_meta("half")) + 0.9      # behind its far end
+		await go(p.x - side * reach, p.z, 0.3)
+		m.yaw = -side * PI * 0.5
 		await have("lever")
 		var last := heaves
 		for i in 14:
@@ -189,7 +191,7 @@ func pry(body: RigidBody3D) -> bool:
 			await click()
 			heaves += 1
 			await wait(BEAT)
-			if not is_instance_valid(body) or body.global_position.distance_to(m.player.position) > 2.6:
+			if not is_instance_valid(body) or absf(body.global_position.x - m.player.position.x) > reach + 1.2:
 				break
 		if heaves == last:
 			await go(p.x - side * 1.0, p.z + randf_range(-1.5, 1.5), 0.5)

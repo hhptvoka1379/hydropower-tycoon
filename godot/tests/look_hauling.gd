@@ -60,13 +60,16 @@ func bunch() -> void:
 		m.drift.bind(three)
 	await wait(1.5)
 	await see("bunch", 8.6, 10.4, Vector3(10.0, 0.2, 7.2))
-	var b: RigidBody3D = m.drift.loose.filter(func(q: RigidBody3D) -> bool: return q.get_meta("bound"))[0]
+	var b := give(60.0, 330.0)
+	put(b, Vector3(9.4, 0.5, 11.6), 0.0)
+	await wait(1.5)
 	m.mode = ""
-	await stand(8.4, 5.2)
+	await stand(9.4 + float(b.get_meta("half")) + 0.8, 12.6)
 	await face(b.global_position)
-	m.held = m.drift.hold(b, b.global_position, m._hand_at)
-	await wait(1.0)
-	await see("held", m.pos.x, m.pos.z, m.pos + Vector3(-0.5, 0.9, -2.0))
+	m.held = m.drift.hold(b, m.pos, m._hand_at)
+	m.player.add_collision_exception_with(b)
+	await wait(2.0)
+	await see("held", m.pos.x, m.pos.z, m.pos + Vector3(-3.0, 0.7, -1.5))
 	m._let_go()
 
 func pull() -> void:
@@ -76,12 +79,18 @@ func pull() -> void:
 	m.crew.tie("", b)
 	await wait(4.0)
 	m.crew.pull()
-	await wait(5.5)
-	await see("pull", 8.6, 4.4, Vector3(10.0, 0.4, -1.0))
+	await wait(2.2)
+	await see("pull", 5.6, 5.6, Vector3(9.5, 0.4, -1.0))
 
 func mill() -> void:
 	m.opened = true
 	for i in 4:
 		put(give(60.0, 1000.0), Vector3(m.land.cx(26.0) - 3.0 + i, -0.5, 24.0 + i), 1.4)
 	await wait(25.0)
-	await see("mill", 1.0, 30.0, Vector3(m.land.cx(35.0) - 5.5, -0.3, 35.0))
+	m.place.jam.load = 0.0
+	m.surge = 0.0
+	m.rush = 0.0
+	m.player.swept = false
+	await stand(8.5, 33.0)
+	await wait(3.0)
+	await see("mill", -7.6, 28.5, Vector3(m.land.cx(35.0) - 5.5, -0.3, 35.0))

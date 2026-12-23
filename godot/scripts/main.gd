@@ -343,7 +343,7 @@ func _across(body: RigidBody3D) -> Vector3:
 
 ## You drag it at your right side, the rest trailing behind.
 func _hand_at() -> Vector3:
-	return player.position + Basis(Vector3.UP, yaw) * Vector3(0.34, 0.8, -0.55)
+	return player.position + Basis(Vector3.UP, yaw) * Vector3(0.24, 1.1, -0.85)
 
 func _let_go() -> void:
 	if not held:
@@ -681,7 +681,7 @@ func _process(dt: float) -> void:
 				hands.empty([Vector3(-0.297, 0.054, -0.407), Vector3(38, -32, 58), 0.8], [Vector3(0.297, 0.054, -0.407), Vector3(38, 32, -58), 0.8], true)
 		_:
 			if held:
-				hands.empty([Vector3(0.06, -0.4, -0.5), Vector3(30, -40, 60), 0.75], [Vector3(0.36, -0.36, -0.42), Vector3(30, 10, -60), 0.75])
+				hands.empty([Vector3(0.05, -0.36, -0.6), Vector3(20, -20, -60), 0.6], [Vector3(0.42, -0.36, -0.58), Vector3(20, 20, 60), 0.6])
 			elif twine:
 				hands.empty([Vector3(-0.2, -0.27, -0.45), Vector3(20, -25, 40), 0.55], [Vector3(0.2, -0.24, -0.44), Vector3(20, 25, -60), 0.75])
 			else:
