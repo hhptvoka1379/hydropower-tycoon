@@ -39,6 +39,7 @@ var yard := 0                # the jam she is working
 var bound_for := -1          # the jam she is walking to
 var settle := 0.0            # how long you have been somewhere she is not
 var again := 0.0             # when Bram may next be sent somewhere by himself
+var led_up := false          # the thicket's part had the two of them until just now
 var grumbled := -1           # the jam Bram has said she cannot get to
 var lads: Array[Dictionary] = []
 var patience := PATIENCE
@@ -286,19 +287,20 @@ func _ways(f: Node3D, thin := false) -> RefCounted:
 			others.append([_flat(o.position), wide + (0.6 if o.is_horse else 0.3)])
 	var w := Ways.new()
 	w.cell = (0.4 if thin else 0.75) if f.is_horse else (0.25 if thin else 0.5)
-	w.cost = cost.bind(f, q, others)
+	var wet: bool = f.wade or land.water_depth(f.position.x, f.position.z) > 0.05      # his feet are wet already: straight out
+	w.cost = cost.bind(f, wet, q, others)
 	w.rise = func(p: Vector2) -> float: return land.height(p.x, p.y)
 	w.steep = BANK if f.is_horse else 1.3
 	return w
 
 ## 1 is open ground, more is worth going round, INF cannot be walked.
-func cost(p: Vector2, f: Node3D, q: PhysicsShapeQueryParameters3D, others: Array) -> float:
+func cost(p: Vector2, f: Node3D, wet: bool, q: PhysicsShapeQueryParameters3D, others: Array) -> float:
 	var deep: float = land.water_depth(p.x, p.y)
 	var hard := 1.0
 	if f.is_horse:
 		if deep > KNEE:
 			return INF
-	elif f.wade:
+	elif wet:
 		if deep > 1.25:
 			return INF
 	elif deep > 0.5:
@@ -424,9 +426,13 @@ func ask_bram() -> void:
 func _follow_you(dt: float) -> void:
 	var h: Node3D = place.horse
 	if _led():
+		led_up = true
 		if bound_for >= 0:
 			_arrived(-1)
 		return
+	if led_up:                                # from where he left her, off the way and to her place
+		led_up = false
+		travel(_near_jam(_flat(h.position)))
 	if bound_for >= 0 and not h.moving():
 		if _flat(h.position).distance_to(_stand_at(bound_for)) < 6.0:
 			_arrived(bound_for)
