@@ -177,6 +177,35 @@ func _play(w: Node) -> void:
 	var near: float = g.place.bram.position.distance_to(g.pos)
 	check("Bram brings Juno up the way and says his piece (%.0f m walked, %.1f m off)" % [g.place.horse.position.distance_to(from), near], coming and not th.bringing and near < 8.0 and said)
 
+	# Go off while they are on their way, and he keeps his words until you come up to him.
+	g.place.bram.say("")
+	await w.wait(1.0)
+	await w.stand(th.route()[60].x, th.route()[60].y)
+	g.place.bram.position = Vector3(20, 0, 0)
+	g.place.horse.position = Vector3(20, 0, 0)
+	th.told_at = 0.0
+	await w.wait(1.0)
+	coming = th.bringing
+	await w.stand(200.0, 0.0)
+	said = false
+	for k in 120:
+		said = said or g.place.bram.speech.text == th.LINE
+		if not th.bringing:
+			break
+		await w.wait(0.5)
+	var kept: bool = coming and not th.bringing and not said
+	var there: Vector3 = g.place.bram.position
+	await w.stand(there.x + 2.0, there.z)
+	await w.wait(0.5)
+	check("if you go off he says nothing to the empty wood, and tells you when you come back", kept and g.place.bram.speech.text == th.LINE)
+
+	# Not a check, for the pile is another's: site.gd says where it lies.
+	var pile: Vector3 = g.place.sites[1].pile_at
+	var least := INF
+	for p: Vector2 in th.route():
+		least = minf(least, p.distance_to(p.clamp(Vector2(pile.x - 3.5, pile.z - 1.7), Vector2(pile.x + 3.5, pile.z + 1.7))))
+	print("note  the second jam's pile lies %.1f m from the horse's way" % least)
+
 	# The world built again, as after the hill: what was cut stays cut.
 	var again: Node3D = load("res://scripts/thicket.gd").new()
 	again.m = g

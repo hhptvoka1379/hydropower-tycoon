@@ -8,6 +8,7 @@ const Shape := preload("res://scripts/shape.gd")
 const BEAT := 0.75          # the least time from one cut or heave to the next
 const CUTS := 6             # to bring down a clump that stands in the horse's way
 const WIDE := 0.6           # half what Juno needs
+const NEARLY := 0.35        # fallen wood this far from the line looks out of the way, so it rolls the rest by itself
 const WAY := 0.75           # the middle of the way, measured from the middle of a thicket towards the gap
 const COLS := [[-1.45, 0.0], [0.0, 0.72], [0.72, 1.45]]      # the main mass, the same measure; only the last two are in the way
 const SEEN := 90.0
@@ -531,16 +532,14 @@ func _home(i: int) -> Array:
 			break
 	return [mid, atan2(half.z, half.x)]
 
-## One heave swings it further round, until it lies along the side of the way.
-func _heave(i: int) -> void:
+## One heave swings it further round, until it lies along the side of the way. `all` takes it there at once.
+func _heave(i: int, all := false) -> void:
 	var s: Dictionary = spots[i]
 	var b: Dictionary = s.bough
 	_sound("knock", 0.65 if s.kind == "trunk" else 0.8)
 	if b.left <= 0:
 		_nudge(b)
 		return
-	var share: float = 1.0 / b.left
-	b.left -= 1
 	b.moved = true
 	var goal := _home(i)
 	var home: Vector3 = goal[0]
@@ -550,11 +549,15 @@ func _heave(i: int) -> void:
 	var want: float = goal[1]
 	if absf(angle_difference(from, want)) > PI * 0.5:
 		want += PI
-	var to := mid.lerp(home, share)
-	var turn := lerp_angle(from, want, share)
-	var half := Vector3(cos(turn), 0, sin(turn)) * float(b.long) * 0.5
-	b.a = to - half
-	b.b = to + half
+	for share: float in [1.0 if all else 1.0 / b.left, 1.0]:
+		var to := mid.lerp(home, share)
+		var turn := lerp_angle(from, want, share)
+		var half := Vector3(cos(turn), 0, sin(turn)) * float(b.long) * 0.5
+		b.a = to - half
+		b.b = to + half
+		b.left = 0 if share == 1.0 else b.left - 1
+		if _off(i, b.a, b.b) < NEARLY:
+			break
 	b.a.y = _ground(b.a) + b.lift[0]
 	b.b.y = _ground(b.b) + b.lift[1]
 	var was: Transform3D = b.node.transform
@@ -616,6 +619,8 @@ func _drop() -> void:
 	_lay(b)
 	drag = {}
 	_sound("knock", 0.55)
+	if not _aside(i) and _off(i, b.a, b.b) >= NEARLY:
+		_heave(i, true)
 	get_tree().create_timer(0.8).timeout.connect(func() -> void: m.player.remove_collision_exception_with(b.solid))
 	_keep_bough(i)
 	_check()
@@ -657,31 +662,34 @@ func _recall() -> void:
 			b.moved = true
 			_lay(b)
 		elif done:
-			for n in b.heaves:
-				_heave(i)
+			_heave(i, true)
 
 func _check() -> void:
 	if not drag and not m.tale.has("helped", {who = "bram"}) and open():
 		m.tale.tell("helped", {who = "bram"})
 		told_at = t
 
-## Bram brings her up the way behind you, the whole point of it, and says his piece.
+## Bram brings her up the way, the whole point of it, and says his piece. They set out where you cannot see them,
+## and not before you are on the way yourself, nor while she has a load on.
 func _fetch() -> void:
-	if m.crew.tied:           # she has a load on: when that is done
-		return
-	var me := Vector2(m.pos.x, m.pos.z)
-	var near := _nearest(me)
-	var from := near
-	while from > 0 and way[from].distance_to(me) < 22.0:
-		from -= 1
-	if way[from].distance_to(me) < 12.0:       # you are near the mouth of it: from further in instead
-		from = near
-		while from < way.size() - 1 and way[from].distance_to(me) < 22.0:
-			from += 1
-	bringing = true
-	told_at = -1.0
 	var bram: Node3D = m.place.bram
 	var horse: Node3D = m.place.horse
+	var me := Vector2(m.pos.x, m.pos.z)
+	var near := _nearest(me)
+	if m.crew.tied or way[near].distance_to(me) > 12.0 or _seen(bram.position) or _seen(horse.position):
+		return
+	var from := -1
+	for by: int in [-1, 1]:                   # up from the pack path if it can be
+		var k := near
+		while k + by >= 0 and k + by < way.size() and way[k].distance_to(me) < 22.0:
+			k += by
+		if way[k].distance_to(me) >= 12.0 and not _seen(Vector3(way[k].x, m.land.height(way[k].x, way[k].y), way[k].y)):
+			from = k
+			break
+	if from < 0:
+		return
+	bringing = true
+	told_at = -1.0
 	var step := 1 if from < near else -1
 	walk = {at = from, step = step, took = 0.0, said = 0.0, speed = bram.speed}
 	for p: Array in [[bram, from + step * 3], [horse, from]]:
@@ -690,12 +698,22 @@ func _fetch() -> void:
 		p[0].goal = Vector3.INF
 	bram.speed = horse.speed
 
+func _seen(p: Vector3) -> bool:
+	return p.distance_to(m.cam.global_position) < 60.0 and m.cam.is_position_in_frustum(p + Vector3.UP)
+
 func _nearest(p: Vector2) -> int:
 	var k := 0
 	for j in way.size():
 		if way[j].distance_squared_to(p) < way[k].distance_squared_to(p):
 			k = j
 	return k
+
+func _speak() -> void:
+	bringing = true
+	walk.kept = false
+	walk.said = 6.0
+	m.place.bram.turn_to(m.pos)
+	m.place.bram.say(LINE, 6.0)
 
 func _walk_up(dt: float) -> void:
 	var bram: Node3D = m.place.bram
@@ -708,14 +726,17 @@ func _walk_up(dt: float) -> void:
 	walk.took += dt
 	var me := Vector2(m.pos.x, m.pos.z)
 	var near := _nearest(me)
-	var there: bool = Vector2(bram.position.x, bram.position.z).distance_to(me) < 3.2 or (near - walk.at) * walk.step <= 2
+	var off := Vector2(bram.position.x, bram.position.z).distance_to(me)
+	var there: bool = off < 3.2 or (near - walk.at) * walk.step <= 2
 	if there or walk.took > 45.0:
 		bram.goal = Vector3.INF
 		horse.goal = Vector3.INF
 		bram.speed = walk.speed
-		bram.turn_to(m.pos)
-		bram.say(LINE, 6.0)
-		walk.said = 6.0
+		if off < 8.0:
+			_speak()
+		else:                  # you have gone off: he keeps it until you next come up to him
+			bringing = false
+			walk.kept = true
 		return
 	if not horse.moving():
 		walk.at = clampi(walk.at + walk.step, 0, way.size() - 1)
@@ -861,5 +882,7 @@ func _process(dt: float) -> void:
 		_fetch()
 	if bringing:
 		_walk_up(dt)
+	elif walk.get("kept", false) and not m.crew.tied and m.place.bram.position.distance_to(m.pos) < 5.0:
+		_speak()
 	if robin:
 		_watch(dt)
