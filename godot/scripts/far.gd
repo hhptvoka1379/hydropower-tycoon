@@ -12,6 +12,7 @@ const Folk := preload("res://scripts/folk.gd")
 const Buildings := preload("res://scripts/buildings.gd")
 const Timber := preload("res://scripts/timber.gd")
 const Jam := preload("res://logic/jam.gd")
+const Site := preload("res://scripts/site.gd")
 const HOME := "res://layout.json"
 const FAR := "res://far.json"
 ## The far end of the lane in each valley. `through` is how far along z you go out of this one, `held` where
@@ -21,7 +22,8 @@ const LANE := {
 	true: {out = 1.0, through = 98.0, held = 87.0, x = -286.0, into = Vector2(-296.3, 83.0), yaw = 0.0},
 }
 const RISE := 0.4            # seconds the map is up before the world changes behind it
-const KEPT := ["opened", "shown", "below", "warned", "quiet", "turning", "how", "when"]      # main's, one set a valley
+const KEPT := ["turning", "how", "when"]      # main's own, one set a valley
+const WATER := ["opened", "done", "shown", "below", "surge", "rush", "quiet", "warned"]      # and each jam's
 
 ## Trial lines, to be rewritten freely.
 const LINES := {
@@ -69,9 +71,6 @@ func _ready() -> void:
 	var k := _kept()
 	scenery = Node3D.new()
 	add_child(scenery)
-	for i in _sites().size():
-		for n: Node3D in _sites()[i].timber.values():
-			n.set_meta("site", i)
 	opened = far or k.get("open", false)
 	_gate()
 	if far:
@@ -81,7 +80,6 @@ func _ready() -> void:
 		_ferry()
 		_yard()
 		_people()
-		m.tale.jam = 4
 		_ink()
 	else:
 		keeper = _person(Vector2(280.1, 126.9), "hayward", Color(0.36, 0.34, 0.24), Color(0.3, 0.26, 0.2), Color(0.28, 0.22, 0.16), 1.7)
@@ -97,9 +95,7 @@ func _kept() -> Dictionary:
 
 func _exit_tree() -> void:
 	if bake and bake.is_started():
-		var l: Node3D = bake.wait_to_finish()
-		l.free()
-		bake = null
+		bake.wait_to_finish()
 
 # ---- the gate and the lane ----
 
@@ -190,7 +186,7 @@ func _process(dt: float) -> void:
 	if in_lane and facing and bake == null and not going:
 		bake = Thread.new()
 		var sheet := HOME if far else FAR
-		bake.start(func() -> Node3D: return Land.new(sheet))
+		bake.start(Land.bake_ahead.bind(sheet))
 	if in_lane and facing and (at.y - lane.held) * out > 0.0:
 		if not raised and m.mode != "map":
 			m.swap("map")
@@ -240,35 +236,32 @@ func _say(who: Node3D, what: String) -> void:
 
 # ---- what you take with you, and what stays ----
 
-## Each jam's own things. The jams are `place.sites` once there are several.
-func _sites() -> Array:
-	return m.place.sites if "sites" in m.place else [m.place]
-
 ## The timber lying on a pile. The poles under it are marked "stack" too, but have no log's name.
 func _stacked(s: Node3D) -> Array:
 	return s.get_children().filter(func(n: Node) -> bool:
 		return n.has_meta("id") and n.get_children().any(func(c: Node) -> bool: return c is StaticBody3D and c.get_meta("kind", "") == "stack"))
 
-func _copy(logs: Array) -> Array:
-	return logs.map(func(p: Dictionary) -> Dictionary: return p.duplicate(true))
-
 ## How this valley stands, to be put back as it was.
 func _remember() -> Dictionary:
 	var sites := []
-	for s: Node3D in _sites():
-		var j: RefCounted = s.jam
+	for s: Node3D in m.place.sites:
+		if not s.timber.is_empty():
+			s.dress()           # half made is made
 		var brush := {}
 		for id: String in s.brush:
 			brush[id] = s.brush[id].map(func(c: Node3D) -> Vector3: return c.position)
-		sites.append({logs = _copy(j.logs), level = j.level, leak = j.leak, load = j.load, floods = j.floods, brush = brush,
-			pile = s.pile.pile.duplicate(), piled = _stacked(s).map(func(n: Node3D) -> Array: return [n.get_meta("id"), n.transform])})
+		var water := {}
+		for key: String in WATER:
+			water[key] = s.get(key)
+		sites.append({jam = s.jam, pile = s.pile, dressed = s.packing != null, water = water, brush = brush,
+			piled = _stacked(s).map(func(n: Node3D) -> Array: return [n.get_meta("id"), n.transform])})
 	var loose := []
 	for b: RigidBody3D in m.drift.loose:
 		var parts := []
 		for p: Dictionary in b.get_meta("parts"):
 			var l: Node3D = p.look
 			var y: Vector3 = l.global_basis.y.normalized() * p.long * 0.5
-			parts.append({id = p.id, site = l.get_meta("site", 0), r = p.r, a = l.global_position - y, b = l.global_position + y, local = l.transform})
+			parts.append({id = p.id, r = p.r, a = l.global_position - y, b = l.global_position + y, local = l.transform})
 		loose.append({parts = parts, xf = b.global_transform, frozen = b.freeze, bound = b.get_meta("bound"),
 			right = b.get_meta("right", true), from = b.get_meta("from", b.global_position)})
 	var folk := {}
@@ -278,8 +271,9 @@ func _remember() -> Dictionary:
 	for key: String in KEPT:
 		var v: Variant = m.get(key)
 		main[key] = v.duplicate() if v is Dictionary else v
-	return {sites = sites, loose = loose, folk = folk, main = main, jam = m.tale.jam,
-		lads = m.crew.lads.map(func(l: Dictionary) -> Array: return [l.paid, l.asked, l.work])}
+	return {sites = sites, loose = loose, folk = folk, main = main,
+		lads = m.crew.lads.map(func(l: Dictionary) -> Array: return [l.paid, l.asked, l.work]),
+		wade = m.place.lads.map(func(l: Node3D) -> bool: return l.wade)}
 
 func _folk() -> Array:
 	var out := [["horse", m.place.horse], ["bram", m.place.bram], ["tomas", m.place.tomas], ["pike", m.place.pike]]
@@ -294,28 +288,31 @@ func _unhand(n: Node) -> void:
 
 ## Put a freshly built valley back the way it was left. The timber is the same timber, moved.
 func _restore(v: Dictionary) -> void:
-	var spare := {}            # [site, id] -> a log that is no longer in its jam
-	var sizes := {}            # [site, id] -> [how long, how thick]
-	var sites := _sites()
+	var spare := {}            # id -> a log that is no longer in its jam
+	var sizes := {}            # id -> [how long, how thick]
+	var sites: Array = m.place.sites
 	for i in sites.size():
 		var s: Node3D = sites[i]
 		var st: Dictionary = v.sites[i]
-		var j: RefCounted = s.jam
-		for p: Dictionary in j.logs:
-			sizes[[i, p.id]] = [p.a.distance_to(p.b), p.r]
-		j.logs.assign(_copy(st.logs))
-		j.level = st.level
-		j.leak = st.leak
-		j.load = st.load
-		j.floods = st.floods
-		var stays: Array = j.logs.map(func(p: Dictionary) -> String: return p.id)
+		for key: String in WATER:
+			s.set(key, st.water[key])
+		if st.dressed:
+			s.dress()
+		for p: Dictionary in s.jam.logs:
+			sizes[p.id] = [p.a.distance_to(p.b), p.r]
+		s.jam = st.jam            # the rules themselves come along; only the ground under them is new
+		s.jam.ground = land.height
+		s.pile = st.pile
+		if not st.dressed:
+			s._todo.assign(s.jam.logs)
+			continue
+		var stays: Array = s.jam.logs.map(func(p: Dictionary) -> String: return p.id)
 		for id: String in s.timber.keys():
 			if id in stays:
-				var p: Dictionary = j.find(id)
-				Shape.lay(s.timber[id], p.a, p.b)
-				s.timber[id].scale = Vector3.ONE
+				var p: Dictionary = s.jam.find(id)
+				s._seat(s.timber[id], p.a, p.b)
 			else:
-				spare[[i, id]] = s.timber[id]
+				spare[id] = s.timber[id]
 				s.timber.erase(id)
 		for id: String in s.brush:
 			var at: Array = st.brush.get(id, [])
@@ -323,22 +320,22 @@ func _restore(v: Dictionary) -> void:
 				s.brush[id].pop_back().free()
 			for k in s.brush[id].size():
 				s.brush[id][k].position = at[k]
-		s.pile.pile.assign(st.pile)
-		for e: Array in st.piled:
-			var n: Node3D = spare[[i, e[0]]]
-			spare.erase([i, e[0]])
+	for i in sites.size():         # any jam's timber may lie on any pile
+		for e: Array in v.sites[i].piled:
+			var n: Node3D = spare[e[0]]
+			spare.erase(e[0])
 			_unhand(n)
-			n.reparent(s, false)
+			n.reparent(sites[i], false)
 			n.transform = e[1]
 			var cap := CapsuleShape3D.new()
-			cap.radius = sizes[[i, e[0]]][1]
-			cap.height = sizes[[i, e[0]]][0]
-			s._body(n, "stack", cap)
+			cap.radius = sizes[e[0]][1]
+			cap.height = sizes[e[0]][0]
+			Site.body(n, "stack", cap)
 	for e: Dictionary in v.loose:
 		var logs := []
 		for p: Dictionary in e.parts:
-			var n: Node3D = spare[[p.site, p.id]]
-			spare.erase([p.site, p.id])
+			var n: Node3D = spare[p.id]
+			spare.erase(p.id)
 			_unhand(n)
 			Shape.lay(n, p.a, p.b)
 			n.scale = Vector3.ONE
@@ -363,12 +360,12 @@ func _restore(v: Dictionary) -> void:
 			who[1].facing = v.folk[who[0]][1]
 	for key: String in KEPT:
 		m.set(key, v.main[key])
-	m.tale.jam = v.jam
 	for i in mini(v.lads.size(), m.crew.lads.size()):
 		var l: Dictionary = m.crew.lads[i]
 		l.paid = v.lads[i][0]
 		l.asked = v.lads[i][1]
 		l.work = v.lads[i][2]
+		m.place.lads[i].wade = v.wade[i]
 
 ## Purse, satchel, hour and horse go with you; each valley's timber stays where you left it.
 func _recall(k: Dictionary) -> void:
@@ -382,13 +379,8 @@ func _recall(k: Dictionary) -> void:
 		if m.hands.current() == k.tool:
 			break
 		m.hands.next_tool()
-	if k.has("seen"):
-		var seen: Image = k.seen.get(land.from)
-		if seen:
-			m.paper.seen = seen
-			m.paper.seen_tex.update(seen)
-	if k.has(land.from):
-		_restore(k[land.from])
+	if k.has(land.source):
+		_restore(k[land.source])
 	if k.satchel and not far:
 		m.place.satchel.visible = false
 		m.place.satchel.position.y = -50.0
@@ -412,14 +404,13 @@ func _cross() -> void:
 	if m.crew.tied:
 		m.crew._untie()
 	var k := _kept()
-	k[land.from] = _remember()
-	k.merge({seen = {}})
-	k.seen[land.from] = m.paper.seen.duplicate()
+	k[land.source] = _remember()
 	k.merge({pence = m.pockets.pence, satchel = m.pockets.satchel, hour = m.hour, took = m.took,
 		horse = m.crew.rented, hauled = m.crew.hauled, tool = m.hands.current(), arrive = true}, true)
 	m.tale.beyond = not far
 	Land.sheet = FAR if m.tale.beyond else HOME
-	Land.ahead = bake.wait_to_finish() if bake else null
+	if bake:
+		bake.wait_to_finish()
 	bake = null
 	_swap.call_deferred()
 
@@ -441,12 +432,12 @@ func _swap() -> void:
 func _put_away(n: Node3D) -> void:
 	_unhand(n)
 	n.visible = false
-	n.position.y = -60.0
+	n.position = Vector3(4000, -60, 4000)      # out of earshot, which is measured on the flat
 
 ## place.gd still builds the first jam and its people wherever it is told the jam is. None of that is here:
 ## the rules stay, so the water stands, and everything you could see or touch goes.
 func _clear_first_jam() -> void:
-	for s: Node3D in _sites():
+	for s: Node3D in m.place.sites:
 		for n: Node3D in s.timber.values():
 			n.free()
 		s.timber.clear()
@@ -457,9 +448,13 @@ func _clear_first_jam() -> void:
 		for n: Node in s.get_children():
 			if n is Node3D and n.get_children().any(func(c: Node) -> bool: return c is StaticBody3D and c.get_meta("kind", "") == "stack"):
 				n.free()
-		s.packing.visible = false
+		s.packing.free()
+		s.packing = Node3D.new()      # there and empty, or site.gd would lay the silt again
+		s.add_child(s.packing)
 		for p: Node3D in s.spill:
-			p.visible = false
+			p.free()
+		s.spill.clear()
+		s._lumped = s.jam.logs.size()
 	for who: Array in _folk():
 		if who[0] not in ["horse", "bram"]:
 			_put_away(who[1])
@@ -639,7 +634,7 @@ func _yard() -> void:
 
 ## Until the paper agent's art for this valley is there, a plain one drawn from the sheet.
 func _ink() -> void:
-	if ResourceLoader.exists("res://art/map-far.png") or not "chart" in m.paper:
+	if ResourceLoader.exists("res://art/far-map.png"):
 		return
 	var box: Dictionary = land.layout.map
 	var size := Vector2i(int(box.w), int(box.h))
