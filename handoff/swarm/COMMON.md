@@ -24,9 +24,8 @@ Bright by day; dim and misty at dawn and dusk. Trackpad and mouse must both work
 - Purse: `m.pockets.pence`, `m.pockets.buy(cost)`.
 - Places: `m.land.spot(name)`, `m.land.layout`, `m.land.height(x, z)`, `m.land.water_level(x, z)`.
 - `logic/` holds rules with nothing drawn, so they can be tested. A jam's own numbers are set with `jam.tune({...})`.
-- **Coming from the jams agent:** `m.place.sites[i]`, one for each jam, with `.jam` (rules), `.at` (Vector2), `.pile_at`.
-  `m.place.jam` stays the one you are at, and `m.tale.jam` its number. Until it is merged there is only the first jam:
-  write against this, guard with `"sites" in m.place`, and test your rules by themselves.
+- **Every jam is a site:** `m.place.sites[i]` (`scripts/site.gd`) has `.jam` (rules), `.at` (Vector2), `.pile_at`, `.opened` and `.up`
+  (how high its bank lies). `m.place.jam` is the one you are at, and `m.tale.jam` its number. Heights are the world's own.
 
 ## Who owns what
 Edit only the files your brief gives you. If you need a line in another file, write the exact change under **Requests**
