@@ -5,6 +5,9 @@ render_mode specular_disabled;
 uniform sampler2D splat : filter_linear, repeat_disable;
 uniform sampler2D tint : source_color, filter_linear, repeat_disable;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D mend : source_color, filter_linear, repeat_disable;      // what comes back once the stream runs, and how much
+uniform vec2 eased;         // how far that is, below the first jam and above it
+uniform float weir;         // where that jam lies
 uniform vec2 from;
 uniform vec2 size;
 varying vec3 w;
@@ -21,7 +24,10 @@ void fragment() {
 	vec4 s = texture(splat, u);
 	float inside = step(0.0, min(min(u.x, u.y), min(1.0 - u.x, 1.0 - u.y)));
 	s *= inside;
-	vec3 grass = texture(tint, u).rgb;
+	vec4 back = texture(mend, u);
+	back.a *= inside * (w.z > weir ? eased.x : eased.y);
+	vec3 grass = mix(texture(tint, u).rgb, back.rgb, back.a);
+	s.r *= 1.0 - 0.85 * back.a;
 	if (inside < 0.5) {        // other people's fields, too far off to be more than patches
 		vec2 f = mat2(vec2(0.94, 0.34), vec2(-0.34, 0.94)) * w.xz / vec2(74.0, 52.0);
 		float which = fract(sin(dot(floor(f), vec2(12.9, 78.2))) * 43758.5);

@@ -253,6 +253,53 @@ static func _bag() -> Body.Clay:
 			clay.block(Vector3(x, -0.168 + i * 0.0125, -0.0555), Vector3(0.0022, 0.0075, 0.002), THREAD)
 	return clay
 
+## The same satchel shut, for hanging up: it takes the light of the world, not its own. `n` is the middle of the
+## bag, and `hook` is what its strap hangs from, both in metres.
+static func hang(n: Node3D, hook := Vector3(0, 0.66, -0.12), size := 0.76) -> void:
+	var clay := Body.Clay.new()
+	var rows := []
+	for i in 15:
+		rows.append([i / 14.0, 0.0])
+	var skin := func(p: Vector3, _a: float) -> Color: return HIDE.darkened(0.07 * _mottle(p) + 0.1 + 0.12 * smoothstep(-0.12, -0.2, p.y))
+	_shell(clay, bag_at, rows, 48, skin, skin)
+	# The lid comes over from the back and down the front, and lies a little proud of it.
+	var lid := [Vector3(0.95, 0.04, -0.077), Vector3(0.99, 0.09, -0.074), Vector3(1.03, 0.126, -0.05), Vector3(1.05, 0.137, 0.0), Vector3(1.05, 0.127, 0.055), Vector3(1.02, 0.08, 0.088),
+		Vector3(1.02, 0.02, 0.097), Vector3(1.0, -0.035, 0.1), Vector3(0.95, -0.07, 0.1), Vector3(0.84, -0.093, 0.099)]
+	var over := func(x: float, t: float) -> Vector3:
+		var q := _along(lid, t)
+		return Vector3(x * 0.243 * q.x, q.y - 0.007 * sin(x * 2.2 + 0.4) * smoothstep(0.05, 0.12, q.y) - 0.014 * (1.0 - x * x) * smoothstep(0.7, 1.0, t), q.z - 0.02 * pow(absf(x), 6.0) * smoothstep(0.0, 0.09, q.z))
+	var pts := PackedVector3Array()
+	for i in 19:
+		for k in 17:
+			pts.append(over.call(k / 8.0 - 1.0, i / 18.0))
+	var from := clay.sheet(pts, 17, HIDE, 0, true)
+	clay.paint(from, func(p: Vector3, c: Color) -> Color: return c.lightened(0.05 * _mottle(p * 0.8) + 0.07 * smoothstep(0.08, 0.13, p.y)))
+	var brim := []
+	for i in 41:
+		var u := i / 40.0
+		brim.append([over.call(clampf((u - 0.3) * 5.0 - 1.0, -1.0, 1.0), minf(1.0, minf(u, 1.0 - u) / 0.3)), Vector3.ONE * 0.0042, CUT.darkened(0.25)])
+	clay.tube(brim, 6, Vector3.BACK)
+	for i in 23:
+		var x := lerpf(-0.86, 0.86, i / 22.0)
+		var p: Vector3 = over.call(x, 0.945)
+		if absf(x) > 0.1:
+			clay.block(p + Vector3(0, 0, 0.002), Vector3(0.0085, 0.0026, 0.003), THREAD, 0, Basis(Vector3.BACK, 0.12 * x))
+	# The strap that ties it down, through a brass buckle.
+	_ribbon(clay, [Vector3(0, 0.01, 0.099), Vector3(0, -0.04, 0.104), Vector3(0, -0.09, 0.106), Vector3(0.001, -0.15, 0.1)], 0.0155, HIDE.darkened(0.28), Vector3.RIGHT)
+	var frame := []
+	for q in [Vector2(-1, -1), Vector2(-1, 0), Vector2(-1, 1), Vector2(0, 1), Vector2(1, 1), Vector2(1, 0), Vector2(1, -1), Vector2(0, -1), Vector2(-1, -1), Vector2(-1, 0)]:
+		frame.append([Vector3(q.x * 0.0225, -0.118 + q.y * 0.0175, 0.108), Vector3.ONE * 0.0034, Color(BRASS, 1.0)])
+	clay.tube(frame, 6, Vector3.BACK)
+	clay.tube([[Vector3(0, -0.135, 0.109), Vector3.ONE * 0.0024, Color(BRASS, 1.0)], [Vector3(0, -0.1, 0.11), Vector3.ONE * 0.0018, Color(BRASS, 1.0)]], 5, Vector3.BACK)
+	# The shoulder strap, doubled over the hook.
+	var top := hook / size
+	for s in [-1.0, 1.0]:
+		_ribbon(clay, [Vector3(s * 0.245, -0.04, -0.01), Vector3(s * 0.253, 0.05, -0.01), Vector3(s * 0.25, 0.12, -0.012), Vector3(s * 0.2, 0.3, lerpf(-0.012, top.z, 0.25)),
+			Vector3(s * 0.085, top.y * 0.8, lerpf(-0.012, top.z, 0.75)), Vector3(s * 0.012, top.y - 0.012, top.z), Vector3(0, top.y, top.z)], 0.019, HIDE.darkened(0.12), Vector3.BACK)
+		clay.ball(Vector3(s * 0.257, 0.02, -0.01), Vector3(0.004, 0.007, 0.007), Color(BRASS, 1.0), 7, 4)
+	var mi := clay.node(n)
+	mi.scale = Vector3.ONE * size
+
 static func _stitch(clay: Body.Clay, side: Callable, a: float, t: float, level: bool) -> void:
 	var p: Vector3 = side.call(a, t)
 	var n := _out(side, a, t)
@@ -345,6 +392,28 @@ func _things() -> void:
 		stick.block(Vector3(-0.055 + i * 0.0105, 0.0042, 0.0052), Vector3(0.0024, 0.0082, 0.0032), Color(0.3, 0.215, 0.14), 0, Basis(Vector3.BACK, 0.12))
 	_thing("a tally stick, eleven days cut", stick, Vector3(0.026, -0.022, -0.052), Vector3(0.16, -0.06, -0.045), [Vector3(-0.32, 0.0, -1.02 + PI), Vector3(-0.07, 0, 1.72)])
 
+## How the purse is named: in pence while there are few, then in shillings.
+static func spoken(n: int) -> String:
+	if n < COUNT.size():
+		return COUNT[n]
+	if n < 24:
+		return _number(n) + " pence"
+	var s := n / 12
+	var d := n % 12
+	var out := _number(s) + " shillings"
+	if d == 0:
+		return out
+	return out + " and " + COUNT[d]
+
+static func _number(n: int) -> String:
+	const UNITS := ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"]
+	const TENS := ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"]
+	if n < 20:
+		return UNITS[n]
+	if n < 100:
+		return TENS[n / 10] + ("" if n % 10 == 0 else "-" + UNITS[n % 10])
+	return str(n)
+
 func buy(cost: int) -> bool:
 	if pence < cost:
 		return false
@@ -383,7 +452,7 @@ func step(dt: float) -> void:
 	mat.set_shader_parameter("day", lerpf(0.66, 1.0, smoothstep(0.2, 0.55, air.ambient_light_energy)) if air else 1.0)
 	for i in coins.size():
 		coins[i].visible = i < pence
-	things[0][1] = COUNT[pence]
+	things[0][1] = spoken(pence)
 	var n := nearest()
 	for i in things.size():
 		var it: Array = things[i]
