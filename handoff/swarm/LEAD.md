@@ -26,8 +26,8 @@ and unchecked. Its brief is `handoff/swarm/<part>.md`.
 
 3. **people** has a smaller job than its brief says: only `hands.gd` and `pockets.gd` (the spade, the carrying and lever poses, the
    satchel). The first session is making all bodies again, so nobody touches `folk.gd` or `body.gd`.
-4. **timber, channels, crew and far** build on the jams agent's work. Look at `origin/claude/swarm-jams` before each starts, and
-   let it merge that branch once it holds `godot/scripts/site.gd`.
+4. **timber, channels, crew and far** build on the jams agent's work. Its first part is on `claude/practical-pascal-udkcgt`:
+   `m.place.sites[i]` has `.jam`, `.at`, `.pile_at`, `.opened` and `.up`. The layouts of jams 2 to 4 are still for trial.
 5. **Join as they finish.** On `claude/swarm-joined`: merge the part with `git merge --squash`, make the changes to other files
    that its report asks for under Requests, in as few lines as you can, run the checks, and push. Fix what breaks, or
    send it back to its agent. Do not merge into `claude/practical-pascal-udkcgt`: the first session does that.

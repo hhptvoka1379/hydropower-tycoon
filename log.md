@@ -119,3 +119,4 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - A new agent makes the people again in Blender, a woman first.
 - You asked for all agents but two to pause. Models and jams go on here; the other ten are paused, and what they had is on their own branches (`claude/swarm-…`), unfinished and unchecked.
 - You asked for a prompt so that the ten can go on from your other setup. `handoff/swarm/LEAD.md` tells one session there how to lead them, as ten Opus agents at medium effort, and to join them on `claude/swarm-joined`.
+- All four jams up the stream are now real, each with its own timber, pool, pile and water (jams agent, first part). The first plays as before. Jams 2 to 4 still have trial layouts, and the horse and lads only know the first one yet.
