@@ -4,15 +4,20 @@ extends Node3D
 const Shape := preload("res://scripts/shape.gd")
 const Folk := preload("res://scripts/folk.gd")
 const Jam := preload("res://logic/jam.gd")
+const Haul := preload("res://logic/haul.gd")
 const Timber := preload("res://scripts/timber.gd")
 const Buildings := preload("res://scripts/buildings.gd")
+
+const BEARER := 1.1         # the two poles under the pile lie this far either side of its middle
 
 var land: Node3D
 var jam: RefCounted        # the rules; everything below only shows what they say
 var timber := {}           # log id -> its node
 var brush := {}            # log id -> the clumps caught on it
 var great: Node3D          # the big log the horse can shift
-var stacked := 0
+var pile := Haul.new()     # how the timber on the bank lies
+var pile_at: Vector3
+var packing: Node3D        # the silt and sticks that stop the gaps
 var buildings: Node3D
 var drift: Node3D          # set by main.gd before anything can move
 var satchel: Node3D
@@ -22,11 +27,13 @@ var bram: Node3D
 var horse: Node3D
 var pike: Node3D
 var tomas: Node3D
+var drops: QuadMesh
 var spill: Array[CPUParticles3D] = []
 
 func _ready() -> void:
 	land = get_parent().get_node("Land")
 	_jam()
+	_bearers()
 	var b := Buildings.new()
 	b.land = land
 	add_child(b)
@@ -86,6 +93,14 @@ func _jam() -> void:
 	great = timber.great
 	for i in 5:
 		spill.append(_spray(Vector3(x - 4.0 + i * 2.0, -0.62, z + 1.15), 26, 0.55))
+	var lie := func(px: float, pz: float) -> float: return maxf(land.height(px, pz), lerpf(-1.3, -0.5, smoothstep(z + 1.1, z - 0.7, pz)))
+	packing = Timber.debris(Rect2(x - 6.2, z - 1.3, 12.4, 2.9), r, lie)
+	add_child(packing)
+	Timber.wet(land.layout.stream.pool)
+
+## The silt goes out from under with the water.
+func sink(level: float) -> void:
+	packing.position.y = remap(clampf(level, Jam.EMPTY, Jam.FULL), Jam.FULL, Jam.EMPTY, 0.0, -0.9)
 
 ## Cut one clump away. The log is clear once its last clump is gone.
 func cut(clump: Node3D) -> void:
@@ -163,22 +178,40 @@ func _settle(n: Node3D, was: Array, p: Dictionary) -> void:
 		var t := clampf((c.position - was[0]).dot(was[1] - was[0]) / (was[1] - was[0]).length_squared(), 0.0, 1.0)
 		create_tween().tween_property(c, "position", a.lerp(b, t) + Vector3(0, p.r * 0.8, 0.12), 0.4)
 
-## Your timber goes in a stack on the bank.
+## Two poles on the bank show where the timber is to lie, and keep it off the wet.
+func _bearers() -> void:
+	pile_at = Vector3(land.cx(5.2) + 14.3, 0, 5.2)
+	for z: float in [-BEARER, BEARER]:
+		var ends := []
+		for x: float in [-Haul.WIDE, Haul.WIDE]:
+			ends.append(Vector3(pile_at.x + x, land.height(pile_at.x + x, pile_at.z + z) + 0.05, pile_at.z + z))
+		_log(ends[0], ends[1], 0.1, "stack", 90 + int(z))
+
+## Where a log comes to lie on the pile: across the two poles, on whatever is there already.
+func _berth(long: float, r: float, nudge: float) -> Array:
+	var at := pile.stack(r)
+	var ends := []
+	for z: float in [nudge - long * 0.5, nudge + long * 0.5]:
+		var y := []
+		for q: float in [-BEARER, BEARER]:
+			y.append(lerpf(land.height(pile_at.x - Haul.WIDE, pile_at.z + q), land.height(pile_at.x + Haul.WIDE, pile_at.z + q), inverse_lerp(-Haul.WIDE, Haul.WIDE, at.x)) + 0.15)
+		ends.append(Vector3(pile_at.x + at.x, lerpf(y[0], y[1], inverse_lerp(-BEARER, BEARER, z)) + at.y, pile_at.z + z))
+	return ends
+
+## Your timber is rolled on to the pile on the bank.
 func _stack(n: Node3D, was: Array) -> void:
-	var row := stacked % 5
-	var tier := stacked / 5
-	stacked += 1
-	var half: float = was[0].distance_to(was[1]) * 0.5
-	var c := Vector3(land.cx(5.0) + 9.4 + row * 0.42 + (tier % 2) * 0.2, 0.0, 4.6)
-	c.y = land.height(c.x, c.z) + 0.2 + tier * 0.36
+	var long: float = was[0].distance_to(was[1])
+	var to := _berth(long, was[2], randf_range(-0.25, 0.25))
 	_unhand(n)
+	if absf(was[1].z - was[0].z) > 0.1 and was[1].z < was[0].z:
+		to.reverse()
 	var tw := n.create_tween()
 	tw.tween_method(func(t: float) -> void:
-		var up := Vector3(0, sin(t * PI) * 1.3, 0)
-		_seat(n, was[0].lerp(c + Vector3(0, 0, half), t) + up, was[1].lerp(c - Vector3(0, 0, half), t) + up), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		var up := Vector3(0, sin(t * PI) * 0.5, 0)
+		_seat(n, was[0].lerp(to[0], t) + up, was[1].lerp(to[1], t) + up), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var cap := CapsuleShape3D.new()
 	cap.radius = was[2]
-	cap.height = half * 2.0
+	cap.height = long
 	tw.tween_callback(_body.bind(n, "stack", cap))
 
 ## Loose in the current: a real body from here on.
@@ -201,17 +234,38 @@ func _spray(p: Vector3, count: int, power: float) -> CPUParticles3D:
 	c.initial_velocity_min = power
 	c.initial_velocity_max = power * 2.2
 	c.gravity = Vector3(0, -5.5, 0)
-	c.scale_amount_min = 0.5
-	c.scale_amount_max = 1.4
 	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
 	c.emission_box_extents = Vector3(0.35, 0.05, 0.1)
-	c.mesh = Shape.blob(0.2, 0)
-	c.mesh = c.mesh.duplicate()
-	c.mesh.surface_set_material(0, Shape.mat(Color(0.62, 0.66, 0.62)))
-	c.scale_amount_min = 0.05
-	c.scale_amount_max = 0.13
+	c.mesh = _drops()
+	c.scale_amount_min = 0.5
+	c.scale_amount_max = 1.5
+	c.scale_amount_curve = Curve.new()
+	c.scale_amount_curve.add_point(Vector2(0, 0.35))
+	c.scale_amount_curve.add_point(Vector2(1, 1.0))
+	c.color_ramp = Gradient.new()
+	c.color_ramp.colors = [Color(0.8, 0.84, 0.82, 0.55), Color(0.72, 0.78, 0.77, 0.0)]
 	add_child(c)
 	return c
+
+## Spray is a scatter of soft drops, thinning as it falls.
+func _drops() -> Mesh:
+	if not drops:
+		var soft := GradientTexture2D.new()
+		soft.gradient = Gradient.new()
+		soft.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0)]
+		soft.fill = GradientTexture2D.FILL_RADIAL
+		soft.fill_from = Vector2(0.5, 0.5)
+		soft.fill_to = Vector2(0.5, 0.0)
+		var m := StandardMaterial3D.new()
+		m.albedo_texture = soft
+		m.vertex_color_use_as_albedo = true
+		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		m.roughness = 1.0
+		drops = QuadMesh.new()
+		drops.size = Vector2(0.16, 0.16)
+		drops.material = m
+	return drops
 
 func _people() -> void:
 	var h: Vector2 = land.spot("horse")

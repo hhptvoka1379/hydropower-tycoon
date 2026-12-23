@@ -65,6 +65,9 @@ var lad_prod := 0.0
 var pictures := 0
 var frames := 0
 var played := 0.0
+var when := {}               # seconds played at the first log out, the stream running, and finished
+var took := 0                # times the water took you
+var left := {hand = 0, bunch = 0, horse = 0, water = 0}      # how each log got out of the stream
 var worst := 0.0
 
 func _ready() -> void:
@@ -88,6 +91,7 @@ func _ready() -> void:
 	add_child(drift)
 	place.drift = drift
 	player.knocked.connect(func() -> void:
+		took += 1
 		swap("" if mode == "" else mode)
 		sound.rush.volume_db = -4.0)
 	drift.struck.connect(func(push: Vector3) -> void: player.knock(push))
@@ -131,7 +135,7 @@ func _ready() -> void:
 	yaw = 0.36
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	for t in ["tour", "look", "body"]:
+	for t in ["tour", "look", "body", "look_hauling"]:
 		if "--" + t in OS.get_cmdline_user_args():
 			add_child(load("res://tests/%s.gd" % t).new())
 
@@ -186,7 +190,16 @@ func _picture() -> void:
 
 func _exit_tree() -> void:
 	if frames > 60:
-		print("played %d s, %.0f frames a second, slowest frame %.0f ms, %d pictures, purse %d, satchel %s, horse hired %s, log out %s" % [played, frames / played, worst * 1000.0, pictures, pockets.pence, pockets.satchel, rented, pulled])
+		print("played %d s, %.0f frames a second, slowest frame %.0f ms, %d pictures, purse %d, satchel %s, horse hired %s, " % [played, frames / played, worst * 1000.0, pictures, pockets.pence, pockets.satchel, rented]
+			+ "first log out %s, stream running %s, finished %s, floods %d, swept off your feet %d, " % (["first", "running", "finished"].map(_clock) + [place.jam.floods, took])
+			+ "logs by hand %d, bunch %d, horse %d, water %d" % [left.hand, left.bunch, left.horse, left.water])
+
+func _clock(what: String) -> String:
+	return "%.1f min" % (when[what] / 60.0) if when.has(what) else "never"
+
+func _mark(what: String) -> void:
+	if not when.has(what):
+		when[what] = played
 
 func _move_look(by: Vector2) -> void:
 	match mode:
@@ -346,6 +359,9 @@ func _groan(id: String) -> void:
 ## What the water and the neighbours do once a log is out.
 func _follow(out: Dictionary) -> void:
 	_empty()
+	_mark("first")
+	left["horse" if pulled and not "great" in place.timber and pulling else "hand"] += 1
+	left.water += out.swept.size()
 	surge = maxf(surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
 	if out.fell.size() > 1:
 		for i in mini(out.fell.size(), 4):
@@ -366,6 +382,7 @@ func _follow(out: Dictionary) -> void:
 		place.tomas.say("My meadow’s under water! You’ll shore that bank with me, now!", 7.0)
 	elif not opened and place.jam.open():
 		opened = true
+		_mark("running")
 		place.tomas.say("She’s running! She’s running!", 6.0)
 
 func _tie(id: String) -> void:
@@ -479,10 +496,12 @@ func _water(dt: float) -> void:
 	j.pass_time(dt)
 	if not opened and j.open():
 		opened = true
+		_mark("running")
 		place.tomas.say("She’s running! She’s running!", 6.0)
 	shown = lerpf(shown, j.level, 1.0 - exp(-dt * 0.5))
 	surge = maxf(0.0, surge - dt / 15.0)
 	rush = lerpf(rush, clampf(maxf(surge, j.load / j.DITCHES * 0.35), 0.0, 1.0), 1.0 - exp(-dt * 2.5))
+	place.sink(shown)
 	land.set_levels(shown, land.layout.stream.trickle + rush * 0.6)
 	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(rush)), 1.0 - exp(-dt * 2.0))
 	for s: CPUParticles3D in place.spill.slice(0, 5):
