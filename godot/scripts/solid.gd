@@ -23,23 +23,50 @@ func _ready() -> void:
 			c.transform = s.transform
 			b.add_child(c)
 
-## What timber lies on and lodges against, near you or not: the length of the stream, and the mill wheel.
-func bed(wheel: Vector3) -> void:
+## The ground's height at every whole metre, w by d of them from x0, z0. The valley has these worked out, a row
+## at a time is quick, and only the first jam's ground must be asked for point by point (see `height` in land.gd).
+func _patch(x0: int, z0: int, w: int, d: int) -> PackedFloat32Array:
+	var h := PackedFloat32Array()
+	var high: PackedFloat32Array = land.high
+	var site: float = land.layout.jam[1]
+	for z in range(z0, z0 + d):
+		if x0 < land.X0 or x0 + w >= land.X0 + land.W or z < land.Z0 or z >= land.Z0 + land.D - 1:
+			for x in range(x0, x0 + w):
+				h.append(land.height(x, z))
+			continue
+		var k: int = (z - land.Z0) * land.W + x0 - land.X0
+		h.append_array(high.slice(k, k + w))
+		if z > site - 5.0 and z < site + 10.0:
+			for x in range(maxi(x0, -9), mini(x0 + w, 10)):
+				h[(z - z0) * w + x - x0] = land.height(x, z)
+	return h
+
+func _stretch(on: Node, x0: int, z0: int, w: int, d: int) -> void:
+	var c := CollisionShape3D.new()
+	c.shape = HeightMapShape3D.new()
+	c.shape.map_width = w
+	c.shape.map_depth = d
+	c.shape.map_data = _patch(x0, z0, w, d)
+	c.position = Vector3(x0 + (w - 1) * 0.5, 0, z0 + (d - 1) * 0.5)
+	on.add_child(c)
+
+func _bed() -> StaticBody3D:
 	var b := StaticBody3D.new()
 	b.collision_layer = 4
 	add_child(b)
+	return b
+
+## What timber from the jams further up lies on: from each jam to where the stream lets it lie, and its pile.
+func beds(sites: Array) -> void:
+	for s: Node3D in sites:
+		if s.how.has("catch"):
+			_stretch(_bed(), int(s.at.x) - 31, int(s.at.y) - 14, 63, int(s.how.catch) + 35)
+
+## What timber lies on and lodges against, near you or not: the length of the stream, and the mill wheel.
+func bed(wheel: Vector3) -> void:
+	var b := _bed()
+	_stretch(b, -23, -25, 47, 81)
 	var c := CollisionShape3D.new()
-	c.shape = HeightMapShape3D.new()
-	c.shape.map_width = 47
-	c.shape.map_depth = 81
-	var h := PackedFloat32Array()
-	for k in 81:
-		for i in 47:
-			h.append(land.height(i - 23.0, k - 25.0))
-	c.shape.map_data = h
-	c.position.z = 15.0
-	b.add_child(c)
-	c = CollisionShape3D.new()
 	c.shape = CylinderShape3D.new()
 	c.shape.radius = 2.4
 	c.shape.height = 1.1
@@ -52,13 +79,7 @@ func follow(p: Vector3) -> void:
 	if m.distance_to(middle) < 18.0:
 		return
 	middle = m
-	var h := PackedFloat32Array()
-	h.resize(SIZE * SIZE)
-	var half := (SIZE - 1) * 0.5
-	for k in SIZE:
-		for i in SIZE:
-			h[k * SIZE + i] = land.height(m.x + i - half, m.y + k - half)
-	ground.shape.map_data = h
+	ground.shape.map_data = _patch(int(m.x) - SIZE / 2, int(m.y) - SIZE / 2, SIZE, SIZE)
 	ground.position = Vector3(m.x, 0, m.y)
 
 ## One solid shape from every piece of a building bigger than a pot.

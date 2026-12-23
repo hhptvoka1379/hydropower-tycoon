@@ -3,6 +3,7 @@ render_mode cull_disabled, specular_disabled;
 uniform sampler2D ink : filter_linear_mipmap_anisotropic;
 uniform sampler2D paper : source_color, repeat_enable;
 uniform sampler2D seen : filter_linear;
+uniform sampler2D pen : hint_default_black, filter_linear;
 uniform bool is_map = false;
 uniform vec2 me = vec2(-1.0);
 uniform vec2 half_size = vec2(0.25, 0.35);
@@ -35,6 +36,8 @@ void fragment() {
 	if (is_map) {
 		float s = texture(seen, u).r;
 		a *= smoothstep(0.35, 0.6, s + (noise(pos * 130.0) - 0.5) * 0.45);
+		// Ink put there later shows wherever you have been or not.
+		a = max(a, smoothstep(0.25, 0.65, texture(pen, u).r + (noise(pos * 500.0) - 0.5) * 0.3));
 		// The mark you make for yourself: a small red cross.
 		vec2 d = (u - me) * half_size * 2.0;
 		d = mat2(vec2(0.76, 0.65), vec2(-0.65, 0.76)) * d;
