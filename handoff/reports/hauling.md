@@ -8,7 +8,7 @@ A scripted player at walking and working speed, on the first jam (`tests/haul.gd
 | | Minutes | Floods | How the logs left |
 |---|---|---|---|
 | With Juno and both lads (14d) | 12.3 | 0 | 10 by hand, 11 by horse |
-| Alone, spending nothing | 15.6 | 0 | 21 by hand |
+| Alone, spending nothing | 15.6 and 16.3, in two runs | 0 | 21 by hand |
 
 Working alone is a little over the 10 to 15 asked for. I left it, because doing without the horse should cost time.
 These players know what to do. A person will stop to look about, so expect longer.

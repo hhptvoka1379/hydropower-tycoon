@@ -83,8 +83,8 @@ func pull() -> void:
 	m.crew.tie("", b)
 	await wait(4.0)
 	m.crew.pull()
-	await wait(2.2)
-	await see("pull", 5.6, 5.6, Vector3(9.5, 0.4, -1.0))
+	await wait(3.6)
+	await see("pull", 8.8, 5.4, Vector3(8.6, 0.5, -1.2))
 
 func mill() -> void:
 	m.opened = true
