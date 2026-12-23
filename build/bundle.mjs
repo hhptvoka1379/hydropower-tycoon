@@ -1,5 +1,5 @@
 // Build pipeline for the game/ workspace.
-//   node build/bundle.mjs --check   purity check on game/sim only
+//   node build/bundle.mjs --check   purity check on game/sim and game/restore
 //   node build/bundle.mjs           check, then bundle game/main.js -> dist/hydropower-tycoon.html
 import { build } from 'esbuild';
 import { readFileSync, writeFileSync, readdirSync, existsSync, statSync, mkdirSync } from 'node:fs';
@@ -15,9 +15,9 @@ const FORBIDDEN = /\b(document|window|THREE|canvas|Date|performance)\b|Math\.ran
 function walk(d) {
   return readdirSync(d).flatMap(f => { const p = join(d, f); return statSync(p).isDirectory() ? walk(p) : [p]; });
 }
-function checkSim() {
-  const dir = P('game', 'sim');
-  if (!existsSync(dir)) { console.error('game/sim not found'); process.exit(1); }
+function checkPure(name) {
+  const dir = P('game', name);
+  if (!existsSync(dir)) { console.error(`game/${name} not found`); process.exit(1); }
   const bad = [];
   const files = walk(dir).filter(f => /\.(m?js)$/.test(f));
   for (const f of files) {
@@ -25,11 +25,12 @@ function checkSim() {
       if (FORBIDDEN.test(l)) bad.push(`${f.slice(ROOT.length + 1)}:${i + 1}: ${l.trim().slice(0, 160)}`);
     });
   }
-  if (bad.length) { console.error('FORBIDDEN WORD in game/sim (§11.1):\n' + bad.join('\n')); process.exit(1); }
-  console.log(`game/sim purity check OK (${files.length} files)`);
+  if (bad.length) { console.error(`FORBIDDEN WORD in game/${name}:\n` + bad.join('\n')); process.exit(1); }
+  console.log(`game/${name} purity check OK (${files.length} files)`);
 }
 
-checkSim();
+checkPure('sim');
+checkPure('restore');
 if (process.argv.includes('--check')) process.exit(0);
 
 const entry = P('game', 'main.js');

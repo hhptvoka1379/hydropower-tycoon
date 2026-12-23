@@ -1,3 +1,5 @@
+> **Superseded.** The game is now the 1670s stream-clearing design in `decisions/restoration.md`. Kept as reference only.
+
 # FABLE 5.2 EXECUTION PLAN — Hydropower Tycoon "field station" edition
 
 Owner of the work: Fable 5.2 (structural work). Mode: execute end to end, no check-ins except where a phase says **STOP-AND-ASK**.
