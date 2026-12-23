@@ -131,3 +131,4 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - Work goes on overnight, as you said. Talk is on the main work branch after all its checks passed.
 - Before the night you answered three questions: finish all the jams, rebuild the faces from the skull up, keep the stories. The jams agent starts as soon as one of the five running agents is done.
 - You answered eight more questions before the night; they are in `decisions.md`. Waiting for a free place among the five: the jams agent, and a second round for the talk agent (you are a woman, Juno, the ending, plainer jobs, villagers).
+- Before sleeping you said you were at your last percent of usage. Running: figures, kit, season, timber2, guide. Waiting for a place: jams (`handoff/cast/jams.md`), talk's second round (`talk2.md`), Pike's head. Then two reviewers.

@@ -200,6 +200,9 @@ Quotes are your exact words. Started 2026-12-23.
 - **Heavy drawing is batched and run on your Mac, which has the graphics power.** You, 2026-12-23. "remember you can do batch work and then give me a command to run it on my local machine here that has more than enough GPU power"
 - **Several sessions work at once from your other setup, each delivering to its own branch.** You, 2026-12-23. "give me more work (several agents can run at once) to deliver onto the branches from my other setup" (Jobs are in `handoff/`: valley, air, timber, map tool.)
 - **The game must tell you what to do: how binding works, what the jobs are, where to go. A little gnome may pop up, name the key and run off.** You, 2026-12-23. "there's no onscreen prompt (maybe a little gnome appears and tells me which key to press before running away" and "quests aren't explained" and "also no waypoints". Replaces the earlier rule of no prompts at all.
+- **Tonight only three new heads: Joan, Thomas and Pike. You judge them before the others are built.** You (chosen from options), 2026-12-23. "Three heads, then wait (Recommended)"
+- **Use what usage the night needs; your other setup is closed.** You (chosen from options), 2026-12-23. "Use what's needed" and "No, it's closed"
+- **Keep lean files for decisions, mistakes, successes, questions and uncertainties, and read them instead of guessing.** You, 2026-12-23. "keep files you reference, don't go guessing what we talked about" and "keep them lean and when they're genuinely worth using"
 - **You play a woman.** You (chosen from options), 2026-12-23. "A woman"
 - **A jam is finished only when every last log is out, and the gnome shows you where the last ones are.** You (chosen from options), 2026-12-23. "Every last log"
 - **The river stays as dangerous as it is: it can sweep you away and cost you time, but you never lose.** You (chosen from options), 2026-12-23. "Keep it like this (Recommended)"

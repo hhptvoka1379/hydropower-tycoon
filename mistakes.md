@@ -1,0 +1,6 @@
+# Mistakes not to make again
+- The play command once ran the old game after a failed update. `godot/play.sh` now stops instead: never start anything after a failed step.
+- "No on-screen prompts" was taken too far: the player could not find binding, jobs or places. Every new thing must be explained in the game.
+- Heads were painted before the skull was right. Bones first, in plain clay, judged by the person before anyone else is built on them.
+- MakeHuman was used although they had been let down by it. Ask before using ready-made people.
+- Twelve agents at once was too many for them. Five at most.
