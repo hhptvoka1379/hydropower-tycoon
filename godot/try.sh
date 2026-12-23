@@ -25,7 +25,7 @@ fi
 mkdir -p "$SHOTS"
 rm -f "$SHOTS"/yours-*.jpg
 LOG="$SHOTS/log.txt"
-{ date -u; sw_vers -productVersion; sysctl -n machdep.cpu.brand_string; } > "$LOG" 2>&1
+{ date -u; echo "version $(git rev-parse --short HEAD)"; sw_vers -productVersion; sysctl -n machdep.cpu.brand_string; } > "$LOG" 2>&1
 echo "Getting the scene ready..."
 "$APP" --headless --path "$REPO/godot" --import >> "$LOG" 2>&1
 "$APP" --headless --path "$REPO/godot" --fixed-fps 30 -- --bare --tour . 2>&1 | grep -E "^ok|^FAIL|^fps|ERROR" >> "$LOG"
@@ -35,8 +35,9 @@ echo "Taking pictures. A window will open and shut by itself..."
 echo
 echo "Your turn. Press K in the game to save a picture of anything you want to show me."
 echo "Quit with Cmd+Q when you are done, and the pictures go up by themselves."
-"$APP" --path "$REPO/godot" -- --shots "$SHOTS" 2>&1 | tee -a "$LOG" | grep "^played"
+"$APP" --path "$REPO/godot" --max-fps 60 -- --shots "$SHOTS" 2>&1 | tee -a "$LOG" | grep "^played"
 sed "s#$HOME#~#g" "$LOG" > "$LOG.tmp" && mv "$LOG.tmp" "$LOG"      # the repository is public
+git clean -fq -- '*.gd.uid' '*.gdshader.uid'      # Godot's own numbers; left lying they block the update
 git add shots
 git $ME commit -qm "Pictures from the Mac" -- shots
 if git $ME pull -q --rebase --autostash && git push -q; then
