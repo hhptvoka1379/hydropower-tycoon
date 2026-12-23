@@ -25,6 +25,8 @@ const EDGE := Rect2(-284, -584, 568, 918)      # as far as you can walk
 enum {PASTURE, MEADOW, BOG, DRY, BARLEY, WHEAT, FALLOW, WOOD, YARD, WITHY}
 const COVER := {meadow = MEADOW, bog = BOG, dry = DRY, barley = BARLEY, wheat = WHEAT, fallow = FALLOW, oakwood = WOOD, deepwood = WOOD, alders = WOOD, withies = WITHY, orchard = MEADOW, yard = YARD}
 
+static var sheet := "res://layout.json"      # which valley: far.gd names another before the world is built again
+
 var layout: Dictionary
 var noise := FastNoiseLite.new()
 var pool: MeshInstance3D
@@ -50,7 +52,7 @@ var thickets := []                  # [mesh, where, which side of it the gap is 
 var clear := []                     # [middle, radius] kept free of trees
 
 func _init() -> void:
-	layout = JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
+	layout = JSON.parse_string(FileAccess.get_file_as_string(sheet))
 	pool_y = layout.stream.pool
 	low_y = layout.stream.trickle
 	_site = layout.jam[1]

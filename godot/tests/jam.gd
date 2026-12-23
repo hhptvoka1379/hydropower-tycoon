@@ -109,7 +109,7 @@ func _checks() -> void:
 		for i in 60:
 			if g.open():
 				break
-			var can: Array = g.logs.filter(func(p: Dictionary) -> bool: return g.effort(p) <= Jam.HANDS)
+			var can: Array = g.logs.filter(func(p: Dictionary) -> bool: return g.effort(p) <= g.hands)
 			if can.is_empty():
 				break
 			g.take(can[r.randi() % can.size()].id)

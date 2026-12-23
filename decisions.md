@@ -199,6 +199,10 @@ Quotes are your exact words. Started 2026-12-23.
 - **To try the game you want one command to run, which also uploads what Claude needs to see to git.** You, 2026-12-23. "give me a command and I'll run it (make sure it has all the things necessary to upload to git where you can see it)"
 - **Heavy drawing is batched and run on your Mac, which has the graphics power.** You, 2026-12-23. "remember you can do batch work and then give me a command to run it on my local machine here that has more than enough GPU power"
 - **Several sessions work at once from your other setup, each delivering to its own branch.** You, 2026-12-23. "give me more work (several agents can run at once) to deliver onto the branches from my other setup" (Jobs are in `handoff/`: valley, air, timber, map tool.)
+- **A swarm: one agent for every part, all at once, starting from what is on GitHub.** You, 2026-12-23. "spawn a SWARM of agents to tackle work because otherwise we'll be stuck waiting for this last one" and "spin up a dedicated agent for every single component to run concurrently"
+- **Sonnet at medium or high effort is enough for most of it.** You, 2026-12-23. "for most tasks, sonnet 5.5 medium/high is enough"
+- **All eight parts are built without waiting for you to play after each; the work branch always holds a version that passes its checks.** Claude, you approved (the plan), 2026-12-23. Replaces building one step at a time.
+- **For trial, until you have heard them: Thomas, Perry, Joan and Edgar; dry humour with one quiet line; 8d a day for you, 3d for a lad.** Claude, you approved (the plan), 2026-12-23.
 - **You run the work from prompts on your own setup.** You, 2026-12-23. "just give me prompts and I'll run them with the method"
 - **It has to run faster.** You, 2026-12-23. "performance isn't the best and we're still working of basically peanuts"
 - **A separate agent makes the people, hands and bags.** You, 2026-12-23. "let another opus agent make the player models"

@@ -164,6 +164,7 @@ func take(id: String, hauled := false) -> Dictionary:
 	for p: Dictionary in jam.logs:
 		was[p.id] = [p.a, p.b, p.r]
 	var out: Dictionary = jam.take(id)
+	out.id = id
 	out.body = _wash(id, was[id])
 	out.body.set_meta("mild", 3.0)
 	if not hauled:

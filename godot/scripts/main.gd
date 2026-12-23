@@ -14,6 +14,13 @@ const Crew := preload("res://scripts/crew.gd")
 const Haul := preload("res://logic/haul.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Pockets := preload("res://scripts/pockets.gd")
+const Tale := preload("res://logic/tale.gd")
+
+## Each a Node3D in scripts/ that gets `m` (this) before it is added. Any of these may be left out:
+##   use(kind, thing) -> bool             you clicked it with nothing particular in mind; true if that was for you
+##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
+##   shout(words) -> bool                 true if nobody else should answer
+const PARTS := ["manor", "thicket", "channels", "cottage", "far"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
@@ -30,6 +37,8 @@ var paper: Node3D
 var pockets: Node3D
 var weather: Node3D
 var crew: Node3D
+var tale: RefCounted          # what has happened so far
+var parts: Array[Node3D] = []
 var sound := {}
 
 var mode := "sheet"          # sheet, map, pockets, wheel, or "" when your hands are free
@@ -64,6 +73,7 @@ var opened := false
 var lost := 0.0              # hours still to pass while you shore up a bank
 var lad_prod := 0.0
 var pictures := 0
+var saving: Array[int] = []
 var frames := 0
 var played := 0.0
 var when := {}               # seconds played at the first log out, the stream running, and finished
@@ -74,6 +84,9 @@ var turning := 0.0           # the mill wheel, 0 to 1
 var worst := 0.0
 
 func _ready() -> void:
+	if Tale.now == null:
+		Tale.now = Tale.new()
+	tale = Tale.now
 	land = Land.new()
 	land.name = "Land"
 	add_child(land)
@@ -99,6 +112,7 @@ func _ready() -> void:
 	add_child(crew)
 	player.knocked.connect(func() -> void:
 		took += 1
+		tale.tell("swept")
 		_let_go()
 		swap("" if mode == "" else mode)
 		sound.rush.volume_db = -4.0)
@@ -141,6 +155,13 @@ func _ready() -> void:
 	yaw = 0.36
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	for p: String in PARTS:
+		if ResourceLoader.exists("res://scripts/%s.gd" % p):
+			var part: Node3D = load("res://scripts/%s.gd" % p).new()
+			part.name = p.capitalize()
+			part.m = self
+			parts.append(part)
+			add_child(part)
 	for t in ["tour", "look", "body", "look_hauling"]:
 		if "--" + t in OS.get_cmdline_user_args():
 			add_child(load("res://tests/%s.gd" % t).new())
@@ -195,10 +216,14 @@ func _picture() -> void:
 	var dir := a[a.find("--shots") + 1] if "--shots" in a else OS.get_user_data_dir()
 	await RenderingServer.frame_post_draw
 	pictures += 1
-	get_viewport().get_texture().get_image().save_jpg(dir.path_join("yours-%02d.jpg" % pictures), 0.9)
+	var im := get_viewport().get_texture().get_image()
+	var to := dir.path_join("yours-%02d.jpg" % pictures)
+	saving.append(WorkerThreadPool.add_task(func() -> void: im.save_jpg(to, 0.9)))      # packing it takes 80 ms
 	sound.knock.play()
 
 func _exit_tree() -> void:
+	for t in saving:
+		WorkerThreadPool.wait_for_task_completion(t)
 	if frames > 60:
 		print("played %d s, %.0f frames a second, slowest frame %.0f ms, %d pictures, purse %d, satchel %s, horse hired %s, " % [played, frames / played, worst * 1000.0, pictures, pockets.pence, pockets.satchel, crew.rented or crew.hauled > 0]
 			+ "first log out %s, stream running %s, finished %s, floods %d, swept off your feet %d, " % (["first", "running", "finished"].map(_clock) + [place.jam.floods, took])
@@ -252,6 +277,19 @@ func act() -> void:
 			shout(words)
 		_: use()
 
+## Ask each part in turn; the first to say yes has it.
+func ask(what: String, with: Array) -> bool:
+	for p in parts:
+		if p.has_method(what) and p.callv(what, with):
+			return true
+	return false
+
+## Speech from anywhere: a part finds its people with this. bram, tomas, pike, lad0 and lad1 are in the place.
+func folk(who: String) -> Node3D:
+	if who.begins_with("lad"):
+		return place.lads[int(who.right(1))]
+	return place.get(who)
+
 # ---- what your hands do ----
 
 func _find_target() -> void:
@@ -297,6 +335,11 @@ func use() -> void:
 		else:
 			_stow()
 		return
+	if ask("tool", [target_kind, target, hands.current(), hit_at]) or ask("use", [target_kind, target]):
+		hands.use()
+		return
+	if target_kind in ["bram", "tomas", "pike"]:
+		tale.tell("met", {who = target_kind})
 	match target_kind:
 		"satchel", "stall", "pike": _pike()
 		"bram", "horse": crew.ask_bram()
@@ -434,6 +477,7 @@ func _timber(dt: float) -> void:
 	quiet = quiet + dt if opened and not any else 0.0
 	if quiet > 3.0 and not when.has("finished"):
 		_mark("finished")
+		tale.tell("finished", {jam = tale.jam})
 		place.tomas.say("That’s the last of it out! Hark at that wheel!", 7.0)
 
 func _pike() -> void:
@@ -515,6 +559,9 @@ func _groan(id: String) -> void:
 func _follow(out: Dictionary) -> void:
 	_drop_sight()
 	_mark("first")
+	tale.tell("log_out", {id = out.get("id", ""), jam = tale.jam, by = "horse" if crew.tied else "hand"})
+	for id: String in out.swept:
+		tale.tell("log_out", {id = id, jam = tale.jam, by = "water"})
 	surge = maxf(surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
 	if out.fell.size() > 1:
 		for i in mini(out.fell.size(), 4):
@@ -530,14 +577,18 @@ func _follow(out: Dictionary) -> void:
 				lad.say(["Oi! Call out next time!", "I’m soaked through!"][i])
 	if out.flood:
 		lost = 5.0
+		tale.tell("flood", {jam = tale.jam})
 		place.jam.load = 0.0
 		place.tomas.say("My meadow’s under water! You’ll shore that bank with me, now!", 7.0)
 	elif not opened and place.jam.open():
 		opened = true
 		_mark("running")
+		tale.tell("running", {jam = tale.jam})
 		place.tomas.say("She’s running! She’s running!", 6.0)
 
 func shout(words: String) -> void:
+	if ask("shout", [words]):
+		return
 	var heard := func(f: Node3D) -> bool: return Vector2(f.position.x - pos.x, f.position.z - pos.z).length() < EARSHOT
 	match words:
 		"Stand clear!":
@@ -592,10 +643,11 @@ func _water(dt: float) -> void:
 	if not opened and j.open():
 		opened = true
 		_mark("running")
+		tale.tell("running", {jam = tale.jam})
 		place.tomas.say("She’s running! She’s running!", 6.0)
 	shown = lerpf(shown, RUNNING if opened else j.level, 1.0 - exp(-dt * 0.5))
 	surge = maxf(0.0, surge - dt / 15.0)
-	rush = lerpf(rush, clampf(maxf(surge, j.load / j.DITCHES * 0.35), 0.0, 1.0), 1.0 - exp(-dt * 2.5))
+	rush = lerpf(rush, clampf(maxf(surge, j.load / j.ditches * 0.35), 0.0, 1.0), 1.0 - exp(-dt * 2.5))
 	below = lerpf(below, RUNNING if opened else float(land.layout.stream.trickle), 1.0 - exp(-dt * 0.3))
 	place.sink(j.EMPTY if opened else shown, dt)
 	land.set_levels(shown, below + rush * 0.6)
@@ -603,7 +655,7 @@ func _water(dt: float) -> void:
 	for s: CPUParticles3D in place.spill.slice(0, 5):
 		s.position.y = minf(-0.62, shown - 0.15)
 		s.emitting = not opened
-	if j.load > j.DITCHES * 0.65 and not warned:
+	if j.load > j.ditches * 0.65 and not warned:
 		warned = true
 		place.tomas.say("The ditches! She’s running high! Go easy up there!", 5.0)
 	elif j.load < 0.1:
@@ -704,6 +756,8 @@ func _process(dt: float) -> void:
 	if hour >= 20.4:
 		hour = 5.0
 		crew.day_over()
+		tale.day += 1
+		tale.tell("day", {day = tale.day})
 	if int(hour) != was:
 		_toll(((int(hour) - 1) % 12) + 1)
 	weather.show_hour(hour)

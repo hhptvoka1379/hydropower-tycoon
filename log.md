@@ -110,3 +110,7 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - You chose hauling and bundling, a two-hour game, and the opening with the manor followed by bigger jobs. The plan was approved.
 - `claude/timber` is finished and pushed, not merged yet. The valley, air and map-tool runs failed and pushed nothing; the reason is not known.
 - You asked for prompts to run yourself. Hauling, with the two faults and the logs merge, is now a job too. `handoff/run.sh` starts a job or picks up a failed one without losing what it left.
+- All branches fetched. Hauling (with timber), air, valley and map-tool were finished on your other setup and are merged here without conflicts, with the valley's patch for hauling. Checks on the joined game: jam 12, body 13, tour 34, valley 51, hauling 28, none failing.
+- Left over from the sessions that were cut off: the map tool's report still says FRAMES where a table belongs, and the valley session was still looking into one hauling check that failed once. Both are given to agents.
+- The game was cut into parts that can be built at the same time: `main.gd` loads them, `logic/tale.gd` keeps what has happened, and each jam has settings of its own. Saving a picture with K no longer stops the game while it is packed (not measured on a Mac).
+- Twelve briefs written in `handoff/swarm/`, and the swarm started.

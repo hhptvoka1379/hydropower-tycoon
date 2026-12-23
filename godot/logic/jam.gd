@@ -8,18 +8,19 @@ extends RefCounted
 const HALF := 6.0            # half the width of the water at the jam
 const COLUMNS := 21          # upright strips the face is measured in
 const GAP := 0.4             # leaves and silt stop a hole up to this tall
+# The names in small letters differ from jam to jam: see tune().
 const FULL := -0.2          # how high the stream will fill the pool
 const EMPTY := -0.95         # below this the stream runs free
-const SEEP_IN := 0.0025      # the stream refills the pool, metres a second
-const LEAK_EACH := 0.0012    # each good prod at the base opens a lasting leak
-const LEAK_MOST := 0.009
-const LEAK_TO := -0.6        # prodding draws the pool down this far; the rest needs timber out
+var seep_in := 0.0025      # the stream refills the pool, metres a second
+var leak_each := 0.0012    # each good prod at the base opens a lasting leak
+var leak_most := 0.009
+var leak_to := -0.6        # prodding draws the pool down this far; the rest needs timber out
 const FIRST := 184          # the first jam's layout, picked with tests/jam.gd
-const DITCHES := 0.3        # how much sudden water the ditches will carry
-const DITCHES_CLEAR := 0.012 # and how fast it runs off, a second
-const SWEPT := 0.035          # each log washed down adds this
+var ditches := 0.3        # how much sudden water the ditches will carry
+var ditches_clear := 0.012 # and how fast it runs off, a second
+var swept_adds := 0.035          # each log washed down adds this
 const FALL := 0.16           # a log that drops this far has come loose
-const HANDS := 14.0          # the most you can shift by hand; a lever doubles it
+var hands := 14.0          # the most you can shift by hand; a lever doubles it
 
 var ground: Callable         # ground(x, z) -> height
 var x0 := 0.0                # middle of the stream
@@ -29,6 +30,12 @@ var level := FULL
 var leak := 0.0
 var load := 0.0              # sudden water still on its way through the ditches
 var floods := 0
+
+## Make this jam its own: tune({ditches = 0.2, hands = 14.0}). Before build().
+func tune(how: Dictionary) -> void:
+	for k: String in how:
+		assert(k in self, "a jam has no " + k)
+		set(k, how[k])
 
 func setup(ground_: Callable, x: float, z: float) -> void:
 	ground = ground_
@@ -221,7 +228,7 @@ func cut(id: String) -> void:
 
 ## A prod at the base. Slow water, no harm to anyone.
 func prod() -> void:
-	leak = minf(leak + LEAK_EACH, LEAK_MOST)
+	leak = minf(leak + leak_each, leak_most)
 
 ## One heave. "brush", "stuck", "stirs" or "free".
 func heave(id: String, strength := 1.0) -> String:
@@ -229,13 +236,13 @@ func heave(id: String, strength := 1.0) -> String:
 	if p.brush:
 		return "brush"
 	var need := effort(p)
-	if need > HANDS * strength:
+	if need > hands * strength:
 		return "stuck"
 	p.heaved += strength
 	return "free" if p.heaved >= need else "stirs"
 
 func heaves(p: Dictionary, strength := 1.0) -> int:
-	return 999 if effort(p) > HANDS * strength else ceili(effort(p) / strength)
+	return 999 if effort(p) > hands * strength else ceili(effort(p) / strength)
 
 ## Take a log right out. Says what else moved, what washed away and what the water did.
 func take(id: String) -> Dictionary:
@@ -259,8 +266,8 @@ func take(id: String) -> Dictionary:
 		under.append(p)
 	var was := level
 	level = minf(level, brim())
-	load += was - level + swept.size() * SWEPT
-	var flood := load > DITCHES
+	load += was - level + swept.size() * swept_adds
+	var flood := load > ditches
 	if flood:
 		floods += 1
 	return {fell = fell, swept = swept, drop = was - level, flood = flood, load = load}
@@ -272,9 +279,11 @@ func copy() -> RefCounted:
 	j.level = level
 	j.leak = leak
 	j.load = load
+	for k in ["seep_in", "leak_each", "leak_most", "leak_to", "ditches", "ditches_clear", "swept_adds", "hands"]:
+		j.set(k, get(k))
 	return j
 
 func pass_time(dt: float) -> void:
 	var was := level
-	level = minf(maxf(level - leak * dt, minf(level, LEAK_TO)) + SEEP_IN * dt, brim()) if leak > 0.0 else minf(level + SEEP_IN * dt, brim())
-	load = maxf(0.0, load + maxf(0.0, was - level) - DITCHES_CLEAR * dt)
+	level = minf(maxf(level - leak * dt, minf(level, leak_to)) + seep_in * dt, brim()) if leak > 0.0 else minf(level + seep_in * dt, brim())
+	load = maxf(0.0, load + maxf(0.0, was - level) - ditches_clear * dt)
