@@ -6,6 +6,7 @@ extends Node3D
 
 const Shape := preload("res://scripts/shape.gd")
 const Timber := preload("res://scripts/timber.gd")
+const Pockets := preload("res://scripts/pockets.gd")
 const STONE := Color(0.62, 0.58, 0.49)
 const THATCH := Color(0.62, 0.51, 0.33)
 const LIME := Color(0.87, 0.82, 0.7)
@@ -917,8 +918,7 @@ func _stall(p: Vector2) -> void:
 	satchel.position = Vector3(0.85, 1.28, 0.62)
 	n.add_child(satchel)
 	make_satchel(satchel)
-	Shape.rod(n, Vector3(0.85, 1.94, 0.5), Vector3(0.73, 1.4, 0.62), 0.012, 0.012, Color(0.35, 0.21, 0.12), 4)
-	Shape.rod(n, Vector3(0.85, 1.94, 0.5), Vector3(0.97, 1.4, 0.62), 0.012, 0.012, Color(0.35, 0.21, 0.12), 4)
+	Shape.rod(n, Vector3(0.85, 1.93, 0.5), Vector3(0.85, 2.33, 0.5), 0.008, 0.008, Color(0.2, 0.2, 0.21), 5)      # the hook
 	var tag := Shape.box(n, Vector3(0.2, 0.13, 0.008), Color(0.88, 0.82, 0.68), Vector3(0.85, 1.05, 0.79), Vector3(0, 0, 4))
 	tag.name = "tag"
 	Shape.words(n, "vi d.", 0.11, Color(0.14, 0.1, 0.08), Vector3(0.85, 1.05, 0.797))
@@ -930,7 +930,4 @@ func _stall(p: Vector2) -> void:
 	_body(n, "stall", b, Transform3D(Basis(), Vector3(0, 0.5, 0.35)))
 
 static func make_satchel(n: Node3D) -> void:
-	var hide := Color(0.44, 0.27, 0.15)
-	Shape.box(n, Vector3(0.34, 0.27, 0.1), hide)
-	Shape.box(n, Vector3(0.355, 0.17, 0.03), hide.darkened(0.15), Vector3(0, 0.055, 0.06), Vector3(-4, 0, 0))
-	Shape.box(n, Vector3(0.05, 0.05, 0.02), Color(0.67, 0.55, 0.3), Vector3(0, -0.04, 0.075))
+	Pockets.hang(n)
