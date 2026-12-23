@@ -4,16 +4,25 @@
 #   bash godot/tests/run.sh jam haul:bunch     some of them; haul:<part> is one part of tests/haul.gd
 #   bash godot/tests/run.sh mine               tests/mine.gd, any script with "extends SceneTree"
 # At most SLOTS checks run at a time on the whole machine, however many sessions ask.
-G=${GODOT:-godot}; SLOTS=${SLOTS:-4}; LIMIT=${LIMIT:-900}
+MAC="$HOME/Library/Caches/hydropower-godot/Godot.app/Contents/MacOS/Godot"      # where try.sh keeps it
+G=${GODOT:-$(command -v godot || echo "$MAC")}; LIMIT=${LIMIT:-900}
+command -v "$G" >/dev/null || { echo "There is no Godot here. Set GODOT=/path/to/Godot, or run godot/play.sh once."; exit 1; }
+[ "$(uname)" = Darwin ] && SLOTS=${SLOTS:-2} || SLOTS=${SLOTS:-4}
 HERE=$(cd "$(dirname "$0")/.." && pwd); OUT=$(mktemp -d); LOCKS=${TMPDIR:-/tmp}/hydropower-slots; mkdir -p "$LOCKS"
 [ $# = 0 ] && set -- jam body tour valley
 slot() {
+	local i
 	while :; do for i in $(seq "$SLOTS"); do
-		exec 9>"$LOCKS/$i"; flock -n 9 && return
+		if command -v flock >/dev/null; then
+			exec 9>"$LOCKS/$i"; flock -n 9 && return
+		else                       # a Mac has no flock: a folder with the number of whoever holds it
+			[ -d "$LOCKS/$i.d" ] && ! kill -0 "$(cat "$LOCKS/$i.d/pid" 2>/dev/null || echo $$)" 2>/dev/null && rm -rf "$LOCKS/$i.d"
+			mkdir "$LOCKS/$i.d" 2>/dev/null && { sh -c 'echo $PPID' > "$LOCKS/$i.d/pid"; MINE="$LOCKS/$i.d"; return; }
+		fi
 	done; sleep 1; done
 }
 run() {
-	command -v flock >/dev/null && slot
+	MINE=; slot; trap '[ -n "$MINE" ] && rm -rf "$MINE"' EXIT
 	local t0=$SECONDS name=$1; set -- timeout "$LIMIT" "$G" --headless --path "$HERE" --audio-driver Dummy
 	command -v timeout >/dev/null || shift 2
 	case "$name" in
