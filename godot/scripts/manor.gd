@@ -4,6 +4,7 @@ extends Node3D
 
 const Folk := preload("res://scripts/folk.gd")
 const Talk := preload("res://logic/talk.gd")
+const Name := preload("res://logic/name.gd")
 
 const EDGE := Vector2(4.6, 0.6)        # where you begin, from the crossing; you face west, over the stream
 const RING := {"edgar": Vector2(0.4, -2.1), "thomas": Vector2(-1.9, -0.6), "perry": Vector2(-1.6, 1.4), "joan": Vector2(0.3, 2.2),
@@ -17,7 +18,8 @@ var days: Variant = load("res://logic/days.gd") if ResourceLoader.exists("res://
 var m: Node3D
 var land: Node3D
 var tale: RefCounted
-var talk := Talk.new()
+var talk: RefCounted          # shared with talker.gd
+var name_: RefCounted
 var kept := {}                 # outlives the crossing of the hill
 var folk := {}                 # who -> the figure
 var home := {}                 # who -> where they belong
@@ -52,6 +54,8 @@ var high := false
 func _ready() -> void:
 	land = m.land
 	tale = m.tale
+	talk = Talk.of(tale)
+	name_ = Name.of(tale)
 	if tale.beyond:                # they are all on the other side of the hill
 		set_process(false)
 		return
@@ -177,7 +181,7 @@ func _walk() -> void:
 # ---- talking ----
 
 func say(who: String, words: String, seconds := 0.0) -> void:
-	folk[who].say(words, seconds)
+	folk[who].say(words.format({you = Talk.Words.CALLED[name_.to(who) + 1]}), seconds)
 
 ## Say these in turn, then do what comes next.
 func _tell(what: Array, then := Callable()) -> void:
@@ -328,7 +332,7 @@ func _call_out(dt: float) -> void:
 		return
 	hail = 0.4
 	var facts := _facts()
-	var what := talk.news_of(tale, facts)
+	var what: String = talk.news_of(tale, facts)
 	for who: String in HAIL:
 		if _far(who) > HAIL[who] or folk[who].talk > 0.0 or (who == "edgar" and stage != "work"):
 			continue
@@ -339,8 +343,11 @@ func _call_out(dt: float) -> void:
 		seen[who] = what
 		seen_at[who] = m.played
 		_turn(who, _you())
-		say(who, talk.remark(who, tale, facts))
-		hail = 8.0
+		var first: String = talk.greeting(who, name_.to(who), tale.day)
+		if first != "":
+			seen.erase(who)             # and the rest in a moment
+		say(who, first if first != "" else talk.remark(who, tale, facts))
+		hail = 5.0 if first != "" else 8.0
 		return
 
 func _jam_at(i: int) -> Vector2:
@@ -428,7 +435,7 @@ func _meet() -> void:
 
 func _close() -> void:
 	stage = "close"
-	_tell(talk.closing(tale, {satchel = m.pockets.satchel}), func() -> void:
+	_tell(talk.closing(tale, {satchel = m.pockets.satchel, name = name_.to("edgar"), tongue = name_.words <= -2.0}), func() -> void:
 		stage = "work"
 		kept.closed = tale.day
 		tale.tell("given", {what = "cottage"})
@@ -491,7 +498,8 @@ func shout(words: String) -> bool:
 				best = who
 		if best:
 			_turn(best, _you())
-			_answer.call_deferred(best, talk.pick(best, "day", Talk.GOOD_DAY[best]))
+			var first: String = talk.greeting(best, name_.to(best), tale.day)
+			_answer.call_deferred(best, first if first != "" else talk.pick(best, "day", Talk.GOOD_DAY[best]))
 	return false               # the lads and the others hear it too
 
 ## Said at the end of the frame, over anything main.gd had him say.
