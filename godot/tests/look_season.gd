@@ -17,6 +17,9 @@ const VIEWS := {      # x, z, look at, metres above your eyes
 	"above": [60.0, 120.0, Vector3(-20, 0.0, -60), 70],
 	"lookout": [-211.0, -72.0, Vector3(60, 0.0, 60), 0],
 	"folk": [0.0, 0.0, Vector3.ZERO, 0],
+	"breath": [0.0, 0.0, Vector3.ZERO, 0],        # close beside whoever it is, every puff held half out
+	"horse": [0.0, 0.0, Vector3.ZERO, 0],
+	"midges": [9.0, 41.0, Vector3(4.0, 0.2, 44.0), 0],
 }
 var m: Node3D
 
@@ -41,6 +44,9 @@ func _go() -> void:
 		m.tale.tell("running", {jam = 0})
 		m.tale.kept.ran = -9.0
 		m.place.sites[0].opened = true
+	var puff: Shader = m.weather.breath.multimesh.mesh.material.shader
+	if "breath" in a or "horse" in a:
+		puff.code = puff.code.replace("fract(TIME / 3.6 + INSTANCE_CUSTOM.x) * 1.9", "0.35")
 	var names := Array(a.slice(1)).filter(func(w: String) -> bool: return VIEWS.has(w))
 	for name_: String in names if names else ["jam", "dry", "corn", "mill"]:
 		var v: Array = _place(name_)
@@ -51,8 +57,14 @@ func _go() -> void:
 		for day: float in _numbers(a, "day", [1, 4, 7, 10]):
 			m.tale.day = int(day)
 			for hour: float in _numbers(a, "hour", [6.2, 12.0, 19.0]):
-				for i in 14:
+				var f: Node3D = {breath = m.place.tomas, horse = m.place.horse}.get(name_)
+				for i in (80 if f else 14):
 					m.hour = hour
+					if f:
+						var face: Vector3 = f.global_position + Vector3(0, 1.55, 0) - f.global_basis.z.normalized() * (1.5 if name_ == "horse" else 0.3)
+						m.pos = face + f.global_basis.x.normalized() * (3.0 if name_ == "horse" else 1.3) - Vector3(0, 1.6, 0)
+						m.yaw = atan2(m.pos.x - face.x, m.pos.z - face.z)
+						m.pitch = 0.0
 					m._process(0.03)
 					await process_frame
 				await RenderingServer.frame_post_draw
