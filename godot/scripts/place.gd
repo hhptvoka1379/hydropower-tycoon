@@ -1,25 +1,24 @@
 extends Node3D
-## The jam and everyone standing about.
+## The jams, one after another up the stream, and everyone standing about.
+##
+## Each jam is a Site (site.gd). `place.jam`, `timber`, `brush`, `pile` and the rest are those of the jam you are
+## at; anything that takes a log's id, a clump or a loose log finds its own jam, wherever you are.
 
-const Shape := preload("res://scripts/shape.gd")
 const Folk := preload("res://scripts/folk.gd")
-const Jam := preload("res://logic/jam.gd")
-const Haul := preload("res://logic/haul.gd")
-const Timber := preload("res://scripts/timber.gd")
 const Buildings := preload("res://scripts/buildings.gd")
-
-const BEARER := 1.1         # the two poles under the pile lie this far either side of its middle
+const Timber := preload("res://scripts/timber.gd")
+const Site := preload("res://scripts/site.gd")
+const SLACK := 15.0         # how much nearer another jam must be before it becomes the one you are at
 
 var land: Node3D
-var jam: RefCounted        # the rules; everything below only shows what they say
-var timber := {}           # log id -> its node
-var brush := {}            # log id -> the clumps caught on it
-var great: Node3D          # the big log the horse can shift
-var pile := Haul.new()     # how the timber on the bank lies
-var pile_at: Vector3
-var packing: Node3D        # the silt and sticks that stop the gaps
+var sites: Array[Node3D] = []
+var here := 0               # the jam you are at, or were last at
 var buildings: Node3D
-var drift: Node3D          # set by main.gd before anything can move
+var drift: Node3D:          # set by main.gd before anything can move
+	set(d):
+		drift = d
+		for s in sites:
+			s.drift = d
 var satchel: Node3D
 var mill_wheel: Node3D
 var lads: Array[Node3D] = []
@@ -27,13 +26,34 @@ var bram: Node3D
 var horse: Node3D
 var pike: Node3D
 var tomas: Node3D
-var drops: QuadMesh
-var spill: Array[CPUParticles3D] = []
+
+var site: Node3D:
+	get: return sites[here]
+var jam: RefCounted:
+	get: return site.jam
+var timber: Dictionary:
+	get: return site.timber
+var brush: Dictionary:
+	get: return site.brush
+var great: Node3D:
+	get: return site.great
+var pile: RefCounted:
+	get: return site.pile
+var pile_at: Vector3:
+	get: return site.pile_at
+var packing: Node3D:
+	get: return site.packing
+var spill: Array[CPUParticles3D]:
+	get: return site.spill
 
 func _ready() -> void:
 	land = get_parent().get_node("Land")
-	_jam()
-	_bearers()
+	for i: int in land.layout.jams.size() if land.layout.has("jams") else 1:
+		var s := Site.new()
+		s.setup(land, i)
+		sites.append(s)
+		add_child(s)
+	Timber.wet(site.up + land.layout.stream.pool)
 	var b := Buildings.new()
 	b.land = land
 	add_child(b)
@@ -42,267 +62,102 @@ func _ready() -> void:
 	mill_wheel = b.mill_wheel
 	_people()
 
-func _body(parent: Node3D, kind: String, shape: Shape3D, xf := Transform3D()) -> void:
-	var b := StaticBody3D.new()
-	b.collision_layer = 16 if kind in ["brush", "satchel"] else 2      # 16 can be touched but not bumped into
-	b.set_meta("kind", kind)
-	b.set_meta("thing", parent)
-	var c := CollisionShape3D.new()
-	c.shape = shape
-	c.transform = xf
-	b.add_child(c)
-	parent.add_child(b)
+# ---- which jam ----
 
-func _log(a: Vector3, b: Vector3, r: float, kind: String, seed_: int) -> Node3D:
-	var n := Timber.log_between(a, b, r, seed_)
-	add_child(n)
-	var cap := CapsuleShape3D.new()
-	cap.radius = r * 1.1
-	cap.height = a.distance_to(b)
-	_body(n, kind, cap)
-	return n
+## The jam nearest to here.
+func site_near(p: Vector3) -> Node3D:
+	return sites.reduce(func(a: Node3D, b: Node3D) -> Node3D: return b if _off(b, p) < _off(a, p) else a)
 
-func _brush(p: Vector3, size: float, kind: String, r: RandomNumberGenerator) -> Node3D:
-	var n := Timber.brush(size, r)
-	n.position = p
-	add_child(n)
-	var s := SphereShape3D.new()
-	s.radius = 0.5 * size
-	_body(n, kind, s)
-	return n
+func _off(s: Node3D, p: Vector3) -> float:
+	return s.at.distance_to(Vector2(p.x, p.z))
 
-func _jam() -> void:
-	var r := RandomNumberGenerator.new()
-	r.seed = 21
-	var z: float = land.layout.jam[1]
-	var x: float = land.cx(z)
-	jam = Jam.new()
-	jam.setup(land.height, x, z)
-	jam.build(Jam.FIRST)
-	for i in jam.logs.size():
-		var p: Dictionary = jam.logs[i]
-		var n := _log(p.a, p.b, p.r, "log", i)
-		n.set_meta("id", p.id)
-		timber[p.id] = n
-		if p.brush:
-			brush[p.id] = []
-			for t in ([0.62, 0.76, 0.9] if p.id == "great" else [0.5]):
-				var c := _brush(p.a.lerp(p.b, t) + Vector3(0, p.r * 0.8, 0.12), 1.0 if p.id == "great" else r.randf_range(0.75, 1.0), "brush", r)
-				c.set_meta("id", p.id)
-				brush[p.id].append(c)
-	great = timber.great
-	for i in 5:
-		spill.append(_spray(Vector3(x - 4.0 + i * 2.0, -0.62, z + 1.15), 26, 0.55))
-	var lie := func(px: float, pz: float) -> float: return maxf(land.height(px, pz), lerpf(-1.3, -0.5, smoothstep(z + 1.1, z - 0.7, pz)))
-	packing = Timber.debris(Rect2(x - 6.2, z - 1.3, 12.4, 2.9), r, lie)
-	add_child(packing)
-	Timber.wet(land.layout.stream.pool)
+## The jam a log belongs to, or came from. Its id says so: the first jam's have no number before them.
+func site_of(id: String) -> Node3D:
+	return sites[int(id.get_slice("-", 0)) if "-" in id else 0]
 
-## The silt goes out from under with the water.
-func sink(level: float, dt: float) -> void:
-	packing.position.y = lerpf(packing.position.y, remap(clampf(level, Jam.EMPTY, Jam.FULL), Jam.FULL, Jam.EMPTY, 0.0, -0.9), 1.0 - exp(-dt * 0.8))
+## You have moved. The jam you are at changes only when another is well nearer.
+func near(p: Vector3) -> void:
+	var s := site_near(p)
+	if s != site and _off(s, p) < _off(site, p) - SLACK:
+		here = s.i
+		Timber.wet(s.up + land.layout.stream.pool)
 
-## Cut one clump away. The log is clear once its last clump is gone.
+# ---- working on them ----
+
 func cut(clump: Node3D) -> void:
-	var id: String = clump.get_meta("id")
-	brush[id].erase(clump)
-	if brush[id].is_empty():
-		jam.cut(id)
-	var tw := create_tween()
-	tw.tween_property(clump, "position", clump.position + Vector3(0, -0.9, 1.6), 0.5).set_ease(Tween.EASE_IN)
-	tw.parallel().tween_property(clump, "scale", Vector3.ONE * 0.4, 0.5)
-	tw.tween_callback(clump.queue_free)
+	site_of(clump.get_meta("id")).cut(clump)
 
-## Every clump off a log at once.
 func cut_all(id: String) -> void:
-	for c: Node3D in brush.get(id, []).duplicate():
-		cut(c)
+	site_of(id).cut_all(id)
 
-func _seat(n: Node3D, a: Vector3, b: Vector3) -> void:
-	Shape.lay(n, a, b)
-	n.scale = Vector3.ONE
-
-## You felt it give: the log shifts under your hands, and whatever lies on it stirs, less the further up.
 func stir(id: String, far: float) -> void:
-	var way := Vector3(0.25, 0.0, 1.0).normalized() * far
-	_rock(id, way, 0.0)
-	var seen := [id]
-	var ring := [id]
-	var size := 1.0
-	while not ring.is_empty() and size > 0.2:
-		var next := []
-		for q: String in ring:
-			for o: Dictionary in jam.above(q):
-				if o.id not in seen:
-					seen.append(o.id)
-					next.append(o.id)
-					_rock(o.id, Vector3(0.02, 0.075, 0.02) * size * clampf(far * 14.0, 0.35, 1.0), 0.05 * seen.size())
-		ring = next
-		size *= 0.55
+	site_of(id).stir(id, far)
 
-## One movement at a time: a new one takes over from the last.
-func _move(n: Node3D) -> Tween:
-	if n.has_meta("move") and n.get_meta("move").is_valid():
-		n.get_meta("move").kill()
-	var tw := n.create_tween()
-	n.set_meta("move", tw)
-	return tw
-
-func _rock(id: String, by: Vector3, wait: float) -> void:
-	var n: Node3D = timber[id]
-	var p: Dictionary = jam.find(id)
-	var home: Vector3 = (p.a + p.b) * 0.5
-	var tw := _move(n)
-	tw.tween_interval(wait)
-	tw.tween_property(n, "position", home + by, 0.1).set_ease(Tween.EASE_OUT)
-	tw.tween_property(n, "position", home, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
-
-## Take a log out and show what the rules say followed. It rolls out of the face of the jam and lies there,
-## unless the horse has it. out.body is the log, loose.
 func take(id: String, hauled := false) -> Dictionary:
-	var was := {}
-	for p: Dictionary in jam.logs:
-		was[p.id] = [p.a, p.b, p.r]
-	var out: Dictionary = jam.take(id)
-	out.id = id
-	out.body = _wash(id, was[id])
-	out.body.set_meta("mild", 3.0)
-	if not hauled:
-		var ends: Array = was[id]
-		var far: float = land.layout.jam[1] + 2.2 + absf(ends[1].z - ends[0].z) * 0.5 - (ends[0].z + ends[1].z) * 0.5
-		drift.shove(out.body, Vector3(0.0, 0, maxf(far, 0.6)), 1.5)
-	for p: Dictionary in jam.logs:
-		if not p.a.is_equal_approx(was[p.id][0]) or not p.b.is_equal_approx(was[p.id][1]):
-			_settle(timber[p.id], was[p.id], p)
-	for gone: String in out.swept:
-		var b := _wash(gone, was[gone])
-		b.linear_velocity = Vector3(randf_range(-0.6, 0.6), 0.4, 1.5)
-		b.angular_velocity = Vector3(randf_range(-0.5, 0.5), randf_range(-0.8, 0.8), 0)
-	for k: String in brush:         # clumps go with their logs
-		for c: Node3D in brush[k].duplicate():
-			if not timber.has(k):
-				brush[k].erase(c)
-				c.queue_free()
-	return out
+	return site_of(id).take(id, hauled)
 
-func _settle(n: Node3D, was: Array, p: Dictionary) -> void:
-	var a: Vector3 = p.a
-	var b: Vector3 = p.b
-	var drop: float = (was[0].y + was[1].y - a.y - b.y) * 0.5
-	var mine: Array = brush.get(p.id, [])
-	var tw := _move(n)
-	tw.tween_method(func(t: float) -> void: _seat(n, was[0].lerp(a, t), was[1].lerp(b, t)), 0.0, 1.0, 0.35 + clampf(drop, 0.0, 1.5) * 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	for c: Node3D in mine:
-		var t := clampf((c.position - was[0]).dot(was[1] - was[0]) / (was[1] - was[0]).length_squared(), 0.0, 1.0)
-		create_tween().tween_property(c, "position", a.lerp(b, t) + Vector3(0, p.r * 0.8, 0.12), 0.4)
-
-## Two poles on the bank show where the timber is to lie, and keep it off the wet. The logs point at the
-## stream, so whatever is drawn straight up from the jam comes in alongside.
-func _bearers() -> void:
-	pile_at = Vector3(16.0, 0, 2.6)
-	for x: float in [-BEARER, BEARER]:
-		var ends := []
-		for z: float in [-pile.wide, pile.wide]:
-			ends.append(Vector3(pile_at.x + x, land.height(pile_at.x + x, pile_at.z + z) + 0.05, pile_at.z + z))
-		_log(ends[0], ends[1], 0.1, "stack", 90 + int(x))
-
-## Where a log comes to lie on the pile: across the two poles, on whatever is there already.
-func _berth(long: float, r: float, nudge: float) -> Array:
-	var at := pile.stack(r)
-	var ends := []
-	for x: float in [nudge - long * 0.5, nudge + long * 0.5]:
-		var y := []
-		for q: float in [-BEARER, BEARER]:
-			y.append(lerpf(land.height(pile_at.x + q, pile_at.z - pile.wide), land.height(pile_at.x + q, pile_at.z + pile.wide), inverse_lerp(-pile.wide, pile.wide, at.x)) + 0.15)
-		ends.append(Vector3(pile_at.x + x, lerpf(y[0], y[1], inverse_lerp(-BEARER, BEARER, x)) + at.y, pile_at.z + at.x))
-	return ends
-
-## Either end or the middle near enough to the pile to be rolled on to it.
 func by_pile(body: RigidBody3D, slack := 1.6) -> bool:
-	return [-0.9, 0.0, 0.9].any(func(t: float) -> bool:
-		var p: Vector3 = body.position + body.basis.y * float(body.get_meta("half")) * t
-		return absf(p.z - pile_at.z) < pile.wide + slack and absf(p.x - pile_at.x) < 3.6)
+	return sites.any(func(s: Node3D) -> bool: return s.by_pile(body, slack))
 
-## Your timber is rolled on to the pile, one log at a time.
 func lay_up(body: RigidBody3D) -> void:
-	var wait := 0.0
-	for l: Array in drift.logs_in(body):
-		_stack(l[1], l.slice(2), wait)
-		wait += 0.35
-	drift.drop(body)
-
-func _stack(n: Node3D, was: Array, wait: float) -> void:
-	var long: float = was[0].distance_to(was[1])
-	var to := _berth(long, was[2], randf_range(-0.25, 0.25))
-	n.reparent(self)
-	if was[1].x < was[0].x:
-		to.reverse()
-	var tw := n.create_tween()
-	tw.tween_interval(wait)
-	tw.tween_method(func(t: float) -> void:
-		var up := Vector3(0, sin(t * PI) * 0.5, 0)
-		_seat(n, was[0].lerp(to[0], t) + up, was[1].lerp(to[1], t) + up), 0.0, 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	var cap := CapsuleShape3D.new()
-	cap.radius = was[2]
-	cap.height = long
-	tw.tween_callback(_body.bind(n, "stack", cap))
-
-## Loose: a real body from here on.
-func _wash(id: String, was: Array) -> RigidBody3D:
-	var n: Node3D = timber[id]
-	timber.erase(id)
-	_unhand(n)
-	_move(n).kill()
-	_seat(n, was[0], was[1])
-	return drift.add([[id, n, was[0], was[1], was[2]]])
-
-func _unhand(n: Node) -> void:
-	for c in n.get_children():
-		if c is StaticBody3D:
-			c.queue_free()
+	site_near(body.global_position).lay_up(body)
 
 func _spray(p: Vector3, count: int, power: float) -> CPUParticles3D:
-	var c := CPUParticles3D.new()
-	c.position = p
-	c.amount = count
-	c.lifetime = 0.75
-	c.direction = Vector3(0, 0.05, 1)
-	c.spread = 16.0
-	c.initial_velocity_min = power
-	c.initial_velocity_max = power * 2.2
-	c.gravity = Vector3(0, -5.5, 0)
-	c.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
-	c.emission_box_extents = Vector3(0.35, 0.05, 0.1)
-	c.mesh = _drops()
-	c.scale_amount_min = 0.5
-	c.scale_amount_max = 1.5
-	c.scale_amount_curve = Curve.new()
-	c.scale_amount_curve.add_point(Vector2(0, 0.35))
-	c.scale_amount_curve.add_point(Vector2(1, 1.0))
-	c.color_ramp = Gradient.new()
-	c.color_ramp.colors = [Color(0.8, 0.84, 0.82, 0.55), Color(0.72, 0.78, 0.77, 0.0)]
-	add_child(c)
-	return c
+	return site_near(p).spray(p, count, power)
 
-## Spray is a scatter of soft drops, thinning as it falls.
-func _drops() -> Mesh:
-	if not drops:
-		var soft := GradientTexture2D.new()
-		soft.gradient = Gradient.new()
-		soft.gradient.colors = [Color.WHITE, Color(1, 1, 1, 0)]
-		soft.fill = GradientTexture2D.FILL_RADIAL
-		soft.fill_from = Vector2(0.5, 0.5)
-		soft.fill_to = Vector2(0.5, 0.0)
-		var m := StandardMaterial3D.new()
-		m.albedo_texture = soft
-		m.vertex_color_use_as_albedo = true
-		m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		m.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-		m.roughness = 1.0
-		drops = QuadMesh.new()
-		drops.size = Vector2(0.16, 0.16)
-		drops.material = m
-	return drops
+# ---- the stream ----
+
+## A moment of every jam's water. Returns those that began to run free in it.
+func water(dt: float, from: Vector3) -> Array[Node3D]:
+	near(from)
+	var ran: Array[Node3D] = []
+	for s in sites:
+		s.look(from)
+		if s.water(dt):
+			ran.append(s)
+	return ran
+
+## The jams either side of a place on the stream: [the one that holds the water here, the one it comes from].
+func _between(z: float) -> Array:
+	var down: Node3D = null
+	for s in sites:
+		if z >= s.at.y:
+			return [down, s]
+		down = s
+	return [down, null]
+
+## How the water runs at a place, in metres a second.
+func flow(p: Vector3) -> Vector3:
+	var way := Vector3(land.cx(p.z + 1.0) - land.cx(p.z), 0, 1).normalized()
+	var side := absf(p.x - land.cx(p.z)) / float(land.layout.stream.bank_half)
+	var slack := clampf(1.25 - side * side, 0.0, 1.0)            # slower by the banks
+	var b := _between(p.z)
+	var still := 0.0
+	if b[0]:
+		still = 0.05 + b[0].rush * 1.6 * clampf(1.0 + (p.z - b[0].at.y) / 9.0, 0.0, 1.0)
+	if not b[1]:
+		return way * still * slack
+	var s: Node3D = b[1]
+	var runs: float = lerpf(0.35, 0.9, inverse_lerp(land.layout.stream.trickle, s.RUNNING, s.below - s.up)) + s.rush * 5.2
+	if b[0]:          # it slackens where it meets the next pool
+		runs = lerpf(runs, still, smoothstep(0.05, 0.4, b[0].shown - land.fall(p.z) - s.below + s.up))
+	return way * runs * slack
+
+## The same for timber. At the mill the race draws everything in under the wheel; below the jams further up
+## there is a slack by the near bank where it turns and gathers.
+func race(p: Vector3) -> Vector3:
+	var s: Node3D = _between(p.z)[1]
+	var z: float
+	var to: Vector2
+	if s and s.how.has("catch"):
+		z = s.at.y + s.how.catch
+		to = Vector2(land.cx(z) + 2.6, z)
+	elif land.layout.has("mill"):
+		z = land.layout.mill[1]
+		to = Vector2(land.cx(z) - 5.3, z - 1.0)
+	else:
+		return flow(p)
+	return flow(p).lerp(Vector3(to.x - p.x, 0, to.y - p.z).limit_length(1.0), smoothstep(z - 12.0, z - 4.0, p.z))
 
 func _people() -> void:
 	var h: Vector2 = land.spot("horse")
@@ -332,4 +187,4 @@ func _people() -> void:
 		var c := CapsuleShape3D.new()
 		c.radius = 0.42 if p[1] == "horse" else 0.3
 		c.height = 2.6 if p[1] == "horse" else 1.75
-		_body(p[0], p[1], c, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 1.1, 0)) if p[1] == "horse" else Transform3D(Basis(), Vector3(0, 0.9, 0)))
+		Site.body(p[0], p[1], c, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 1.1, 0)) if p[1] == "horse" else Transform3D(Basis(), Vector3(0, 0.9, 0)))
