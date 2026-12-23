@@ -281,8 +281,8 @@ func deal(body: RigidBody3D) -> void:
 		var p := body.global_position
 		var c: float = m.land.cx(p.z)
 		var z := minf(p.z, 29.0) if p.x < c else p.z
-		var off := 9.6
-		while off < 16.0 and m.land.height(m.land.cx(z) + (off if p.x > c else -off), z) - m.land.fall(z) < m.RUNNING + 0.3:
+		var off: float = 7.5 + 1.5 * float(body.get_meta("half"))      # far enough up that its tail is out as well
+		while off < 18.0 and m.land.height(m.land.cx(z) + (off if p.x > c else -off), z) - m.land.fall(z) < m.RUNNING + 0.3:
 			off += 1.0           # not into a hollow or a ditch
 		await drag(body, Vector2(m.land.cx(z) + (off if p.x > c else -off), z))
 	else:
