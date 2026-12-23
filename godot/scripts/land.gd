@@ -774,6 +774,7 @@ func _plan() -> void:
 	for i in (0 if beyond else 60):       # along the river over the hill
 		var z := r.randf_range(-220.0, 420.0)
 		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (18.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
+	r.state = 1431816941660058727      # the stones keep their places in the river, whatever is planted: floating timber is checked against them
 	_stones(r)
 	_thickets()
 
