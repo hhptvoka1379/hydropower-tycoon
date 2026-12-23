@@ -16,7 +16,7 @@ const NEAR := 110.0         # from further off than this a jam is one lump, and 
 ## `rules` goes to jam.tune. A layout may bring its own list as `sites`.
 const HOW := [
 	{layout = Jam.FIRST, pile = [16.0, 4.6]},
-	{layout = 136, pile = [15.5, 2.5], catch = 26.0},
+	{layout = 136, pile = [24.0, 1.0], catch = 26.0},
 	{layout = 108, pile = [20.0, 3.5], catch = 27.0},
 	{layout = 59, pile = [19.0, 8.0], catch = 25.0},
 ]
