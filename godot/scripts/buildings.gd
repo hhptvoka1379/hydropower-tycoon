@@ -422,7 +422,7 @@ func _mill() -> void:
 	_barrel(k, Vector3(-4.2, 0, -3.6))
 	_cart(k, k.at * Transform3D(Basis(Vector3.UP, 0.7), Vector3(-9.0, 0, 4.5)))
 	k.at = Transform3D.IDENTITY
-	_fence(k, [Vector2(c - 18, p.y - 14), Vector2(c - 33, p.y - 12), Vector2(c - 34, p.y - 10)], "rails")
+	_fence(k, [Vector2(c - 25, p.y - 13), Vector2(c - 33, p.y - 12), Vector2(c - 34, p.y - 10)], "rails")
 	_fence(k, [Vector2(c - 35, p.y - 4), Vector2(c - 32, p.y + 13), Vector2(c - 14, p.y + 15)], "rails")
 	# hatches across the mouth of the wheel pit
 	for x in [-8.2, -6.4, -4.6]:
@@ -461,9 +461,13 @@ func _bridge(p: Vector2) -> void:
 	for i in 38:
 		var x := c - 9.6 + i * 0.52
 		k.box("wood", GREY.darkened(k.r.randf() * 0.12), Vector3(0.48, 0.08, 1.7), Vector3(x, 0.38 + k.r.randf() * 0.015, p.y), Vector3(0, k.r.randf_range(-2, 2), 0))
+	for s in [-1.0, 1.0]:      # boards down to the bank at either end
+		var foot := _ground(c + s * 12.4, p.y) + Vector3(0, 0.02, 0)
+		for z in [-0.57, 0.0, 0.57]:
+			k.beam(GREY.darkened(k.r.randf() * 0.12), Vector3(c + s * 9.7, 0.38, p.y + z), foot + Vector3(0, 0, z), 0.08, 0.54)
 	for z in [-0.6, 0.6]:
 		k.beam(OAK, Vector3(c - 9.8, 0.22, p.y + z), Vector3(c + 9.8, 0.22, p.y + z), 0.22, 0.18)
-	for x in [-9.4, -5.6, -1.9, 1.9, 5.6, 9.4]:
+	for x in [-9.4, -5.6, 5.6, 9.4]:      # nothing in midstream, or drifting timber lodges against it
 		for z in [-0.85, 0.85]:
 			k.beam(OAK, Vector3(c + x, -1.9, p.y + z * 1.15), Vector3(c + x, 1.35 if z < 0 else 0.4, p.y + z), 0.17, 0.17)
 		k.beam(OAK, Vector3(c + x, 0.1, p.y - 1.05), Vector3(c + x, 0.1, p.y + 1.05), 0.16, 0.16)

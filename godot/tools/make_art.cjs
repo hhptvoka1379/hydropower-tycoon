@@ -127,7 +127,7 @@ const sheetPaper = `<style>*{margin:0}</style><svg width="700" height="700"><fil
 
 // ---- grain for the ground and the buildings: grey, tiling, coloured by the shader or the mesh ----
 const lattice = (s) => { let q = s; const v = Array.from({ length: 4096 }, () => (q = (q * 48271) % 2147483647) / 2147483647); return (x, y, n) => v[(((x % n) + n) % n * 57 + ((y % n) + n) % n * 131 + n * 7) & 4095]; };
-const noise = (s) => { const g = lattice(s); return (u, v, n) => { const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), e = t => t * t * (3 - 2 * t), a = e(x - i), b = e(y - j); return (g(i, j, n) * (1 - a) + g(i + 1, j, n) * a) * (1 - b) + (g(i, j + 1, n) * (1 - a) + g(i + 1, j + 1, n) * a) * b; }; };
+const noise = (s) => { const g = lattice(s); return (u, v, n, tall = n) => { const x = u * n, y = v * tall, i = Math.floor(x), j = Math.floor(y), J = ((j % tall) + tall) % tall, K = (J + 1) % tall, e = t => t * t * (3 - 2 * t), a = e(x - i), b = e(y - j); return (g(i, J, n) * (1 - a) + g(i + 1, J, n) * a) * (1 - b) + (g(i, K, n) * (1 - a) + g(i + 1, K, n) * a) * b; }; };
 const fbm = (s, o = 5) => { const f = noise(s); return (u, v, n) => { let t = 0, a = .5, m = 0; for (let i = 0; i < o; i++, n *= 2, a *= .55) { t += f(u, v, n) * a; m += a; } return t / m; }; };
 const cells = (s) => { const g = lattice(s), h = lattice(s + 9), c = lattice(s + 17); return (u, v, n, tall = n) => { const x = u * n, y = v * tall, i = Math.floor(x), j = Math.floor(y); let a = 9, b = 9, id = 0; for (let p = -1; p < 2; p++) for (let q = -1; q < 2; q++) { const I = ((i + p) % n + n) % n, J = ((j + q) % tall + tall) % tall, d = Math.hypot(i + p + .1 + .8 * g(I, J, 997) - x, j + q + .1 + .8 * h(I, J, 991) - y); if (d < a) { b = a; a = d; id = c(I, J, 983); } else if (d < b) b = d; } return [a, b, id]; }; };
 const crc = (() => { const t = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xedb88320 ^ n >>> 1 : n >>> 1; return n >>> 0; }); return b => { let c = ~0; for (const x of b) c = t[(c ^ x) & 255] ^ c >>> 8; return ~c >>> 0; }; })();
@@ -156,8 +156,8 @@ function textures() {
   });
   const st = cells(5), f = fbm(61), g = fbm(71, 3);
   png('stone', 512, 1, (u, v) => { const j = f(u, v, 5) * .06, q = st(u + j, v + j, 6, 11); return (.3 + Math.min(1, (q[1] - q[0]) * 6) * (.45 + .28 * q[2])) * (.8 + .4 * f(u, v, 18)); });
-  png('thatch', 512, 1, (u, v) => { const k = noise(83); const s = k(u, v * .05 + g(u, v, 4) * .02, 180) * .5 + k(u + v * .02, v * .1, 90) * .3 + g(u, v, 9) * .35; return (.18 + .72 * s) * (.8 + .2 * Math.min(1, ((v * 5 + g(u, v, 8) * .5) % 1) * 4)); });
-  png('wood', 512, 1, (u, v) => { const k = noise(91), w = g(u, v, 3) * .06; return .42 + .3 * k(u + w, v * .06, 64) + .22 * k(u + w, v * .1, 160) - .3 * Math.max(0, k(u + w * .5, v * .05 + .3, 40) - .78) * 4; });
+  png('thatch', 512, 1, (u, v) => { const k = noise(83); const s = k(u, v + g(u, v, 4) * .4, 180, 9) * .5 + k(u, v, 90, 9) * .3 + g(u, v, 9) * .35; return (.18 + .72 * s) * (.8 + .2 * Math.min(1, ((v * 5 + g(u, v, 8) * .5) % 1) * 4)); });
+  png('wood', 512, 1, (u, v) => { const k = noise(91), w = g(u, v, 3) * .06; return .42 + .3 * k(u + w, v, 64, 4) + .22 * k(u + w, v, 160, 16) - .3 * Math.max(0, k(u + w * .5, v, 40, 2) - .78) * 4; });
   png('lime', 512, 1, (u, v) => .66 + .26 * f(u, v, 6) + .12 * (b(u, v, 60) - .5) - .16 * Math.max(0, .1 - Math.abs(f(u + .4, v, 4) - .5)) * 6);
 }
 

@@ -17,6 +17,7 @@ const RANGES := [70.0, 170.0, 0.0]
 const PATCH := 16.0          # grass comes and goes in squares this size
 const NEAR := 34.0
 const FAR := 78.0
+const AWASH := -1.04         # stones in the bed stand no higher: clear of the trickle, but timber floats over once the stream runs
 const EDGE := Rect2(-284, -584, 568, 918)      # as far as you can walk
 
 enum {PASTURE, MEADOW, BOG, DRY, BARLEY, WHEAT, FALLOW, WOOD, YARD, WITHY}
@@ -134,7 +135,7 @@ func _lie(x: float, z: float, mid: float, up: float) -> float:
 		var bars := smoothstep(8.0, 17.0, away) * (1.0 - smoothstep(4.5, 6.8, d))
 		if bars > 0.0:      # clear of the jams the bed is all bars, with one thread of water wandering through
 			var thread := smoothstep(0.8, 3.6, absf(side - sin(z * 0.09 + 1.0) * 3.0))
-			y += bars * thread * (0.2 + maxf(0.0, noise.get_noise_2d(x * 1.8, z * 0.7 + 70.0)) * 0.5)
+			y += bars * thread * (0.2 + maxf(0.0, noise.get_noise_2d(x * 1.8, z * 0.7 + 70.0)) * 0.3)
 	else:
 		var hill := 25.0 + 15.0 * noise.get_noise_2d(x * 0.1 + 300.0, z * 0.1)
 		var u := maxf(d - 13.0, 0.0)
@@ -247,7 +248,7 @@ func _shelves() -> void:
 			y += 3.0
 		elif c == spot("lookout"):
 			y += 4.0
-		var soft := 2.4 if c == spot("church") else 1.9
+		var soft := 2.4 if c == spot("church") else (4.0 if c == spot("lookout") else 1.9)
 		var wide := int(r * soft)
 		for z in range(int(c.y) - wide, int(c.y) + wide + 1):
 			for x in range(int(c.x) - wide, int(c.x) + wide + 1):
@@ -691,17 +692,25 @@ func _gap(gap: Array[Vector2], dir: Vector2) -> void:
 
 func _stones(r: RandomNumberGenerator) -> void:
 	var f := spot("ford")
-	for i in 14:       # stepping stones, a stride apart, standing just clear of the water
+	for i in 14:       # stepping stones, a stride apart, standing just clear of the trickle
 		var x := f.x - 7.6 + i * 1.12
 		var z := f.y + sin(i * 1.7) * 0.22
-		stones.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.95, 0.8, 0.85) * r.randf_range(0.92, 1.1)), Vector3(x, maxf(height(x, z) + 0.16, -0.94), z)))
+		var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.95, 0.8, 0.85) * r.randf_range(0.92, 1.1))
+		var y := maxf(height(x, z) + 0.16, -0.94)
+		if absf(x - cx(z)) < 5.5:
+			y = minf(y, AWASH - b.y.y * 0.5)
+		stones.append(Transform3D(b, Vector3(x, y, z)))
 	for i in 420:
 		var z := r.randf_range(-580.0, 330.0)
 		var x := cx(z) + r.randf_range(-8.5, 8.5)
 		var size := r.randf_range(0.25, 0.9)
 		if layout.jams.any(func(j: Array) -> bool: return absf(z - j[1]) < 9.0) or absf(z - f.y) < 4.0 or absf(z - layout.mill[1]) < 6.0 or absf(z - layout.bridge[1]) < 4.0:
 			continue
-		stones.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(size, size * r.randf_range(0.4, 0.7), size * r.randf_range(0.7, 1.1))), Vector3(x, height(x, z) + size * 0.05, z)))
+		var b := Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(size, size * r.randf_range(0.4, 0.7), size * r.randf_range(0.7, 1.1)))
+		var y := height(x, z) + size * 0.05
+		if absf(x - cx(z)) < 6.0:
+			y = minf(y, fall(z) + AWASH - b.y.y * 0.5)
+		stones.append(Transform3D(b, Vector3(x, y, z)))
 	for i in 60:       # a few big ones out in the grass
 		var x := r.randf_range(-250, 250)
 		var z := r.randf_range(-570, 320)
@@ -1037,7 +1046,7 @@ func _stile() -> ArrayMesh:
 	return Shape.surface(v, n, c)
 
 ## Planted in patches, so whatever is behind you or far off need not be drawn.
-func _scatter(mesh: Mesh, xf: Array, cols: Array, m: Material, size: float, from := 0.0, to := 0.0, shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> void:
+func _scatter(mesh: Mesh, xf: Array, cols: Array, m: Material, size: float, from := 0.0, to := 0.0, shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, box := AABB()) -> void:
 	var patches := {}
 	for i in xf.size():
 		var key := Vector2i(floori(xf[i].origin.x / size), floori(xf[i].origin.z / size))
@@ -1062,14 +1071,20 @@ func _scatter(mesh: Mesh, xf: Array, cols: Array, m: Material, size: float, from
 		mi.visibility_range_begin = from
 		mi.visibility_range_end = to
 		mi.cast_shadow = shade
+		if box.size != Vector3.ZERO:
+			var all := Transform3D(xf[patches[key][0]].basis, xf[patches[key][0]].origin - mid) * box
+			for i: int in patches[key]:
+				all = all.merge(Transform3D(xf[i].basis, xf[i].origin - mid) * box)
+			mi.custom_aabb = all
 		add_child(mi)
 
 ## Fine, middling and plain versions, each taking over from the last. The middling one throws the shadows for all.
+## All in the same squares, seen as the same box, or they would change over at different moments and leave holes.
 func _by_distance(looks: Array, xf: Array, cols: Array, m: Material, near: float, far: float) -> void:
-	var wide := 100.0 if xf.size() > 60 else 50.0
-	_scatter(looks[0], xf, cols, m, 25.0, 0.0, near)
-	_scatter(looks[1], xf, cols, m, 50.0, near, far)
-	_scatter(looks[2], xf, cols, m, wide, far, 0.0)
+	var box: AABB = looks[0].get_aabb().merge(looks[1].get_aabb()).merge(looks[2].get_aabb())
+	_scatter(looks[0], xf, cols, m, 50.0, 0.0, near, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, box)
+	_scatter(looks[1], xf, cols, m, 50.0, near, far, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, box)
+	_scatter(looks[2], xf, cols, m, 50.0, far, 0.0, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, box)
 	_scatter(looks[1], xf, cols, m, 50.0, 0.0, 80.0, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
 func _paint(shader: String) -> ShaderMaterial:
@@ -1081,6 +1096,12 @@ func _growth() -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = 12
 	var bark := _paint("tree")
+	var still := StandardMaterial3D.new()      # wood and stone, which must not sway with the trees
+	still.vertex_color_use_as_albedo = true
+	still.vertex_color_is_srgb = true
+	still.roughness = 1.0
+	still.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+	still.cull_mode = BaseMaterial3D.CULL_DISABLED
 	var made := {}
 	for t: Array in trees:
 		if not made.has(t[0]):
@@ -1088,21 +1109,21 @@ func _growth() -> void:
 		made[t[0]][0].append(Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3(1, r.randf_range(0.9, 1.12), 1) * t[2]), t[1]))
 		made[t[0]][1].append(Color.WHITE.darkened(r.randf() * 0.18))
 	for kind: String in made:
-		_by_distance(_tree(kind, kind.hash() % 1000), made[kind][0], made[kind][1], bark, 90.0 if kind == "great" else 36.0, 115.0)
+		_by_distance(_tree(kind, kind.hash() % 1000), made[kind][0], made[kind][1], bark, 90.0 if kind == "great" else 40.0, 115.0)
 	var white := []
 	white.resize(hedges.size())
 	white.fill(Color.WHITE)
-	_by_distance(_hedge_mesh(), hedges, white, bark, 32.0, 90.0)
-	_scatter(_gate(), gates, white, bark, 100.0, 0.0, 220.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-	_scatter(_stile(), stiles, white, bark, 100.0, 0.0, 160.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	_by_distance(_hedge_mesh(), hedges, white, bark, 38.0, 90.0)
+	_scatter(_gate(), gates, white, still, 100.0, 0.0, 220.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	_scatter(_stile(), stiles, white, still, 100.0, 0.0, 160.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
 	var grey := []
 	for s in stones:
 		grey.append(Color(0.52, 0.5, 0.44).darkened(r.randf() * 0.3))
-	_scatter(Shape.blob(0.2, 1), stones, grey, bark, 50.0, 0.0, 130.0)
+	_scatter(Shape.blob(0.2, 1), stones, grey, still, 50.0, 0.0, 130.0)
 	for h in heaps:
 		var i := MeshInstance3D.new()
 		i.mesh = h
-		i.material_override = bark
+		i.material_override = still
 		i.visibility_range_end = 230.0
 		add_child(i)
 	for t: Array in thickets:

@@ -158,7 +158,7 @@ func _check() -> void:
 	q.shape = body
 	q.collision_mask = 1
 	for l: Dictionary in land.layout.lines:
-		if l.kind in ["hedge", "ditch", "rill", "overgrown"]:
+		if l.kind in ["hedge", "ditch", "rill"]:
 			continue
 		var line: PackedVector2Array = land.curve(l.points)
 		var blocked := []
@@ -172,9 +172,11 @@ func _check() -> void:
 			await physics_frame
 			q.transform = Transform3D(Basis(), m.pos + Vector3(0, 1.12, 0))
 			var bridge: bool = p.distance_to(land.spot("bridge")) < 13.0 or p.distance_to(land.spot("ford")) < 13.0 or p.distance_to(land.spot("gate")) < 4.0
+			bridge = bridge or land.stiles.any(func(t: Transform3D) -> bool: return Vector2(t.origin.x, t.origin.z).distance_to(p) < 1.6)
+			bridge = bridge or land.thickets.any(func(t: Array) -> bool: return Vector2(t[1].origin.x, t[1].origin.z).distance_to(p) < 3.5)
 			if not bridge and not m.get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
 				blocked.append(p.round())
-			if land.water_depth(p.x, p.y) > 0.02 and absf(p.x - land.cx(p.y)) > 8.5:
+			if land.water_depth(p.x, p.y) > 0.02 and not bridge:
 				wet.append(p.round())
 			if absf(p.x - land.cx(p.y)) > 9.0 and p != last:
 				var rise := absf(land.height(p.x, p.y) - land.height(last.x, last.y)) / p.distance_to(last)
@@ -183,6 +185,17 @@ func _check() -> void:
 					blocked.append("steep at %s" % p.round())
 			last = p
 		check("the %s from %s to %s is clear, dry and never steeper than 1 in 2 (%.2f) %s %s" % [l.kind, l.points[0], l.points[-1], steep, blocked.slice(0, 4), wet.slice(0, 4)], blocked.is_empty() and wet.is_empty() and steep < 0.5)
+	for a: Dictionary in land.layout.areas:      # every hedged field has a way in
+		if a.get("hedge", false):
+			var ring: PackedVector2Array = land._ring(a.points)
+			var ways_in: int = (land.gates + land.stiles).filter(func(t: Transform3D) -> bool:
+				for i in ring.size():
+					var at := Vector2(t.origin.x, t.origin.z)
+					if at.distance_to(Geometry2D.get_closest_point_to_segment(at, ring[i], ring[(i + 1) % ring.size()])) < 1.5:
+						return true
+				return false).size()
+			check("the %s at %s has a gate or stile (%d)" % [a.kind, a.points[0], ways_in], ways_in > 0)
+	print("%d gates, %d stiles" % [land.gates.size(), land.stiles.size()])
 	for i in land.thickets.size():
 		var t: Transform3D = land.thickets[i][1]
 		m.pos = t.origin
