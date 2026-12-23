@@ -6,6 +6,8 @@ const Shape := preload("res://scripts/shape.gd")
 const Folk := preload("res://scripts/folk.gd")
 const Buildings := preload("res://scripts/buildings.gd")
 const Days := preload("res://logic/days.gd")
+const Name := preload("res://logic/name.gd")
+const Talk := preload("res://logic/talk.gd")
 
 # The roof as buildings.gd lays it on the cottage, and the three pieces it leaves out.
 const SPAN := 5.5
@@ -29,7 +31,7 @@ const WEATHER := {
 		lad0 = "Dad says we’re mowing. All week.", lad1 = "Mum says I’m raking. I’d rather stand in the brook."},
 	6: {tomas = "Hay don’t wait. Nor does rain.", bram = "Double, and cheap at that.", lad0 = "No brook for us till it’s in."},
 	8: {tomas = "Turn it, cock it, pray. In that order.", lad1 = "I’ve hay in places I’ll not name."},
-	10: {tomas = "Hay’s in. You can have your lads back, what’s left of them.", bram = "Eightpence again. Juno’s sorry about it."},
+	10: {tomas = "Hay’s in. You can have your lads back, what’s left of them.", bram = "Her price is down again. Juno’s sorry about it."},
 }
 const DUSK_TALK := ["Light’s going. Get yourself home.", "That’s the day spent. Your bed won’t walk to you.", "Owls’ll be out directly. So should you not be."]
 
@@ -187,11 +189,13 @@ func _dear_horse() -> void:
 	var bram: Node3D = m.place.bram
 	bram.turn_to(m.pos)
 	m.tale.tell("met", {who = "bram"})
-	if m.pockets.buy(Days.horse_cost(m.tale.day)):
+	var stand: int = Name.of(m.tale).to("bram")
+	var price: int = Name.of(m.tale).price(Days.horse_cost(m.tale.day), "bram")
+	if m.pockets.buy(price):
 		m.crew.rented = true
-		bram.say("Sixteen pence, it being hay time. She’s yours till dark.")
+		bram.say(Talk.Words.HORSE.hay[stand + 1] % Talk.pence(price))
 	else:
-		bram.say("Sixteen pence while the grass is down. Every man in the parish wants her.")
+		bram.say(Talk.Words.HORSE.hay_dear[stand + 1] % Talk.pence(price))
 
 ## Your wage, into your hand.
 func _pay() -> void:

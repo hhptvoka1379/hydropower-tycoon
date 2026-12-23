@@ -9,6 +9,9 @@ const Folk := preload("res://scripts/folk.gd")
 const Haul := preload("res://logic/haul.gd")
 const Ways := preload("res://logic/ways.gd")
 const Days := preload("res://logic/days.gd")
+const Name := preload("res://logic/name.gd")
+const Talk := preload("res://logic/talk.gd")
+const Words := preload("res://logic/words.gd")
 const HORSE_COST := 8
 const LAD_COST := 3
 const TRACE := 3.2           # the shortest rope between her and the load
@@ -110,7 +113,7 @@ func day_over() -> void:
 	if rented and not pulling:
 		rented = false
 		_untie()
-		place.bram.say("That’s her day done. Eightpence again, if you want her tomorrow.")
+		place.bram.say("That’s her day done. %s again, if you want her tomorrow." % Talk.pence(Name.of(m.tale).price(Days.horse_cost(m.tale.day + 1), "bram")))
 	var at: int = place.here
 	var hers := at if _can_reach(at) else 0
 	if not pulling and not _led() and (yard != hers or bound_for >= 0):
@@ -483,13 +486,17 @@ func ask_bram() -> void:
 	bram.turn_to(m.pos)
 	if rented and hauled > 0:
 		bram.say("She’s yours till sundown. Lay them side by side, ends even, and she’ll take a bunch.")
-	elif rented:
+		return
+	if rented:
 		bram.say("Tie on something worth her while, get those lads out, then shout for her to pull.")
-	elif m.pockets.buy(HORSE_COST):
+		return
+	var stand: int = Name.of(m.tale).to("bram")
+	var price: int = Name.of(m.tale).price(HORSE_COST, "bram")
+	if m.pockets.buy(price):
 		rented = true
-		bram.say("Eightpence, and Juno’s yours for the day. Big logs or a bound bunch. She’ll not be bothered for sticks.")
+		bram.say(Words.HORSE.hire[stand + 1] % Talk.pence(price))
 	else:
-		bram.say("Eightpence the day for the horse. She eats whether she works or no.")
+		bram.say(Words.HORSE.dear[stand + 1] % Talk.pence(price))
 
 ## Hired, she comes after you to whichever jam you settle at.
 func _follow_you(dt: float) -> void:
@@ -582,7 +589,7 @@ func tie(id: String, body: RigidBody3D) -> void:
 	elif id and log_.brush:
 		bram.say("It’s all fouled up. Cut the brush off it first or the rope will slip.")
 	elif not rented:
-		bram.say("And whose horse is pulling that? Eightpence the day.")
+		bram.say("And whose horse is pulling that? %s the day." % Talk.pence(Name.of(m.tale).price(HORSE_COST, "bram")))
 	else:
 		var p: Vector3 = (log_.a + log_.b) * 0.5 if id else body.global_position
 		var there := _near_jam(_flat(p))
@@ -770,6 +777,9 @@ func ask_lad(i: int) -> void:
 	var c := lads[i]
 	var lad: Node3D = c.who
 	lad.turn_to(m.pos)
+	var who: String = ["will", "dick"][i % 2]
+	var stand: int = Name.of(m.tale).to(who)
+	var price: int = Name.of(m.tale).price(LAD_COST, who)
 	if c.gone:
 		lad.say("Not today. Ask us in the morning.")
 	elif c.paid:
@@ -777,12 +787,12 @@ func ask_lad(i: int) -> void:
 	elif not c.asked:
 		c.asked = true
 		c.wait = 0.0
-		lad.say(["Threepence the day, and I’ll cut your brush and carry what’s light.", "Threepence, same as him. I’ll not lift the great ones, mind."][i % 2])
-	elif m.pockets.buy(LAD_COST):
+		lad.say(Words.LADS.ask[stand + 1][i % 2] % Talk.pence(price))
+	elif m.pockets.buy(price):
 		c.paid = true
-		lad.say(["Done! Shout when you want me.", "Threepence! Shout, and I’ll set to."][i % 2])
+		lad.say(Words.LADS.hired[i % 2].replace("%s", Talk.pence(price)))
 	else:
-		lad.say("Not without the threepence.")
+		lad.say(Words.LADS.short % Talk.pence(price, true))
 
 func stand_clear(i: int) -> void:
 	var c := lads[i]
@@ -864,13 +874,13 @@ func _waiting(i: int, dt: float) -> void:
 	if c.wait > patience + i * 7.0:
 		leave(i)
 
-func leave(i: int) -> void:
+func leave(i: int, words := "") -> void:
 	var c := lads[i]
 	_down_tools(i)
 	c.gone = true
 	var lad: Node3D = c.who
 	lad.wade = false
-	lad.say(["I’ll not stand about wet for nothing. I’m off home.", "Mam’ll be wanting me. Ask us tomorrow."][i % 2], 5.0)
+	lad.say(words if words != "" else ["I’ll not stand about wet for nothing. I’m off home.", "Mam’ll be wanting me. Ask us tomorrow."][i % 2], 5.0)
 	_send(lad, _home_way(lad))
 
 func _home_way(lad: Node3D) -> Array[Vector2]:
