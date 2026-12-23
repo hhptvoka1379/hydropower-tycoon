@@ -249,7 +249,8 @@ function readValley(text) {
 // Lays the valley under the sheet and sets down whatever the sheet has not got, where the game has it.
 function openValley(text) {
   finish();
-  try { under = readValley(text); } catch (e) { notice = 'I cannot find the valley in that file: ' + e.message; return draw(); }
+  const was = under;
+  try { under = readValley(text); underlay(document.createElement('canvas').getContext('2d'), now); } catch (e) { under = was; notice = 'I cannot find the valley in that file: ' + e.message; return draw(); }
   try { localStorage.setItem(UNDER, JSON.stringify(under)); } catch {}
   const { map, jam } = under, empty = !now.ink.length && !now.places.length;
   const m = empty ? { w: map.w, h: map.h, places: [], ink: [], valley: true, o: [r(jam[0] - map.x0), r(jam[1] - map.z0)] } : { ...now, valley: true, o: originOf(now) };

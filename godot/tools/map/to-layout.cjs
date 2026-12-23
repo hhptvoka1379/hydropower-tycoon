@@ -8,6 +8,7 @@ const FIELDS = { wood: ['oakwood', 'oakwood', 'deepwood', 'alders'], meadow: ['m
 const SPOTS = { mill: 'mill', cottage: 'cottage', church: 'church', stall: 'stall', crossing: 'crossing', gate: 'gate', ford: 'ford', bridge: 'bridge', lookout: 'lookout', spring: 'spring', sheepfold: 'sheepfold', barn: 'barn', well: 'well', horse: 'horse', tomas: 'tomas', tree: 'oak' };
 const GROUND = [-292, -592, 292, 342];  // scripts/land.gd works out -300..300 by -600..350, and an area reaches 8 m past its edge
 const WALK = [-284, -584, 284, 334];    // EDGE in scripts/land.gd
+const SHELF = { church: 41, cottage: 21, lookout: 20, barn: 20, sheepfold: 18, mill: 18 };  // _shelves in land.gd levels the ground this far about them, and it must not run off the edge
 const WET = ['ford', 'bridge'];         // these only work on the river
 
 const r = n => Math.round(n * 10) / 10, gap = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
@@ -92,7 +93,7 @@ function toLayout(map, old, replace) {
     if (from && gap(from, at) < 1) return false; // where it was, give or take the rounding
     layout[name] = at; put.push(`${name}: ${from ? from.join(', ') : 'new'} -> ${at.join(', ')}`); return true;
   };
-  const stiles = [], jams = layout.jams.map(j => [...j]), moved = [];
+  const stiles = [], jams = layout.jams.map(j => [...j]), moved = [], behind = [];
   for (const p of map.places || []) {
     const at = game([p.x, p.z]), id = p.id, jam = /^jam([1-4])$/.exec(id);
     if (p.turn) look.push(`${id}: turned ${p.turn}°, and layout.json keeps no turn for it`);
@@ -103,7 +104,15 @@ function toLayout(map, old, replace) {
       left.push(`${id} at ${at}: ${why}`); continue;
     }
     if (!inside(at, WALK)) { left.push(`${id} at ${at}: beyond where anyone can walk`); continue; }
+    const s = SHELF[id];
+    if (s && !inside(at, [-300 + s, -600 + s, 300 - s, 350 - s])) { left.push(`${id} at ${at}: it needs ${s} m of worked-out ground all round`); continue; }
     const off = Math.abs(at[0] - cx(old, at[1]));
+    if (id === 'mill') { // buildings.gd stands it on the west bank whatever x says, so x follows the river
+      const x = r(cx(old, at[1]) + old.mill[0] - cx(old, old.mill[1])), far = Math.round(Math.abs(at[0] - x));
+      if (Math.abs(at[1] - old.mill[1]) < 1 && far < 2) continue;
+      if (far > 10) look.push(`mill: set down ${far} m from where its wheel meets the river, so only how far north was taken`);
+      at[0] = x;
+    }
     if (jam) {
       const i = jam[1] - 1, from = old.jams[i];
       if (gap(from, at) < 1) continue;
@@ -113,9 +122,11 @@ function toLayout(map, old, replace) {
     if (move(SPOTS[id], at)) {
       if (WET.includes(id) && off > 10) look.push(`${id}: ${Math.round(off)} m from the river`);
       if (id === 'spring') for (const q of layout.pools) if (old.spring && gap(q, old.spring) < 1) { q[0] = at[0]; q[1] = at[1]; put.push('pools: the spring’s pool goes with it'); }
-      if (old[SPOTS[id]]) look.push(`${id}: paths and hedges that led to the old spot have not moved`);
+      if (old[SPOTS[id]]) behind.push(id);
     }
   }
+
+  if (behind.length) look.push(`paths and hedges that led to the old spots have not moved: ${behind.join(', ')}`);
 
   // The jams are judged together: two may move past where the other used to be.
   if (moved.length && jams.some((j, i) => i && j[1] >= jams[i - 1][1])) left.push(`${moved.map(m => m[0]).join(', ')}: the jams must stay in order going north, so all stay where they were`);
@@ -125,12 +136,12 @@ function toLayout(map, old, replace) {
     if (Math.abs(from[1] - to[1]) > 20) look.push(`${id}: moved ${Math.round(Math.abs(from[1] - to[1]))} m; "stream.falls" and the pools around it stay where they were`);
   }
 
-  // A stile is not kept anywhere: the game makes one where a footpath goes through a hedge.
-  const crossings = [];
-  for (const f of layout.lines.filter(l => l.kind === 'path')) for (const h of layout.lines.filter(l => l.kind === 'hedge'))
-    for (let i = 1; i < f.points.length; i++) for (let j = 1; j < h.points.length; j++) { const q = meets(f.points[i - 1], f.points[i], h.points[j - 1], h.points[j]); if (q) crossings.push(q); }
+  // A stile is not kept anywhere: the game makes one where a narrow footpath goes through a hedge, a field's own hedge too.
+  const crossings = [], hedges = [...layout.lines.filter(l => l.kind === 'hedge').map(l => l.points), ...layout.areas.filter(a => a.hedge).map(a => [...a.points, a.points[0]])];
+  for (const f of layout.lines.filter(l => l.kind === 'path' && l.width <= 2)) for (const h of hedges)
+    for (let i = 1; i < f.points.length; i++) for (let j = 1; j < h.length; j++) { const q = meets(f.points[i - 1], f.points[i], h[j - 1], h[j]); if (q) crossings.push(q); }
   for (const [id, at] of stiles)
-    if (!crossings.some(q => gap(q, at) < 6)) left.push(`${id} at ${at}: no footpath goes through a hedge there. Draw both and the stile comes by itself`);
+    if (!crossings.some(q => gap(q, at) < 6)) left.push(`${id} at ${at}: no footpath of 2 m or less goes through a hedge there. Draw both and the stile comes by itself`);
     else put.push(`${id}: a footpath goes through a hedge at ${at}, so the game puts a stile there`);
 
   const pens = (map.ink || []).filter(s => s.kind === 'pen').length;
