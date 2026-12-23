@@ -1,0 +1,106 @@
+Wed Dec 23 11:36:10 UTC 2026
+26.7
+Apple M5
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Started Project initialization (5 steps)[39m[0m
+[   0% ] [90m[1mfirst_scan_filesystem[22m | Scanning file structure...[39m[0m
+[  16% ] [90m[1mfirst_scan_filesystem[22m | Loading global class names...[39m[0m
+[  33% ] [90m[1mfirst_scan_filesystem[22m | Verifying GDExtensions...[39m[0m
+[  50% ] [90m[1mfirst_scan_filesystem[22m | Creating autoload scripts...[39m[0m
+[  66% ] [90m[1mfirst_scan_filesystem[22m | Initializing plugins...[39m[0m
+[  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
+[92m[ DONE ][39m [1mfirst_scan_filesystem[22m
+[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (11 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   8% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  16% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  25% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  41% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  58% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  75% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  83% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[92m[ DONE ][39m [1mupdate_scripts_classes[22m
+[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (11 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | map.png[39m[0m
+[   8% ] [90m[1m_update_scan_actions[22m | paper.png[39m[0m
+[  16% ] [90m[1m_update_scan_actions[22m | sheet.png[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | bell.wav[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | knock.wav[39m[0m
+[  41% ] [90m[1m_update_scan_actions[22m | rush.wav[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | rustle.wav[39m[0m
+[  58% ] [90m[1m_update_scan_actions[22m | step.wav[39m[0m
+[  66% ] [90m[1m_update_scan_actions[22m | stream.wav[39m[0m
+[  75% ] [90m[1m_update_scan_actions[22m | fell-italic.woff2[39m[0m
+[  83% ] [90m[1m_update_scan_actions[22m | fell.woff2[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (11 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   8% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  16% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  25% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  33% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  41% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  50% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  58% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  66% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  75% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  83% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+[   0% ] [90m[1mreimport[22m | fell-italic.woff2[39m[0m
+[   8% ] [90m[1mreimport[22m | fell.woff2[39m[0m
+[  16% ] [90m[1mreimport[22m | fell-italic.woff2[39m[0m
+[  25% ] [90m[1mreimport[22m | fell.woff2[39m[0m
+[  33% ] [90m[1mreimport[22m | map.png[39m[0m
+[  41% ] [90m[1mreimport[22m | fell-italic.woff2[39m[0m
+[  50% ] [90m[1mreimport[22m | fell.woff2[39m[0m
+[  58% ] [90m[1mreimport[22m | map.png[39m[0m
+[  66% ] [90m[1mreimport[22m | paper.png[39m[0m
+[  75% ] [90m[1mreimport[22m | sheet.png[39m[0m
+[  83% ] [90m[1mreimport[22m | bell.wav[39m[0m
+[  91% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (11 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
+[92m[ DONE ][39m [1mreimport[22m
+[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Started Loading editor (5 steps)[39m[0m
+[   0% ] [90m[1mloading_editor_layout[22m | Loading editor layout...[39m[0m
+[  16% ] [90m[1mloading_editor_layout[22m | Loading docks...[39m[0m
+[92m[ DONE ][39m [1mloading_editor_layout[22m
+[0m
+ok   starts with the sheet in hand  (0 s)
+ok   a click folds it away  (0 s)
+ok   W walks  (0 s)
+ok   the pointer looks about  (0 s)
+ok   pockets hold fifteen pence  (0 s)
+ok   P swaps straight to the map  (0 s)
+ok   the map fills in as you walk  (0 s)
+ok   the satchel can be picked out  (0 s)
+ok   sixpence buys the satchel  (0 s)
+ok   nothing to pull yet  (0 s)
+ok   the billhook clears the big log  (0 s)
+ok   the big log is in reach  (0 s)
+ok   no hitch before the horse is hired  (0 s)
+ok   eightpence hires the horse  (0 s)
+ok   the log is hitched  (0 s)
+ok   the horse will not pull with lads below  (0 s)
+ok   now she pulls  (0 s)
+ok   the log comes out and the water goes  (0 s)
+fps 1.0  failures 0
+ERROR: 6 resources still in use at exit (run with --verbose for details).
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 4.1 Metal - 90.5 - Compatibility - Using Device: Apple - Apple M5
+
+played 21 s, 17 frames a second, slowest frame 60 ms, 0 pictures, purse 15, satchel false, horse hired false, log out false
+Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
+OpenGL API 4.1 Metal - 90.5 - Compatibility - Using Device: Apple - Apple M5
+
+played 314 s, 93 frames a second, slowest frame 140 ms, 1 pictures, purse 1, satchel true, horse hired true, log out true
