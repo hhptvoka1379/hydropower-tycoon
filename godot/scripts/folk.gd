@@ -72,7 +72,8 @@ static func at(land_: Node3D, x: float, z: float) -> Node3D:
 
 # ---- people ----
 
-## Become somebody: in the body made for them if there is one, else in the old one in their colours.
+## Become somebody: in the body made for them if models/<name>.glb is there, whatever the name, else in the old
+## one in their colours. A stranger to WHO without a body gets colours by the sound of his name.
 func be(name_: String) -> void:
 	who = name_
 	if name_ == "juno":
@@ -88,7 +89,10 @@ func be(name_: String) -> void:
 	elif is_horse:
 		horse(Color(0.47, 0.31, 0.2))
 	else:
-		var w: Array = WHO[name_]
+		var w: Array = WHO.get(name_, [])
+		if w.is_empty():
+			w = WHO.values()[absi(hash(name_)) % WHO.size()].duplicate()
+			w[0] = (w[0] as Color).lerp(HAIR[absi(hash(name_ + "x")) % HAIR.size()], 0.4)
 		person(w[0], w[1], w[2], w[3])
 
 ## Coats come off as the days grow warm, each on a day of his own, and never while you are looking.
@@ -98,7 +102,8 @@ func _dress(seen: bool) -> void:
 		return
 	dressed = true
 	var warm: float = m.weather.warmth() if m.weather and m.weather.has_method("warmth") else clampf((m.tale.day - 1) / 5.0, 0.0, 1.0)
-	var enough := 0.3 + 0.6 * float(WHO.keys().find(who) * 5 % 12) / 11.0          # for him
+	var one := WHO.keys().find(who) if WHO.has(who) else absi(hash(who))
+	var enough := 0.3 + 0.6 * float(one % 12 * 5 % 12) / 11.0          # for him
 	if figure.coated() and warm >= enough:
 		coat(false)
 	elif not figure.coated() and warm < enough - 0.3:
@@ -571,7 +576,7 @@ func _process(dt: float) -> void:
 			position.z += step.y
 			facing = atan2(-d.x, -d.y)
 			stride += dt * speed * (3.6 if is_horse else 5.4 / scale.y)
-	position.y = lerpf(position.y, land.height(position.x, position.z), minf(1.0, dt * 9.0))
+	position.y = lerpf(position.y, land.height(position.x, position.z), minf(1.0, dt * 30.0))      # slower, and he floats going downhill
 	rotation.y = lerp_angle(rotation.y, facing, minf(1.0, dt * 6.0))
 	gait = move_toward(gait, 1.0 if moving() else 0.0, dt * 3.5)
 	_live(dt)

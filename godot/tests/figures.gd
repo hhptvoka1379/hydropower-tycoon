@@ -35,8 +35,10 @@ func _go() -> void:
 	var names: Array = Folk.WHO.keys()
 	var made := names.filter(func(n: String) -> bool: return Figure.has(n))
 	check("Joan is there", "joan" in made)
-	for n: String in names + ["juno"]:
+	for n: String in names + ["juno", "a stranger"]:
 		_calls(n)
+	for n: String in names + ["a stranger"]:
+		_grounded(n)
 	for n: String in made:
 		_shape(n)
 		_walks(n)
@@ -118,6 +120,51 @@ func _calls(who: String) -> void:
 	f.position = Vector3(40, 0, 40)
 	run(f, 0.5)
 	check("%s answers every call%s" % [who, "" if f.figure else " (the old body)"], all and sound(f))
+	f.free()
+
+## The lowest point of the skin against the ground right under it, as he goes down a slope and then stands.
+func _grounded(who: String) -> void:
+	var f := one(who)
+	var mesh: MeshInstance3D = f.figure.near_mesh if f.figure else f.bones.get_child(0)
+	var s := mesh.mesh.surface_get_arrays(0)
+	var v: PackedVector3Array = s[Mesh.ARRAY_VERTEX]
+	var ids: PackedInt32Array = s[Mesh.ARRAY_BONES]
+	var w: PackedFloat32Array = s[Mesh.ARRAY_WEIGHTS]
+	var per := ids.size() / v.size()
+	var sk: Skeleton3D = mesh.get_node(mesh.skeleton)
+	var binds: Array[int] = []
+	for b in mesh.skin.get_bind_count():
+		binds.append(sk.find_bone(mesh.skin.get_bind_name(b)) if mesh.skin.get_bind_name(b) != &"" else mesh.skin.get_bind_bone(b))
+	var low := []
+	for i in v.size():
+		if v[i].y < 0.05:
+			low.append(i)
+	var gap := func() -> float:
+		var least := INF
+		for i: int in low:
+			var p := Vector3.ZERO
+			for j in per:
+				if w[i * per + j] > 0.0:
+					p += w[i * per + j] * (sk.get_bone_global_pose(binds[ids[i * per + j]]) * mesh.skin.get_bind_pose(ids[i * per + j]) * v[i])
+			p = sk.global_transform * p
+			least = minf(least, p.y - land.height(p.x, p.z))
+		return least
+	land.steep = 1.0
+	f.position = Vector3(0, land.height(0, 3), 3)
+	f.speed = 1.6
+	f.go(0, -3)
+	var high := -INF
+	var sunk := INF
+	for i in 24:
+		run(f, 0.1)
+		if i > 4:
+			var g: float = gap.call()
+			high = maxf(high, g)
+			sunk = minf(sunk, g)
+	run(f, 3.0)
+	var still: float = gap.call()
+	land.steep = 0.0
+	check("%s keeps to the ground: %.0f mm over it standing, %.0f to %.0f walking downhill" % [who, still * 1000.0, sunk * 1000.0, high * 1000.0], still < 0.035 and high < 0.05 and still > -0.07 and sunk > -0.12)         # the old feet lie flat on any slope
 	f.free()
 
 func _shape(who: String) -> void:
