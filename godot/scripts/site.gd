@@ -43,7 +43,6 @@ var below := 0.0            # the same below the jam, before any rush
 var surge := 0.0            # the rush below the jam, 0 to 1, dying away
 var rush := 0.0
 var quiet := 0.0            # how long it has run with nothing loose in it
-var warned := false
 
 var _todo: Array[Dictionary] = []      # logs that are not made yet
 var _r := RandomNumberGenerator.new()
