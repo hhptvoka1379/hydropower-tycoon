@@ -104,3 +104,5 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - Wrote four jobs for parallel sessions in `handoff/` and removed the outdated valley prompt.
 - Gave the player a real body: you walk into walls, people, timber and the ground, climb up to waist height, wade, and can be swept off your feet. Loose logs are real floating bodies.
 - New check, `godot/tests/body.gd`, 13 of 13: a rash pull carried the player 44 m in 14 seconds with 23 logs alongside; on the bank nothing happened. The scripted playthrough passes 26 of 26. Trees are not solid yet; that comes with the valley job.
+- The agent's new hands, people, horse, pouch and satchel are in. About 14,700 triangles for both hands and a tool, about 5,000 a person. Both playthroughs still pass (26 and 13), and nine views were looked at. Not seen moving, and not measured on a graphics card.
+- Known faults: faces go dark under hat brims at midday; coat hems can kink in walking; the satchel on Pike's stall is still the old box (`buildings.gd`, with the valley job).
