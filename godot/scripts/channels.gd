@@ -671,6 +671,9 @@ func _thomas(dt: float) -> void:
 	if his == "mowing":          # cottage.gd sends him home after this, so wait for the next frame
 		his = "away"
 		return
+	var manor := m.get_node_or_null("Manor")
+	if manor and manor.stage in ["gather", "meet", "close"]:      # he is talking with the neighbours
+		return
 	var away := _flat(m.pos, GATE)
 	match his:
 		"away", "gone":

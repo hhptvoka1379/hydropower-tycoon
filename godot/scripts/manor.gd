@@ -139,7 +139,7 @@ func _seen(p: Vector2) -> bool:
 
 ## Back to where they belong: on foot while you might be watching.
 func _go_home(who: String, walk := true) -> void:
-	if _mowing(who):
+	if _mowing(who) or _busy(who):
 		return
 	if not walk:
 		_snap(who, home[who], home[who])
@@ -156,6 +156,9 @@ func _go_home(who: String, walk := true) -> void:
 
 func _walk() -> void:
 	for who: String in ways.keys():
+		if _busy(who):                 # another part took him on the way
+			ways.erase(who)
+			continue
 		var f: Node3D = folk[who]
 		var way: Array = ways[who]
 		if not way.is_empty() and not _seen(_at(who)) and not _seen(way[-1]) and _far(who) > 45.0:

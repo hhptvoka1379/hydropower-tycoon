@@ -39,6 +39,7 @@ func _go() -> void:
 	root.add_child(m)
 	await process_frame
 	m.mode = ""
+	m.get_node("Manor")._yes()      # the first gathering is over
 	m.hour = 11.0
 	part = m.get_node("Channels")
 	for i: int in part.rules.lengths.size():       # how it lies: the ground, the bed, the nearest tree

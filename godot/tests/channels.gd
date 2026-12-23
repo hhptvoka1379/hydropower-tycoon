@@ -181,6 +181,9 @@ func _scene() -> void:
 	m.mode = ""
 	m.pos = Vector3(part.GATE.x + 1.0, land.height(part.GATE.x + 1.0, part.GATE.y + 2.0), part.GATE.y + 2.0)
 	await _frames(30)
+	check("while the neighbours talk he stays with them", part._flat(part.tomas.position, land.spot("crossing")) < 5.0)
+	m.get_node("Manor")._yes()
+	await _frames(60 * 12)
 	check("Thomas is by the gate when you come", part._flat(part.tomas.position, part.GATE) < 3.0)
 	check("the jam has its own water: ditches %.2f, prodding to %.2f" % [part.site.jam.ditches, part.site.jam.leak_to], part.site.jam.ditches < 0.3 and part.site.jam.leak_to > -0.5)
 	var foot: int = r.frontier()[0]
@@ -237,6 +240,7 @@ func _undug() -> void:
 	var part: Node3D = m.get_node("Channels")
 	var s: Node3D = part.site
 	m.mode = ""
+	m.get_node("Manor")._yes()
 	m.pos = Vector3(2.0, m.land.height(2.0, -303.0), -303.0)
 	await _frames(60)
 	await _hay_time(part)
