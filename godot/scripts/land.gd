@@ -1137,12 +1137,12 @@ func _spire(limbs: Array, tips: Array, k: Dictionary, r: RandomNumberGenerator) 
 ## A willow: whips that hang from the ends of the boughs.
 func _weep(limbs: Array, tips: Array, r: RandomNumberGenerator) -> void:
 	var hung := []
-	for i in range(0, tips.size(), 3):
+	for i in range(0, tips.size(), 2):
 		var a: Vector3 = tips[i]
 		var b := a + Vector3(a.x * 0.18 + r.randf_range(-0.3, 0.3), -r.randf_range(1.4, 3.4), a.z * 0.18 + r.randf_range(-0.3, 0.3))
 		b.y = maxf(b.y, 0.9)
 		limbs.append([a, b, 0.012, 0.003, 1])
-		for t: float in [0.4, 0.7, 1.0]:
+		for t: float in [0.15, 0.32, 0.49, 0.66, 0.83, 1.0]:
 			hung.append(a.lerp(b, t))
 	tips.append_array(hung)
 
@@ -1188,7 +1188,7 @@ func _tree(kind: String, seed_: int) -> Array:
 		for i in tips.size():
 			var each: int = [k.sprays, 3 if k.sprays > 4 else 1, int(i % (2 if k.sprays > 4 else 3) == 0), 3 if k.sprays > 4 else 1][look]
 			for s in each:
-				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35, 0.6][look]
+				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35, 0.6][look] * (0.25 if k.has("weep") else 1.0)
 				var tone: Color = k.leaf[0].lerp(k.leaf[1], r.randf() if kind not in ["thorn", "apple"] else float(r.randf() < 0.45))
 				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.2), 1.6, 3.9, 1.25][look], r, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), k.get("slim", 1.0), uv if look != 2 else null)
 		made.append([v, n, c, uv])

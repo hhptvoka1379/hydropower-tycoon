@@ -13,6 +13,7 @@ const Buildings := preload("res://scripts/buildings.gd")
 const Timber := preload("res://scripts/timber.gd")
 const Jam := preload("res://logic/jam.gd")
 const Site := preload("res://scripts/site.gd")
+const Hands := preload("res://scripts/hands.gd")
 const HOME := "res://layout.json"
 const FAR := "res://far.json"
 ## The far end of the lane in each valley. `through` is how far along z you go out of this one, `held` where
@@ -48,6 +49,8 @@ const LINES := {
 	foreman_after = ["There goes my oak, past the yard. I’ll fish it out when it’s dried its temper."],
 }
 
+static var _shapes := {}      # trunks and brush for over there, each used many times: made on the thread, as they are slow
+
 var m: Node3D
 var land: Node3D
 var far := false             # which side of the hill this world is
@@ -79,6 +82,7 @@ func _ready() -> void:
 		_windfall()
 		_ferry()
 		_yard()
+		_shapes = {}
 		_people()
 		_ink()
 	else:
@@ -186,7 +190,7 @@ func _process(dt: float) -> void:
 	if in_lane and facing and bake == null and not going:
 		bake = Thread.new()
 		var sheet := HOME if far else FAR
-		bake.start(Land.bake_ahead.bind(sheet))
+		bake.start(_ahead.bind(sheet))
 	if in_lane and facing and (at.y - lane.held) * out > 0.0:
 		if not raised and m.mode != "map":
 			m.swap("map")
@@ -203,6 +207,26 @@ func _process(dt: float) -> void:
 			going = false
 			opened = false        # so this world does nothing more
 			_cross()
+
+static func _ahead(sheet: String) -> void:
+	Land.bake_ahead(sheet)
+	if sheet == FAR:
+		for v in 2:
+			for fat in range(1, 6):
+				for long in range(2, 8):
+					_shape("", long, fat, v)
+					if long in [3, 4, 5, 6] and fat in [2, 3, 4]:
+						_shape("root", long, fat, v)
+					if long == 2 and fat in [2, 3, 4]:
+						_shape("snapped", 1, fat, v)
+		for v in 5:
+			_shape("brush", 0, 0, v)
+		var ready: Dictionary = Land.ahead      # a second look at the same ground, without using up what was made ready
+		Land.ahead = {}
+		var l: Node3D = Land.new(FAR)
+		_shapes.heap = _heap(l)
+		l.free()
+		Land.ahead = ready
 
 func _news() -> bool:
 	return m.tale.has("given", {what = "news"})
@@ -421,7 +445,9 @@ func _swap() -> void:
 	var holder := old.get_parent()
 	var was_current := tree.current_scene == old
 	var fresh: Node = load("res://main.tscn").instantiate()
+	var model: Array = Hands._made      # slow to make, and thrown away with the old pair
 	holder.remove_child(old)
+	Hands._made = model
 	holder.add_child(fresh)
 	if was_current:
 		tree.current_scene = fresh
@@ -485,45 +511,81 @@ func _people() -> void:
 	foreman = _person(Vector2(-47.0, 33.0), "foreman", Color(0.42, 0.25, 0.18), Color(0.33, 0.29, 0.22), Color(0.3, 0.24, 0.17), 1.82)
 	foreman.facing = PI
 
-func _timber(a: Vector3, b: Vector3, r: float, seed_: int, kind := "", solid := true) -> void:
-	var n := Timber.log_between(a, b, r, seed_, kind)
+## One trunk to stand for all of about its size: `long` in lengths of a metre and a half, `fat` in tenths of a metre.
+static func _shape(kind: String, long: int, fat: int, v: int) -> Mesh:
+	var key := [kind, long, fat, v]
+	if not _shapes.has(key):
+		var r := RandomNumberGenerator.new()
+		r.seed = 5 + v
+		var half := Vector3(long * 0.75, 0, 0)
+		var n: MeshInstance3D = Timber.brush(1.0, r) if kind == "brush" else Timber.log_between(-half, half, fat * 0.1, long * 31 + fat * 7 + v * 113, kind)
+		_shapes[key] = n.mesh
+		n.free()
+	return _shapes[key]
+
+func _timber(a: Vector3, b: Vector3, r: float, seed_: int, kind := "") -> void:
+	var long := a.distance_to(b)
+	var l := clampi(roundi(long / 1.5), 1, 7)
+	var fat := clampi(roundi(r * 10.0), 1, 5)
+	var y := (b - a) / long
+	var x := Vector3.UP.slide(y).normalized() if absf(y.y) < 0.95 else Vector3.RIGHT.slide(y).normalized()      # the mossy side
+	var lie := Transform3D(Basis(x, y, x.cross(y)), (a + b) * 0.5)
+	var n := MeshInstance3D.new()
+	n.mesh = _shape(kind, l, fat, seed_ % 2)
+	n.transform = lie * Transform3D(Basis.from_scale(Vector3(r / (fat * 0.1), long / (l * 1.5), r / (fat * 0.1))), Vector3.ZERO)
 	n.visibility_range_end = 260.0
 	scenery.add_child(n)
-	if solid:
-		var body := StaticBody3D.new()
-		body.collision_layer = 1
-		var c := CollisionShape3D.new()
-		c.shape = CapsuleShape3D.new()
-		c.shape.radius = r
-		c.shape.height = a.distance_to(b)
-		body.add_child(c)
-		n.add_child(body)
+	var body := StaticBody3D.new()
+	body.collision_layer = 1
+	body.transform = lie
+	var c := CollisionShape3D.new()
+	c.shape = CapsuleShape3D.new()
+	c.shape.radius = r
+	c.shape.height = maxf(long, r * 2.1)
+	body.add_child(c)
+	scenery.add_child(body)
 
 func _brush(at: Vector3, size: float, r: RandomNumberGenerator) -> void:
-	var n := Timber.brush(size, r)
-	n.position = at
-	n.rotation.y = r.randf() * TAU
+	var n := MeshInstance3D.new()
+	n.mesh = _shape("brush", 0, 0, r.randi() % 5)
+	n.transform = Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * size), at)
 	n.visibility_range_end = 150.0
 	scenery.add_child(n)
 
-## The great jam, only to look at: trunks laid on one another by the jam rules until they hold the pool.
-## Whoever makes it workable frees `scenery`'s heap and builds it from these settings.
+## How the trunks of the great jam lie: put on one another by the jam rules until there are enough.
+static func _heap(ground: Node3D) -> Array[Dictionary]:
+	var z: float = ground.layout.jam[1]
+	var x: float = ground.cx(z)
+	var r := RandomNumberGenerator.new()
+	r.seed = 77
+	var heap: RefCounted = Jam.new()
+	heap.setup(ground.height, x, z)
+	for i in 900:
+		if heap.logs.size() >= 120:
+			break
+		var p: Dictionary
+		var at := x - 12.0 + (i * 7 % 17) * 1.5 + r.randf_range(-0.8, 0.8)      # every part of the width in turn
+		if i % 6 == 5:
+			p = heap.add("e%d" % i, at, z + r.randf_range(-3.4, 2.4), PI * 0.5 + r.randf_range(-0.6, 0.6), r.randf_range(3.0, 4.8), r.randf_range(0.13, 0.22))
+		else:
+			p = heap.add("w%d" % i, at, z + r.randf_range(-3.6, 2.2), r.randf_range(-0.35, 0.35), r.randf_range(4.5, 10.0), r.randf_range(0.2, 0.46))
+		if absf(p.a.y - p.b.y) > p.long * 0.3 or maxf(p.a.y, p.b.y) + p.r > 2.3:      # the flood lays timber down, it does not stand it up
+			heap.logs.erase(p)
+	return heap.logs
+
+## The great jam, only to look at. Whoever makes it workable leaves this out and may start from `_heap`.
 func _wrack() -> void:
 	var z: float = land.layout.jam[1]
 	var x: float = land.cx(z)
 	var r := RandomNumberGenerator.new()
-	r.seed = 77
-	var heap: RefCounted = Jam.new()
-	heap.setup(land.height, x, z)
-	for i in 110:
-		var p: Dictionary
-		var at := x - 12.0 + (i * 7 % 17) * 1.5 + r.randf_range(-0.8, 0.8)      # every part of the width in turn
-		if i % 6 == 5:
-			p = heap.add("e%d" % i, at, z + r.randf_range(-1.4, 1.6), PI * 0.5 + r.randf_range(-0.6, 0.6), r.randf_range(3.0, 4.8), r.randf_range(0.13, 0.22))
-		else:
-			p = heap.add("w%d" % i, at, z + r.randf_range(-1.6, 1.4), r.randf_range(-0.35, 0.35), r.randf_range(4.5, 10.0), r.randf_range(0.2, 0.46))
-		_timber(p.a, p.b, p.r, i, "", true)
-		if i > 60 and i % 4 == 0:
+	r.seed = 78
+	var logs: Array[Dictionary] = _shapes.get("heap", [] as Array[Dictionary])
+	if logs.is_empty():
+		logs = _heap(land)
+	for i in logs.size():
+		var p := logs[i]
+		_timber(p.a, p.b, p.r, i)
+		if i % 4 == 0:
 			_brush(p.a.lerp(p.b, r.randf()) + Vector3(0, p.r, 0.1), r.randf_range(1.0, 1.6), r)
 	var lie := func(px: float, pz: float) -> float: return maxf(land.height(px, pz), lerpf(-1.3, -0.5, smoothstep(z + 1.1, z - 0.7, pz)))
 	scenery.add_child(Timber.debris(Rect2(x - 12.5, z - 1.3, 25.0, 2.9), r, lie))
@@ -544,7 +606,7 @@ func _windfall() -> void:
 			var x := box.position.x + 4.0
 			while x < box.end.x:
 				var p := Vector2(x + r.randf_range(-3.0, 3.0), z + r.randf_range(-3.0, 3.0))
-				x += 9.0
+				x += 7.0
 				if not Geometry2D.is_point_in_polygon(p, poly):
 					continue
 				var thick := r.randf_range(0.2, 0.42)
@@ -559,7 +621,7 @@ func _windfall() -> void:
 				var b := Vector3(q.x, land.height(q.x, q.y) + thick * 0.8, q.y)
 				_timber(a, b, thick, r.randi() % 500, "root")
 				_brush(b + Vector3(0, 0.3, 0), r.randf_range(1.6, 2.6), r)
-			z += 9.0
+			z += 7.0
 
 ## The crossing: a flat boat left on the mud beside the wading place, its rope slack across the river.
 func _ferry() -> void:
