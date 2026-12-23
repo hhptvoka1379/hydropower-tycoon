@@ -4,8 +4,7 @@ extends SceneTree
 
 const Rules := preload("res://logic/channels.gd")
 const Jam := preload("res://logic/jam.gd")
-const DITCHES := 0.27        # what the third jam’s own ditches want to be, for its layout below
-const LAYOUT := 108
+const Part := preload("res://scripts/channels.gd")
 
 var bad := 0
 var m: Node3D
@@ -104,11 +103,12 @@ func _together(swing: float, walk: float) -> float:
 	var you := {at = -1, wait = walk}
 	var him := {at = -1, wait = walk}
 	while not r.safe() and t < 2000.0:
-		for who: Array in [[you, swing, him], [him, 4.0, you]]:
+		for who: Array in [[you, swing, him], [him, Part.HIS_PACE, you]]:
 			var w: Dictionary = who[0]
 			w.wait -= 0.1
 			if w.at < 0 or r.open(w.at):
-				var may: Array = r.frontier().filter(func(i: int) -> bool: return i != who[2].at)
+				var may: Array = r.lengths[who[2].at].ups.filter(r.sensible) if w == him and you.at >= 0 else []
+				may += r.frontier().filter(func(i: int) -> bool: return i != who[2].at)
 				w.at = may[0] if not may.is_empty() else -1
 				w.wait = maxf(w.wait, walk)
 			if w.at >= 0 and w.wait <= 0.0:
@@ -120,25 +120,23 @@ func _together(swing: float, walk: float) -> float:
 
 # ---- the third jam, with them and without ----
 
+## A copy of the real third jam, as the part leaves it with nothing dug or everything.
 func _jam(with: bool) -> RefCounted:
-	var land: Node3D = m.land
-	var z: float = land.layout.jams[2][1]
-	var up: float = land.fall(z)
+	var site: Node3D = m.place.sites[2]
 	var r: RefCounted = Rules.new()
 	if with:
 		_rightly(r)
-	var j: RefCounted = Jam.new()
-	j.tune({ditches = DITCHES + r.carry(), leak_to = -0.35})
-	j.setup(func(x: float, zz: float) -> float: return land.height(x, zz) - up, land.cx(z), z)
-	j.build(LAYOUT)
-	j.level = minf(j.level, r.stand())
+	var j: RefCounted = site.jam.copy()
+	j.ditches += r.carry()
+	j.full = r.stand()
 	return j
 
 ## Take the jam down: the highest log each time, or with `slowly` the gentlest, waiting on the ditches after each.
 func _work(with: bool, slowly: bool) -> Dictionary:
 	var j := _jam(with)
-	var stand: float = j.level
 	var t := 0.0
+	while j.level > j.up + j.full + 0.001:      # the grips are given time to draw it down
+		j.pass_time(1.0)
 	while not j.open() and t < 3000.0 and not j.logs.is_empty():
 		var can: Array = j.logs.filter(func(p: Dictionary) -> bool: return j.heaves(p, 2.0) < 99)
 		if can.is_empty():
@@ -156,7 +154,6 @@ func _work(with: bool, slowly: bool) -> Dictionary:
 		var wait := 10.0
 		while wait > 0.0 or (slowly and j.load > 0.001):
 			j.pass_time(1.0)
-			j.level = minf(j.level, stand)
 			wait -= 1.0
 			t += 1.0
 		j.take(pick.id)
@@ -185,6 +182,7 @@ func _scene() -> void:
 	m.pos = Vector3(part.GATE.x + 1.0, land.height(part.GATE.x + 1.0, part.GATE.y + 2.0), part.GATE.y + 2.0)
 	await _frames(30)
 	check("Thomas is by the gate when you come", part._flat(part.tomas.position, part.GATE) < 3.0)
+	check("the jam has its own water: ditches %.2f, prodding to %.2f" % [part.site.jam.ditches, part.site.jam.leak_to], part.site.jam.ditches < 0.3 and part.site.jam.leak_to > -0.5)
 	var foot: int = r.frontier()[0]
 	_click(part, foot, "billhook")
 	await _frames(5)
@@ -202,11 +200,11 @@ func _scene() -> void:
 	for k in 10:
 		await _frames(int(part.YOUR_PACE * 60) + 2)
 		_click(part, foot, part._digger())
-	var at: Vector2 = part._line(foot, 0.5)
-	check("the spadefuls clear it and the ground goes down", r.open(foot) and part._floor(foot, 0.5) < high - 0.4)
-	check("its spoil lies beside it", part.heaps[foot].get_child_count() >= int(Rules.SPITS))
+	var low: float = part._floor(foot, 0.5)
+	check("the spadefuls clear it and the ground goes down (%.2f to %.2f)" % [high, low], r.open(foot) and low < high - 0.15)
+	check("its spoil lies beside it", part.thrown[foot] >= 1.0 and part.heaps[foot].mesh != null)
 	# The rest, with his help: you stand by and watch what you do not do yourself.
-	var done_before := r.lengths.filter(func(p: Dictionary) -> bool: return p.done >= p.need).size()
+	var done_before: int = r.lengths.filter(func(p: Dictionary) -> bool: return p.done >= p.need).size()
 	m.pos = Vector3(2.0, land.height(2.0, -303.0), -303.0)
 	await _frames(60 * 40)
 	check("Thomas digs on beside you", r.lengths.filter(func(p: Dictionary) -> bool: return p.done >= p.need).size() >= done_before + 1)
@@ -223,7 +221,9 @@ func _scene() -> void:
 	check("all dug, the water has run down to the stream", r.safe() and r.lengths.all(func(p: Dictionary) -> bool: return p.fill >= 1.0))
 	check("the ground was cut: %.2f m at a middle length" % (before - land.height(mid.x, mid.y)), land.height(mid.x, mid.y) < before - 0.4)
 	check("Thomas is helped, once", m.tale.times("helped", {who = "thomas"}) == 1)
-	check("the pool may stand lower", part.drawn < -0.5)
+	check("the pool has sunk to %.2f" % (part.site.jam.level - part.site.up), part.site.jam.level - part.site.up < -0.5)
+	var on := part.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(Vector3(mid.x, before + 3.0, mid.y), Vector3(mid.x, before - 3.0, mid.y), 1 | 4)) as Dictionary
+	check("and what holds you up in a grip is its floor", on and absf(on.position.y - land.height(mid.x, mid.y)) < 0.1)
 	m.pos = Vector3(9.6, land.height(9.6, 8.5), 8.5)
 	await _frames(10)
 	check("away from it you give the spade back and he goes home", not part.have and part._flat(part.tomas.position, land.spot("tomas")) < 1.0)

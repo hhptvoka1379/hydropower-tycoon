@@ -6,7 +6,7 @@ extends RefCounted
 
 const FULL := -0.2          # how high the pool stands with nothing dug
 const LONG := 3.0           # about how long a length is
-const SPITS := 7.0          # spadefuls to clear a length
+const SPITS := 6.0          # spadefuls to clear a length
 const WASH := 3.0           # and how many more once the water has washed silt on to it
 const CREEP := 1.1          # seconds for water to creep down one length
 const DWELL := 1.6          # seconds it stands against a shut length before the silt drops
@@ -14,7 +14,7 @@ const DWELL := 1.6          # seconds it stands against a shut length before the
 ## The lie of each: from the pool end down. `beds` are how deep the old cut goes at its two ends; `drop` is how much
 ## lower the pool stands once it runs to the stream, `carry` how much more sudden water the ditches will then take.
 const GRIPS := {
-	foot = {points = [Vector2(0, -310), Vector2(6, -302), Vector2(12, -299), Vector2(19, -297)], beds = [-0.88, -1.05], into = "", spits = SPITS},
+	foot = {points = [Vector2(0, -310), Vector2(6, -302), Vector2(12, -299), Vector2(16, -297.8)], beds = [-0.88, -1.05], into = "", spits = SPITS},
 	near = {points = [Vector2(1, -342), Vector2(-3, -332), Vector2(-2, -320), Vector2(0, -310)], beds = [-0.66, -0.88], into = "foot", spits = SPITS, drop = 0.17, carry = 0.13},
 	bog = {points = [Vector2(-14, -352), Vector2(-16, -338), Vector2(-15, -324), Vector2(-9, -318), Vector2(-4, -314), Vector2(0, -310)], beds = [-0.68, -0.88], into = "foot", spits = SPITS + 1.0, drop = 0.2, carry = 0.17},
 }

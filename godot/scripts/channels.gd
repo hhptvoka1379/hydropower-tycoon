@@ -7,9 +7,10 @@ const Shape := preload("res://scripts/shape.gd")
 
 const GATE := Vector2(-2.5, -301.0)
 const JAM := 2                  # which of layout.jams this belongs to
-const COMES := 45.0             # how near you come before Thomas is there
+const OWN := {ditches = 0.27, ditches_clear = 0.005, leak_to = -0.35}     # this jam's water: prodding hardly draws it, and the ditches carry little, slowly
+const COMES := 75.0             # how near you come before Thomas is there
 const YOUR_PACE := 1.1          # seconds a spadeful takes you, at the least
-const HIS_PACE := 4.0           # and him
+const HIS_PACE := TAU / 1.3     # and him: two of the thrusts a man with a rod makes in folk.gd
 const WIDE := 1.9               # how far either side of the middle the ground is cut
 const EARTH := Color(0.3, 0.22, 0.14)
 
@@ -31,7 +32,8 @@ var land: Node3D
 var rules := Rules.new()
 var here := false               # this is our valley, and there is something to show
 var nodes: Array[Node3D] = []   # one per length
-var heaps: Array[Node3D] = []
+var heaps: Array[MeshInstance3D] = []
+var thrown: Array[float] = []   # how much spoil lies on each, 0 to 1. Washing silt back takes none of it away.
 var lined: Array[MeshInstance3D] = []
 var water: Array[MeshInstance3D] = []
 var rushes: Array = []          # of Array[Node3D]
@@ -51,18 +53,17 @@ var rest := 0.0                 # until you can throw another spadeful
 var mine_now := -1              # the length you last dug
 var since := 99.0
 var tomas: Node3D
-var his_spade: Node3D
+var his_spade: Node3D           # takes the place of a rod in folk.gd, so that his hands hold it
 var his := "away"               # away, waiting, digging, done, gone
 var at_length := -1
-var spit_in := 0.0
+var stroke := 0.0               # how far through a spadeful he is
 var chat := 25.0
 var waited := 0.0
 var greeted := false
 var lines_said := 0
 var through := {}
 var base := 0.0                 # the third jam’s own ditches
-var held: RefCounted            # that jam
-var drawn := Rules.FULL         # how high the pool may stand, easing down
+var site: Node3D                # that jam
 var told_tool := 0.0
 
 func _ready() -> void:
@@ -73,7 +74,13 @@ func _ready() -> void:
 		return
 	if m.tale.kept.has("channels"):
 		rules.unpack(m.tale.kept["channels"])
+	site = m.place.sites[JAM]
+	for k: String in OWN:        # unless site.gd has come to say so itself
+		if not site.how.get("rules", {}).has(k):
+			site.jam.set(k, OWN[k])
+	base = site.jam.ditches
 	tomas = m.folk("tomas")
+	m.tale.told.connect(_heard)
 	orig = land.high.duplicate()
 	_survey()
 	_take_tiles()
@@ -86,7 +93,9 @@ func _ready() -> void:
 	_gate()
 	for g: String in Rules.GRIPS:
 		through[g] = rules.through(g)
-	drawn = rules.stand()
+	if "lent" in m.hands and "spade" in m.hands.lent:
+		have = true
+		_show_spade(false)
 
 # ---- where things lie ----
 
@@ -100,8 +109,8 @@ func _side(i: int) -> Vector2:
 
 ## The ground as it was before anyone touched it.
 func _was(p: Vector2) -> float:
-	var u := p.x - land.X0
-	var v := p.y - land.Z0
+	var u: float = p.x - land.X0
+	var v: float = p.y - land.Z0
 	var i := int(u)
 	var k: int = int(v) * land.W + i
 	u -= i
@@ -145,9 +154,7 @@ func _floor(i: int, t: float) -> float:
 	return minf(y, top)
 
 func _pool_y() -> float:
-	var z: float = land.layout.jams[JAM][1]
-	var s := _site()
-	return land.fall(z - 1.0) + (float(s.jam.level) if s else float(land.layout.stream.pool))
+	return site.shown
 
 func _carve(which: Array) -> void:
 	var high: PackedFloat32Array = land.high          # shared, not copied: this writes to the land itself
@@ -213,6 +220,29 @@ static func _paint() -> StandardMaterial3D:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
+## Earth, crumbling away into the grass at its edges. Not blended: the water must see it lying there.
+static func _soil() -> StandardMaterial3D:
+	var mat := _paint()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_HASH
+	mat.cull_mode = BaseMaterial3D.CULL_BACK
+	return mat
+
+## A strip of `across` by `down` points facing up, whichever way round its rows run.
+func _strip(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, across: int, down: int) -> ArrayMesh:
+	var index: PackedInt32Array = land._weave(across, down)
+	if (v[1] - v[0]).cross(v[across] - v[0]).y > 0.0:
+		index.reverse()
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_INDEX] = index
+	if not n.is_empty():
+		a[Mesh.ARRAY_NORMAL] = n
+		a[Mesh.ARRAY_COLOR] = c
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	return mesh
+
 ## Rushes: a sheaf of narrow blades, rusty at the tips.
 func _tuft() -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
@@ -261,7 +291,7 @@ func _length(i: int) -> void:
 	body.add_child(shape)
 	node.add_child(body)
 	var lining := MeshInstance3D.new()
-	lining.material_override = _paint()
+	lining.material_override = _soil()
 	node.add_child(lining)
 	lined.append(lining)
 	var flow := MeshInstance3D.new()
@@ -316,12 +346,13 @@ func _length(i: int) -> void:
 		wet.append(puddle)
 	damp.append(wet)
 
-	var heap := Node3D.new()
-	var by := mid + _side(i) * 2.15
+	var heap := MeshInstance3D.new()
+	var by := mid + _side(i) * 2.5
 	heap.position = Vector3(by.x, land.height(by.x, by.y), by.y)
-	heap.rotation.y = atan2(b.x - a.x, b.y - a.y)
+	heap.material_override = _soil()
 	add_child(heap)
 	heaps.append(heap)
+	thrown.append(0.0)
 
 ## Everything about one length that changes as it is dug.
 func _dress(i: int) -> void:
@@ -335,28 +366,48 @@ func _dress(i: int) -> void:
 	for w: Node3D in damp[i]:
 		w.visible = d < 0.15
 		w.position.y = land.height(w.position.x, w.position.z) + 0.05
-	# The spoil: one clod for each spadeful, landing on the last.
-	var heap := heaps[i]
-	var want := int(rules.lengths[i].done)
-	while heap.get_child_count() > want:
-		var last := heap.get_child(heap.get_child_count() - 1)
-		heap.remove_child(last)
-		last.queue_free()
-	var r := RandomNumberGenerator.new()
-	r.seed = 900 + i
-	for k in want:
-		var at := Vector3(r.randf_range(-0.3, 0.3), 0, r.randf_range(-1.2, 1.2))
-		var size := r.randf_range(0.4, 0.62)
-		var turn := r.randf() * TAU
-		if k < heap.get_child_count():
-			continue
-		at.y = 0.02 + 0.05 * (k % 3)
-		Shape.put(heap, Shape.blob(0.3, k % 3), EARTH.lerp(Color(0.38, 0.3, 0.2), (k % 4) / 4.0), at, Vector3(0, rad_to_deg(turn), 0), Vector3(size, size * 0.5, size * 1.2))
+	if d > thrown[i]:
+		thrown[i] = d
+		heaps[i].mesh = _mound(i)
 	_flow(i)
 
-## A skin of turned earth laid on the ground of the cut, grassy at its edges.
+## The bank of spoil beside a length, higher and longer with each spadeful.
+func _mound(i: int) -> ArrayMesh:
+	var full := thrown[i]
+	var along: Vector2 = (rules.lengths[i].b - rules.lengths[i].a).normalized()
+	var out := _side(i)
+	var r := RandomNumberGenerator.new()
+	r.seed = 900 + i
+	var v := PackedVector3Array()
+	var c := PackedColorArray()
+	var n := PackedVector3Array()
+	const ACROSS := 9
+	const ROWS := 17
+	var foot := heaps[i].position
+	for j in ROWS:
+		for k in ACROSS:
+			var t := j / (ROWS - 1.0) * 2.0 - 1.0
+			var w := k / (ACROSS - 1.0) * 2.0 - 1.0
+			var body := clampf(1.0 - w * w - pow(absf(t), 3.0) * 0.9, 0.0, 1.0)
+			var at := Vector2(foot.x, foot.z) + along * t * lerpf(0.5, 1.55, full) + out * w * lerpf(0.35, 0.62, full)
+			at += Vector2(r.randf_range(-0.05, 0.05), r.randf_range(-0.05, 0.05))
+			var lump := r.randf_range(0.65, 1.2)
+			v.append(Vector3(at.x, land.height(at.x, at.y) - 0.03 + body * lump * lerpf(0.12, 0.42, full), at.y) - foot)
+			var col := EARTH.lerp(Color(0.4, 0.32, 0.21), r.randf() * 0.8)
+			col.a = smoothstep(0.0, 0.22, body)
+			c.append(col)
+	for j in ROWS:
+		for k in ACROSS:
+			var over: Vector3 = v[j * ACROSS + mini(k + 1, ACROSS - 1)] - v[j * ACROSS + maxi(k - 1, 0)]
+			var on: Vector3 = v[mini(j + 1, ROWS - 1) * ACROSS + k] - v[maxi(j - 1, 0) * ACROSS + k]
+			var up := on.cross(over).normalized()
+			n.append(up if up.y > 0.0 else -up)
+	return _strip(v, n, c, ACROSS, ROWS)
+
+## A skin of turned earth laid on the ground of the cut, going to nothing in the grass at its edges.
 func _line_with_earth(i: int) -> void:
-	var across := [-1.6, -1.05, -0.55, 0.0, 0.55, 1.05, 1.6]
+	const ACROSS := [-1.55, -1.25, -0.95, -0.6, -0.3, 0.0, 0.3, 0.6, 0.95, 1.25, 1.55]
+	const ROWS := 13
 	var d := rules.dug(i)
 	var side := _side(i)
 	var r := RandomNumberGenerator.new()
@@ -364,34 +415,18 @@ func _line_with_earth(i: int) -> void:
 	var v := PackedVector3Array()
 	var c := PackedColorArray()
 	var n := PackedVector3Array()
-	var rows := 9
-	for j in rows:
-		var t := j / (rows - 1.0)
-		for w: float in across:
-			var at := _line(i, t) + side * w * r.randf_range(0.9, 1.1)
-			var k: int = (roundi(at.y) - land.Z0) * land.W + roundi(at.x) - land.X0
-			var grass := Color(land.tint[k * 3] / 255.0, land.tint[k * 3 + 1] / 255.0, land.tint[k * 3 + 2] / 255.0)
+	for j in ROWS:
+		for w: float in ACROSS:
+			var ends := j == 0 or j == ROWS - 1         # where the next length begins
+			var at := _line(i, j / (ROWS - 1.0)) + side * w * (1.0 if ends else r.randf_range(0.92, 1.08))
 			var out := absf(w)
-			var col := grass
-			if out < 0.3:
-				col = Color(0.16, 0.19, 0.09).lerp(Color(0.23, 0.17, 0.12), d)
-			elif out < 0.8:
-				col = Color(0.22, 0.26, 0.11).lerp(EARTH, d)
-			elif out < 1.3:
-				col = grass.darkened(0.12).lerp(Color(0.37, 0.29, 0.18), d * 0.85)
-			col = col.darkened(r.randf() * 0.16)
-			v.append(Vector3(at.x, land.height(at.x, at.y) + (0.045 if out < 1.3 else -0.02), at.y))
+			var col := Color(0.15, 0.17, 0.08).lerp(Color(0.24, 0.18, 0.125), d) if out < 0.5 else Color(0.2, 0.23, 0.1).lerp(EARTH, d)
+			col = col.darkened(r.randf() * 0.2)
+			col.a = 1.0 - smoothstep(lerpf(0.35, 0.8, d), lerpf(1.0, 1.5, d), out * r.randf_range(0.9, 1.1))
+			v.append(Vector3(at.x, land.height(at.x, at.y) + 0.05, at.y))
 			c.append(col)
 			n.append(land._up(roundi(at.x), roundi(at.y)))
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_NORMAL] = n
-	a[Mesh.ARRAY_COLOR] = c
-	a[Mesh.ARRAY_INDEX] = land._weave(across.size(), rows)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	lined[i].mesh = mesh
+	lined[i].mesh = _strip(v, n, c, ACROSS.size(), ROWS)
 
 ## The water in a length, as far down it as it has crept.
 func _flow(i: int) -> void:
@@ -411,13 +446,7 @@ func _flow(i: int) -> void:
 		for w: float in [-1.0, 0.0, 1.0]:
 			var at := _line(i, t) + side * w
 			v.append(Vector3(at.x, y, at.y))
-	var a := []
-	a.resize(Mesh.ARRAY_MAX)
-	a[Mesh.ARRAY_VERTEX] = v
-	a[Mesh.ARRAY_INDEX] = land._weave(3, rows)
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-	water[i].mesh = mesh
+	water[i].mesh = _strip(v, PackedVector3Array(), PackedColorArray(), 3, rows)
 
 # ---- the gate and the spades ----
 
@@ -478,12 +507,15 @@ func _take_up() -> void:
 			return
 		m.hands.next_tool()
 
-func _lend() -> void:
-	have = true
-	gate_spade.visible = false
+func _show_spade(on: bool) -> void:
+	gate_spade.visible = on
 	for c in gate_spade.get_children():
 		if c is StaticBody3D:
-			c.collision_layer = 0
+			c.collision_layer = 16 if on else 0
+
+func _lend() -> void:
+	have = true
+	_show_spade(false)
 	if m.hands.has_method("lend"):
 		m.hands.lend("spade")
 	elif spade == null:          # held where the lever’s shaft is, so the hands fit it
@@ -511,7 +543,9 @@ func tool(kind: String, thing: Node3D, held_tool: String, _at: Vector3) -> bool:
 	if kind == "tomas" and his in ["waiting", "digging", "done"]:
 		m.tale.tell("met", {who = "tomas"})
 		tomas.turn_to(m.pos)
-		if his == "done":
+		if site.opened:
+			_say("She runs. Father would have grumbled at how.")
+		elif his == "done":
 			_say("Pull your timber now. She can spill all she likes.")
 		elif not have:
 			_say("Spade’s on the gate. I’ve dug my half of worse.")
@@ -557,6 +591,16 @@ func _settle() -> void:
 	if m.pos.distance_to(Vector3(GATE.x, m.pos.y, GATE.y)) < 80.0:
 		m.solid.middle = Vector2(INF, INF)
 		m.solid.follow(m.pos)
+	# What loose timber lies on by the jam holds you up too, so it must sink with the rest.
+	for b in m.solid.get_children():
+		if b is StaticBody3D and b.collision_layer == 4:
+			for c in b.get_children():
+				if c is CollisionShape3D and c.shape is HeightMapShape3D:
+					var w: int = c.shape.map_width
+					var d: int = c.shape.map_depth
+					var from := Vector2(c.position.x - (w - 1) * 0.5, c.position.z - (d - 1) * 0.5)
+					if Rect2(from, Vector2(w, d)).has_point(site.at):
+						c.shape.map_data = m.solid._patch(roundi(from.x), roundi(from.y), w, d)
 
 # ---- Thomas ----
 
@@ -594,10 +638,9 @@ func _thomas(dt: float) -> void:
 	var away := _flat(m.pos, GATE)
 	match his:
 		"away", "gone":
-			if rules.safe():
+			if rules.safe() or site.opened:
 				his = "gone"
-				return
-			if away < COMES and _flat(tomas.position, Vector2(m.pos.x, m.pos.z)) > 25.0:
+			elif away < COMES and _flat(tomas.position, Vector2(m.pos.x, m.pos.z)) > 25.0 and _unseen(away):
 				_place_him(GATE + Vector2(1.3, -0.9), PI * 0.75)
 				his = "digging" if have else "waiting"
 				waited = 0.0
@@ -619,84 +662,105 @@ func _thomas(dt: float) -> void:
 		"digging":
 			if away > COMES + 30.0:
 				_home()
-				return
-			_work(dt)
+			else:
+				_work(dt)
 		"done":
 			if away > 60.0 and _flat(tomas.position, Vector2(m.pos.x, m.pos.z)) > 45.0:
 				_home()
 
+## He is not to spring up before your eyes, unless you are nearly upon the place.
+func _unseen(away: float) -> bool:
+	return away < 30.0 or not m.cam.is_position_in_frustum(Vector3(GATE.x, land.height(GATE.x, GATE.y) + 1.0, GATE.y))
+
 func _home() -> void:
-	his = "gone" if rules.safe() else "away"
+	his = "gone" if rules.safe() or site.opened else "away"
+	_lay_down()
+	_place_him(land.spot("tomas"), -PI * 0.5)
+
+func _lay_down() -> void:
 	at_length = -1
+	tomas.wade = false
+	tomas.rod = null
 	if his_spade:
 		his_spade.visible = false
-	var t: Vector2 = land.spot("tomas")
-	_place_him(t, -PI * 0.5)
+
+func _take_spade() -> void:
+	if his_spade == null:
+		his_spade = Node3D.new()
+		tomas.add_child(his_spade)
+		var along: Vector3 = (tomas.ROD_B - tomas.ROD_A).normalized()
+		var s := _spade(his_spade)
+		s.position = tomas.ROD_A + along * 0.3
+		s.basis = Basis.looking_at(along, Vector3.UP)
+	his_spade.visible = true
+	tomas.rod = his_spade
 
 func _work(dt: float) -> void:
+	_take_spade()
+	tomas.wade = false
 	if _flat(m.pos, Vector2(tomas.position.x, tomas.position.z)) > 40.0:
 		return          # he will not do it all on his own
 	if at_length < 0 or not rules.sensible(at_length) or (at_length == mine_now and since < 1.0):
 		at_length = _pick()
+		stroke = 0.0
 		if at_length < 0:
 			return
-		var to := _line(at_length, 0.15)
-		tomas.go(to.x, to.y)
-		spit_in = HIS_PACE
-	if tomas.moving():
-		return
 	var to := _line(at_length, 0.15)
 	if _flat(tomas.position, to) > 0.6:
-		tomas.go(to.x, to.y)
+		if not tomas.moving():
+			tomas.go(to.x, to.y)
+		_hold(0.0)
+		return
+	if tomas.moving():
 		return
 	var ahead := _line(at_length, 0.9) - to
 	tomas.facing = atan2(-ahead.x, -ahead.y)
-	if his_spade == null:
-		his_spade = Node3D.new()
-		tomas.add_child(his_spade)
-		var s := _spade(his_spade)
-		s.position = Vector3(0.1, 1.12, -0.05)
-		s.rotation = Vector3(-1.0, 0, 0)
-	his_spade.visible = true
-	spit_in -= dt
-	if spit_in <= 0.0:
-		spit_in = HIS_PACE * randf_range(0.9, 1.15)
-		var i := at_length
-		var tw := tomas.create_tween()           # he stoops, drives it in and lifts
-		tw.tween_property(tomas, "rotation:x", -0.3, 0.45).set_trans(Tween.TRANS_SINE)
-		tw.parallel().tween_property(his_spade, "position:y", -0.22, 0.45)
-		tw.tween_property(tomas, "rotation:x", 0.0, 0.55).set_trans(Tween.TRANS_SINE)
-		tw.parallel().tween_property(his_spade, "position:y", 0.0, 0.55)
-		tw.tween_callback(func() -> void: _dig(i, tomas.position + Vector3(0, 0.8, 0)))
+	tomas.wade = true            # legs apart and leaning into it, in time with the blade
+	if stroke == 0.0:
+		tomas.beat = ceilf(tomas.beat * 1.3 / PI) * PI / 1.3 - 0.15 * HIS_PACE
+	var was := stroke
+	stroke += dt / HIS_PACE
+	_hold(stroke)
+	if was < 0.62 and stroke >= 0.62:
+		_dig(at_length, tomas.position + Vector3(0, 0.8, 0) + Vector3(ahead.x, 0, ahead.y).normalized() * 0.8)
+	if stroke >= 1.0:
+		stroke = 0.0
 	chat -= dt
 	if chat <= 0.0 and tomas.talk <= 0.0 and _flat(m.pos, Vector2(tomas.position.x, tomas.position.z)) < 14.0:
 		chat = randf_range(28.0, 45.0)
 		_say(TALK[lines_said % TALK.size()])
 		lines_said += 1
 
+## His stroke, 0 to 1: the blade set upright, driven in, levered up and thrown to the side.
+const STROKE := [[0.0, 0.0, 0.0, 0.0], [0.15, -38.0, 0.08, 0.0], [0.4, -42.0, -0.3, 0.0], [0.62, -8.0, -0.02, 0.0], [0.78, 4.0, 0.08, 42.0], [1.0, 0.0, 0.0, 0.0]]
+
+func _hold(u: float) -> void:
+	var i := 0
+	while i < STROKE.size() - 2 and u > STROKE[i + 1][0]:
+		i += 1
+	var t := smoothstep(STROKE[i][0], STROKE[i + 1][0], u)
+	var q := [1, 2, 3].map(func(k: int) -> float: return lerpf(STROKE[i][k], STROKE[i + 1][k], t))
+	var turn := Basis(Vector3.UP, deg_to_rad(q[2])) * Basis(Vector3.RIGHT, deg_to_rad(q[0]))
+	var about: Vector3 = tomas.ROD_A
+	his_spade.transform = Transform3D(turn, about - turn * about + Vector3(0, q[1], 0))
+
+## What the tale tells of this jam. The first jam's Thomas is main.gd's.
+func _heard(what: String, about: Dictionary) -> void:
+	if about.get("jam", -1) != JAM or his not in ["waiting", "digging", "done"]:
+		return
+	if what == "flood":
+		_say("There goes my hay, down to the mill! You’ll shore that bank with me, now!", 7.0)
+	elif what == "running":
+		_say("She’s through, and my meadow’s dry! He’d have liked that." if rules.safe() else "She’s through. Without the grips! You’ve the patience of a heron.", 7.0)
+		his = "done"
+		_lay_down()
+
 # ---- the jam and the pool ----
 
-func _site() -> Object:
-	if m.place == null or not "sites" in m.place or m.place.sites.size() <= JAM:
-		return null
-	return m.place.sites[JAM]
-
 ## What is dug takes the pool down and lets the ditches carry more.
-func _pool(dt: float) -> float:
-	drawn = move_toward(drawn, rules.stand(), dt * 0.03)
-	var s := _site()
-	if s == null:
-		return drawn
-	var j: RefCounted = s.jam
-	if j != held:
-		held = j
-		base = j.ditches
-	j.ditches = base + rules.carry()
-	if "stand" in j:
-		j.stand = drawn
-	elif drawn < Rules.FULL:
-		j.level = minf(j.level, drawn)
-	return j.level
+func _pool() -> void:
+	site.jam.full = rules.stand()
+	site.jam.ditches = base + rules.carry()
 
 # ---- every frame ----
 
@@ -706,9 +770,9 @@ func _process(dt: float) -> void:
 	rest -= dt
 	since += dt
 	told_tool -= dt
-	var level := _pool(dt)
+	_pool()
 	var was := rules.lengths.map(func(p: Dictionary) -> float: return p.fill)
-	for e: Dictionary in rules.step(dt, level):
+	for e: Dictionary in rules.step(dt, site.shown - site.up):
 		_washed(e)
 	for i in rules.lengths.size():
 		var fill: float = rules.lengths[i].fill
@@ -734,10 +798,7 @@ func _near() -> bool:
 
 func _give_back() -> void:
 	have = false
-	gate_spade.visible = true
-	for c in gate_spade.get_children():
-		if c is StaticBody3D:
-			c.collision_layer = 16
+	_show_spade(true)
 	if m.hands.has_method("take_back"):
 		m.hands.take_back("spade")
 
@@ -773,8 +834,7 @@ func _news() -> void:
 		m.tale.tell("helped", {who = "thomas"})
 		if his in ["waiting", "digging"]:
 			his = "done"
-			if his_spade:
-				his_spade.visible = false
+			_lay_down()
 			var to := GATE + Vector2(1.3, -0.9)
 			tomas.go(to.x, to.y)
 			_say("That’ll do it. Pull your timber now, and she can spill all she likes.", 7.0)
