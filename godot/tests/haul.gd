@@ -161,14 +161,6 @@ func _leave(w: Node) -> void:
 		await w.drag(b, Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
 		await w.wait(2.5)
 	check("and goes on to it once you lead it there", m.place.pile.pile.size() == 1)
-	b = _give(w, _jam_log(w, 200.0, 320.0))
-	_send(w, b, Vector3(11.0, 0.6, 12.0), Vector3(0, 0, 0.1))
-	await w.wait(3.0)
-	m.pos = Vector3(b.global_position.x, m.land.height(b.global_position.x, b.global_position.z) + 0.05, b.global_position.z)
-	var at: Vector3 = m.pos
-	await w.wait(1.0)
-	await w.go(at.x + 3.0, at.z + 3.0)
-	check("a log you have ended up standing in lets you out (%.1f m)" % m.pos.distance_to(at), m.pos.distance_to(at) > 2.5)
 
 ## The second jam's pile can be reached by hand from the stream below the jam.
 func _second(w: Node) -> void:

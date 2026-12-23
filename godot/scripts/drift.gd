@@ -157,7 +157,6 @@ func _physics_process(dt: float) -> void:
 	_people(dt)
 	for body: RigidBody3D in loose:
 		_firm(body, dt)
-		_clear_of_you(body)
 		var half: float = body.get_meta("half")
 		var r: float = body.get_meta("r")
 		var y := body.global_basis.y
@@ -229,22 +228,6 @@ func _firm(body: RigidBody3D, dt: float) -> void:
 			if c.has_meta("bump") and c.disabled != smooth:
 				c.transform = c.get_meta("bump")[0].transform.orthonormalized() * c.get_meta("bump")[1]
 				c.disabled = smooth
-
-## A log you are standing in, because you have just let go of it and turned back, lets you out before it is solid again.
-func _clear_of_you(body: RigidBody3D) -> void:
-	if not player or (gripped(body) and not body.has_meta("astride")):
-		return
-	var foot := player.global_position + Vector3(0, 0.28, 0)
-	var y: Vector3 = body.global_basis.y * float(body.get_meta("half"))
-	var c := Geometry3D.get_closest_points_between_segments(foot, foot + Vector3(0, 1.14, 0), body.global_position - y, body.global_position + y)
-	var gap := c[0].distance_to(c[1]) - float(body.get_meta("r")) - 0.28
-	if gap < -0.06:
-		body.set_meta("astride", true)
-		player.add_collision_exception_with(body)
-	elif gap > 0.02 and body.has_meta("astride"):
-		body.remove_meta("astride")
-		if not gripped(body):
-			player.remove_collision_exception_with(body)
 
 ## Whoever a log is coming at steps out of its way, says so, and goes back to what they were doing.
 func _people(dt: float) -> void:
