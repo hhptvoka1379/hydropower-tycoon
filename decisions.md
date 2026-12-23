@@ -200,6 +200,9 @@ Quotes are your exact words. Started 2026-12-23.
 - **Heavy drawing is batched and run on your Mac, which has the graphics power.** You, 2026-12-23. "remember you can do batch work and then give me a command to run it on my local machine here that has more than enough GPU power"
 - **Several sessions work at once from your other setup, each delivering to its own branch.** You, 2026-12-23. "give me more work (several agents can run at once) to deliver onto the branches from my other setup" (Jobs are in `handoff/`: valley, air, timber, map tool.)
 - **The game must tell you what to do: how binding works, what the jobs are, where to go. A little gnome may pop up, name the key and run off.** You, 2026-12-23. "there's no onscreen prompt (maybe a little gnome appears and tells me which key to press before running away" and "quests aren't explained" and "also no waypoints". Replaces the earlier rule of no prompts at all.
+- **Faces must be right in the bones: more human, not jagged, no deformed skulls.** You, 2026-12-23. "more human, less jagged, less deformed skulls, they were wrong at the bone structure level tbf"
+- **Finish jams two, three and the great jam in the night of 23 December.** You (chosen from options), 2026-12-23. "Yes, all of them (Recommended)"
+- **The writer's stories stay: Perry's willow, Edgar's letters, Will the wheelwright, Ann born in your cottage.** You (chosen from options), 2026-12-23. "Keep them all (Recommended)"
 - **The gnome explains binding himself and shows what to click; he also explains whatever you carry, such as the straw.** You, 2026-12-23. "I'd rather a gnome show up and suggest me what to click maybe" and "I had no idea what to do with the hay on my shoulder!"
 - **Typed commands suggest endings, with Tab.** You, 2026-12-23. "do I have suggestions like tab autocomplete?"
 - **More jolly women among the villagers.** You, 2026-12-23. "more jolly women!"

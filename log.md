@@ -129,3 +129,4 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - The figures agent reports that you find Joan's face very hard to look at. The kit agent reshapes the faces before anyone else is built.
 - You said yes to Hob the gnome, numbered jobs on the map and the pole with a red rag, and asked for Tab suggestions, the gnome at the binding and at the straw, and more jolly women. Passed on to the guide agent.
 - Work goes on overnight, as you said. Talk is on the main work branch after all its checks passed.
+- Before the night you answered three questions: finish all the jams, rebuild the faces from the skull up, keep the stories. The jams agent starts as soon as one of the five running agents is done.
