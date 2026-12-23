@@ -169,7 +169,7 @@ def paint_head(cv,part):
     K=me.skin; age=K['lines']; hatted=bool({'hat','cap'}&set(me.wear)); rng0=me.seed
     rect='head'; S,T=texel_st(rect)
     th,z=head_uv_inv(S,T)
-    r=head.radius(th,z); x=r*np.sin(th)
+    x=head.skull(th,z)[...,0]
     front=smoothstep(0.15,0.55,np.cos(th))
     P3=head.surf(th,z)*0.001
     n1=fbm(P3,90,1); n2=fbm(P3,320,2); n3=noise(P3,900,3); n4=fbm(P3,40,4)
@@ -185,10 +185,10 @@ def paint_head(cv,part):
     neck=smoothstep(-100,-120,z)
     col=mix(col,np.array(C(158,100,72)),tan*(0.62+0.2*neck*smoothstep(0.9,2.0,np.abs(th))+0.2*(n1-0.5)))
     # wind-reddened cheeks, nose, chin
-    red=C(176,92,76)
-    cheeks=blob(38,-33,19,15)+blob(-37,-34,19,15)
+    red=C(192,108,88)
+    cheeks=blob(39,-31,20,15)+blob(-38,-32,20,15)
     red_=K['red']; cheeks=cheeks*red_
-    col=mix(col,red,cheeks*(0.50+0.45*(n2-0.3)))
+    col=mix(col,red,cheeks*(0.42+0.25*(n2-0.3)))
     col=mix(col,C(172,94,78),(0.3+0.7*red_)*(blob(-0.8,-39,10,9)*0.55+blob(0,-20,6,16)*0.22+blob(11,-45,5,5)*0.4+blob(-12,-46,5,5)*0.4))
     col=mix(col,C(175,108,90),blob(0,-96,13,8)*0.28)
     # paler where the cap shades the skin, and under the chin
@@ -216,10 +216,10 @@ def paint_head(cv,part):
     greyness=0.13+0.5*(K['brows'] in('grey','white'))
     for s in (1,-1):
         lift=1.1 if s>0 else 0.0; upb=me.face['brow_up'][0 if s>0 else 1]; fr_=me.face['frown']
-        arch_x=[11,18,27,35,43,49]; arch_z=np.array([13.2,15.8,18.4,19.4+lift*0.7,17.2+lift*0.4,13.0])
+        arch_x=[11,18,27,35,43,49]; arch_z=np.array([14.2,16.6,19.2,20.4,18.6,14.6])+lift*0.3
         arch_z=arch_z+upb*np.array([0.45,0.8,1.05,1.1,0.9,0.7])-fr_*np.array([1.0,0.75,0.35,0.1,0,0])
         d,fr=line_dist(x*s,z,list(zip(arch_x,arch_z)))
-        brow=np.maximum(brow,np.exp(-(d/(2.6*bt))**2)*(0.42-0.2*fr)*front*(x*s>0))
+        brow=np.maximum(brow,np.exp(-(d/(2.6*bt))**2)*(0.40-0.2*fr)*smoothstep(-0.02,0.22,fr)*front*(x*s>0))
         for k in range(int(130*bt)):
             f=rng.random()**0.9
             bx=np.interp(f,np.linspace(0,1,6),arch_x); bz=np.interp(f,np.linspace(0,1,6),arch_z)+rng.normal(0,1.25*bt*(1-0.55*f))
@@ -229,7 +229,7 @@ def paint_head(cv,part):
             m=(np.abs(x-bx0)<9)&(np.abs(z-bz)<9)
             if not m.any(): continue
             q=np.zeros(x.shape); q[m]=stroke(x[m],z[m],[(bx0,bz),(bx0+dx,bz+dz)],0.42)
-            q*=front*rng.uniform(0.45,0.85)*(1-0.35*f)
+            q*=front*rng.uniform(0.45,0.85)*(1-0.35*f)*min(1,0.45+f*3.5)
             if rng.random()<greyness: grey=np.maximum(grey,q)
             else: brow=np.maximum(brow,q)
     col=mix(col,bc,np.clip(brow*1.25,0,1)); col=mix(col,bg,grey*0.8)
@@ -244,13 +244,14 @@ def paint_head(cv,part):
     lw=np.clip(lo*(0.30+0.56*K['lips']),0,1); col=col*(1-lw)[...,None]+lc*lw[...,None]
     col=mix(col,C(214,170,148),np.exp(-((z-zu_-0.9)/0.8)**2)*smoothstep(20,8,ax)*front*0.35)  # pale edge of the bow
     col*=(1-0.14*(up+lo)*(np.abs(np.sin(x*2.3+2*n2*6))**6))[...,None]
-    col=mix(col,C(92,42,40),np.exp(-((z-zm)/0.75)**2)*smoothstep(27.5,23,ax)*front*0.9)
+    col=mix(col,C(112,56,50),np.exp(-((z-zm)/0.62)**2)*smoothstep(26.5,21,ax)*front*0.8)
     for s in (1,-1):
-        col=mix(col,C(118,68,58),blob(s*26.0,float(head.zmouth(s*25.0)),2.2,1.8)*0.8)
+        col=mix(col,C(118,68,58),blob(s*25.6,float(head.zmouth(s*25.0)),1.8,1.4)*0.45)
     # nostrils
     for s in (1,-1):
-        col=mix(col,C(88,46,38),blob(s*5.9-0.8,-50.8,3.1,1.5)*0.92)
-        col=mix(col,C(148,90,72),stroke(x,z,[(s*13.5-1,-40),(s*17.6-1,-45),(s*16-1,-50),(s*11-1,-52)],0.9)*front*0.5)
+        nw=me.face['nose']['wide']; u=(x-s*6.6*nw)*s; v=z+47.9; q=np.hypot((u*0.90+v*0.435)/(3.0*nw),(-u*0.435+v*0.90)/1.7)
+        col=mix(col,C(84,42,34),np.exp(-q**2.6)*front*0.88)
+        col=mix(col,C(152,92,74),stroke(x*s,z,[(13.5*nw,-37.5),(16.9*nw,-41),(17.3*nw,-46),(14.5*nw,-50),(11*nw,-50.5)],0.9)*(x*s>0)*front*0.34)
     # lines: crow's feet, forehead, frown, smile lines; `lines` 1 is Joan at 50, above that they deepen and more come
     line=np.zeros(x.shape); a1=min(age,1.25); old=smoothstep(0.9,1.4,age); un=lambda: rng.uniform(0.85,1.1)
     for s in (1,-1):
@@ -259,7 +260,7 @@ def paint_head(cv,part):
             len_=len_*(1+0.35*old)
             line=np.maximum(line,stroke(x*s,z,[(cx+1,dz),(cx+1+len_*0.55,dz+len_*0.5*a+0.3),(cx+1+len_,dz+len_*a*1.1)],0.55)*half*(0.85 if s>0 else 0.7)*a1)
         fx=[(17,-46.5),(22.5,-53),(28,-62),(31,-71),(30.5,-77)]
-        line=np.maximum(line,stroke(x*s,z,fx,1.0+0.3*old)*half*(0.75 if s>0 else 0.62)*max(a1,0.22)*min(1.3,me.face['folds']))
+        line=np.maximum(line,stroke(x*s,z,fx,1.0+0.3*old)*half*(0.70 if s>0 else 0.62)*max(a1,0.15)*min(1.3,me.face['folds']))
         line=np.maximum(line,stroke(x*s,z,[(27,-76),(29,-83),(28,-89)],0.8)*half*0.45*a1)
         line=np.maximum(line,stroke(x*s,z,[(18,ez-8),(28,ez-12),(39,ez-9)],0.8)*half*0.5*a1)
         if old>0:
@@ -272,9 +273,8 @@ def paint_head(cv,part):
         l=np.array([ups[0],ups[0]*0.9,sum(ups)/2,ups[1]*0.9,ups[1]])*0.55
         hgt=1+0.12*max(ups)*smoothstep(-1.0,1.0,(x/26)*np.sign(ups[1]-ups[0]+1e-9))
         line=np.maximum(line,stroke(x,z,[(-36,zz-3+l[0]),(-18,zz+0.8+l[1]),(0,zz-0.5+l[2]),(17,zz+1.2+l[3]),(36,zz-2+l[4])],w*(1+0.3*old))*a*a1*(1+0.6*old)*hgt)
-    fr2=1+0.35*me.face['frown']
-    line=np.maximum(line,stroke(x,z,[(-4.5,12),(-3.6,19),(-4.2,26)],0.7)*0.4*a1*fr2)
-    line=np.maximum(line,stroke(x,z,[(4.8,14),(4.2,21)],0.6)*0.25*a1*fr2)
+    line=np.maximum(line,stroke(x,z,[(-4.5,12),(-3.6,19),(-4.2,26)],0.7)*0.4*a1*me.face['frown'])
+    line=np.maximum(line,stroke(x,z,[(4.8,14),(4.2,21)],0.6)*0.25*a1*me.face['frown'])
     line=np.clip(line*front,0,1.3)
     # rings and slack of an older neck, and the dirt that keeps in them
     if age>0.7:
@@ -282,7 +282,7 @@ def paint_head(cv,part):
         for k,zz in enumerate((-128,-143,-157)):
             line=np.maximum(line,np.exp(-((z-zz-3*np.sin(th*2.1+k)-6*(an/60)**2)/0.9)**2)*smoothstep(75,40,an)*0.42*smoothstep(0.95,1.35,age))
         crs=np.abs(noise(P3,150,71)-0.5); line=np.maximum(line,smoothstep(0.03,0.0,crs)*smoothstep(70,110,an)*neck*0.5*old)
-    col=mix(col,mix(C(134,80,64),C(112,62,46),K['sun']*0.7),line*(0.70+0.06*min(age,1)+0.08*old))
+    col=mix(col,mix(C(134,80,64),C(112,62,46),K['sun']*0.7),line*(0.52+0.10*min(age,1)+0.16*old))
     # freckles and sun spots, a mole
     fr=smoothstep(0.70,0.80,noise(P3,520,9))*(cheeks*1.2+blob(0,-22,12,20)+0.25*smoothstep(-20,30,z)*front)
     col=mix(col,C(142,92,66),fr*0.55*K['freckles'])
@@ -310,7 +310,13 @@ def paint_head(cv,part):
     h+=0.0003*brow*front
     mx=np.gradient(P3,axis=1); my=np.gradient(P3,axis=0)
     dx,dy=metres_per_texel(P3)
-    nrm=height_normal(h,dx,dy)
+    e=0.0035; U=lambda a,b: head.warp(head.surf(*head_uv_inv(np.clip(a,0,1),np.clip(b,0,1)))); Ps=U(S+e,T)-U(S-e,T); Pt=U(S,T+e)-U(S,T-e); hi=norm(np.cross(Ps,Pt))
+    hi=np.where((hi[...,1]*np.cos(th)>0)[...,None]&(np.abs(np.cos(th))>0.2)[...,None],-hi,hi)
+    lo_=norm(LinearNDInterpolator(part.p2,part.Nl)(th*head.UR,z)); bad=np.isnan(lo_[...,0]); hi[bad]=[0,0,1]; lo_[bad]=[0,0,1]
+    Tg=norm(Ps-lo_*np.sum(Ps*lo_,-1,keepdims=True)); B=np.cross(lo_,Tg); B=np.where((np.sum(B*Pt,-1)<0)[...,None],-B,B)
+    nb=np.stack([np.sum(hi*Tg,-1),np.sum(hi*B,-1),np.maximum(np.sum(hi*lo_,-1),0.35)],-1); nb[bad]=[0,0,1]
+    lidz=sum(np.exp(-(((x-head.EYE_C[s_][0])/19)**4+((z-head.EYE_C[s_][2])/9.5)**4)) for s_ in (1,-1)); k=(front*(1-np.clip(lidz,0,1))*(np.abs(th)<1.9))[...,None]*0.92      # the lids are the mesh's own
+    nrm=add_detail(norm(nb*k+np.array([0,0,1.0])*(1-k)),height_normal(h,dx,dy))
     rough=np.full(x.shape,0.56)+0.1*(n2-0.5)
     rough=np.where((up+lo)>0.5,0.40,rough)
     rough-=0.08*blob(-1,-38,10,10)

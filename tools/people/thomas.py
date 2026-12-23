@@ -1,6 +1,6 @@
 """Thomas, 58, whose meadow is dry. Lean and hard as a rail; a dry look with one brow up."""
 sex='man'; height=1.76; age=58
-face=dict(long=1.07,nose_long=1.05,wide=0.955,jaw=1.0,cheek=2.2,hollow=2.0,chin=3.0,chin_wide=2.0,jowl=0.8,brow=3.8,deep=8.0,
+face=dict(long=1.07,nose_long=1.05,wide=0.955,jaw=1.0,cheek=2.2,hollow=2.0,chin=3.0,chin_wide=2.0,jowl=0.8,brow=3.8,deep=6.5,
  nose=dict(out=1.02,wide=1.04,hump=2.0,tip=0.5,drop=1.5,crook=1.5),eyes=dict(open=(0.86,0.74),under=0.82,droop=1.0,hood=1.6,bags=1.5,iris='blue'),
  mouth=dict(wide=1.04,up=0.5,low=0.62,corners=(1.2,-0.8),smile=0.0),brow_up=(3.6,-0.6),frown=0.6,folds=1.5,ears=dict(size=1.10,out=1.15),apple=4.5,cords=3.2)
 skin=dict(tone='weathered',red=0.45,sun=0.75,freckles=0.35,lines=1.45,veins=0.6,stubble=0.8,stubble_colour='white',mole=None,lips=0.25,dirt=0.7,brows='grey',brow_thick=1.35)

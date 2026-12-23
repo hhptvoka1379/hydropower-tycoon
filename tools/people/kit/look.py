@@ -1,6 +1,6 @@
 """python3 tools/people/kit/look.py <name> <what> [sun|shade|dim] [big]
 Quick pictures, into tools/people/out/<name>_<what>.png. Make the paint first (make.py <name> paint).
-what: whole face turn bust arms walk talk poses lod bare (the coat off), or several with commas; clay_<what> leaves out the paint."""
+what: whole face form (straight on, three-quarter, side) turn bust arms walk talk poses lod bare (the coat off), or several with commas; clay_<what> leaves out the paint."""
 import sys, os; sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 import person
 if len(sys.argv)<3: raise SystemExit(__doc__)
@@ -30,6 +30,7 @@ for w in whats:
     I=lambda *y:[('idle',0,q) for q in y]
     if a in('whole','bare'): shots(w,(330,660),5.0*k,0.82*k,92,I(0,-45,90,180),coat=a=='whole')
     elif a=='face': shots(w,(480,560),1.5*k,fz,175,I(12,-32,40),18,3)
+    elif a=='form': shots(w,(420,500),1.5*k,fz,165,I(*[me.stance['head'][0]*-1+q for q in (0,-45,-90)]),18,3)
     elif a=='turn': shots(w,(400,460),1.5*k,fz,150,I(0,45,90,180,-90,-45,20,-15))
     elif a=='bust': shots(w,(480,560),2.0*k,1.30*k,118,I(0,-40,150),18,3)
     elif a=='arms': shots(w,(420,420),2.0*k,1.05*k,120,I(0,60,-60,180),16)

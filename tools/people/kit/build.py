@@ -47,7 +47,7 @@ def build_head():
         F2.append(g); UV2.append([tuple(uv[i]) for i in f])
     used=sorted(set(i for f in F2 for i in f)); ix={o:k for k,o in enumerate(used)}
     F2=[[ix[i] for i in f] for f in F2]; keep=[keep[o] for o in used]
-    hp=part('head','skin',Xw[keep],F2,UV2,'head',(512,512),head_weights(Xw[keep]),N=Nw[keep],st=uv[keep],paint=paint.paint_head); hp.p2=P2[keep]
+    hp=part('head','skin',Xw[keep],F2,UV2,'head',(512,512),head_weights(Xw[keep]),N=Nw[keep],st=uv[keep],paint=paint.paint_head); hp.p2=P2[keep]; hp.Nl=N[keep]
     # ---- shape keys, worked out on the plan and carried through the warp
     bl=np.zeros((len(X),3)); sm=np.zeros((len(X),3))
     for s,rings in mouth['eyes'].items():

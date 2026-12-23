@@ -13,20 +13,24 @@ FACE=dict(
  nose_long=1.0,     # the nose alone
  forehead=1.0,      # height above the brows
  wide=1.0,          # the whole head across
- jaw=1.0,           # the corners of the jaw
+ jaw=1.0,           # the corners of the jaw, across
+ jaw_low=0.0,       # and lower, mm
+ head_wide=1.0, head_long=1.0,   # the brain-case
+ slope=0.0,         # the forehead leans back, mm
+ fat=0.0,           # flesh over the bones, mm
  cheek=0.0,         # cheekbones out, mm
- hollow=1.0,        # how far the cheeks fall in under them
+ hollow=0.35,       # how far the cheeks fall in under them
  chin=0.0,          # chin forward, mm
  chin_wide=0.0,     # squares the chin, mm
  jowl=0.0,          # loose flesh along the jaw, mm
- brow=1.5,          # ridge over the eyes, mm
- deep=6.8,          # how deep the eyes sit, mm
- nose=dict(out=0.83, wide=1.0, hump=0.0, tip=0.0, drop=0.0, crook=1.0),   # hump, tip, drop in mm
+ brow=1.2,          # ridge over the eyes, mm
+ deep=5.5,          # how deep the sockets are, mm
+ nose=dict(out=0.80, wide=0.97, hump=0.0, tip=0.0, drop=0.0, crook=0.5),   # hump, tip, drop in mm
  eyes=dict(size=1.0, apart=0.0, open=(1.0,1.0), under=1.0, droop=0.0, hood=0.0, bags=0.0, iris='green'),
  mouth=dict(wide=1.0, up=1.0, low=1.0, corners=(0.0,0.0), smile=0.0),
  brow_up=(0.0,0.0), # raises each brow, mm: this is the expression
  frown=0.0,         # inner ends of the brows down, mm
- folds=1.0,         # nose-to-mouth folds
+ folds=0.6,         # nose-to-mouth folds
  ears=dict(size=1.0, out=1.0),
  apple=0.0,         # Adam's apple, mm
  cords=0.0)         # the two cords of the neck, mm
@@ -34,7 +38,7 @@ SKIN=dict(tone='fair', red=0.55, sun=0.3, freckles=0.5, lines=None, veins=0.3,  
  stubble=0.0, stubble_colour='grey', mole=(-30,-64), lips=1.0,
  smudge=None,       # (dye, amount): a smear on the cheek and dust on hands and forearms
  dirt=0.0,          # earth in the skin of the hands
- brows='brown', brow_thick=1.0)
+ brows='brown', brow_thick=0.85)
 HAIR=dict(style='short', colour='brown', grey=0.0, length=-45, volume=7, curl=0.0, line=62, part=0.0, locks=22, wisps=())
 BODY=dict(head=1.0, neck=1.0, neck_long=0.0, stoop=0.0, shoulders=1.0, chest=1.0, waist=1.0, belly=0.0, hips=1.0,
  bust=1.0, arms=1.0, legs=1.0, hands=1.0, muscle=0.6)
@@ -52,8 +56,8 @@ MOVES=dict(
  talk=dict(hand='R', to=(-0.20,-0.30,1.06), palm=(0.4,-0.2,1), fingers=(0.1,-1,0.1), nod=1.0, smile=0.6))
 
 MAN=dict(
- face=dict(jaw=1.05,brow=3.0,chin=2.0,chin_wide=1.5,forehead=1.0,apple=3.0,cords=2.0,
-   nose=dict(out=0.92,wide=1.06),mouth=dict(up=0.72,low=0.78)),
+ face=dict(jaw=1.0,brow=2.8,slope=6.0,hollow=0.8,chin=2.0,chin_wide=1.5,forehead=1.0,apple=3.0,cords=2.0,
+   nose=dict(out=0.92,wide=1.10),mouth=dict(up=0.72,low=0.78)),
  skin=dict(red=0.4,sun=0.6,freckles=0.2,lips=0.45,brow_thick=1.35),
  body=dict(neck=1.17,muscle=0.8,hands=1.08,bust=0.0))
 WOMAN=dict(hair=dict(style='tucked'))

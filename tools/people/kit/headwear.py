@@ -11,8 +11,7 @@ def rnd(n=0): return np.random.default_rng(me.seed*13+n)
 
 def on_head(th,z,off,out=None):
     """a point `off` mm outside the skull"""
-    th=np.asarray(th,float); z=np.asarray(z,float); zc=np.clip(z,-176,106); r=head.radius(th,zc)
-    P=head.warp(np.stack([r*np.sin(th),-r*np.cos(th),head.zwarp(zc)],-1))
+    th=np.asarray(th,float); z=np.asarray(z,float); zc=np.clip(z,-176,106); P=head.warp(head.skull(th,zc))
     return P+head.normal(th,zc,3.0)*np.asarray(off,float)[...,None]+np.stack([0*z,0*z,z-zc],-1)
 def hang(th,z,off):
     """hair that has left the skull and falls straight, clear of the neck"""
