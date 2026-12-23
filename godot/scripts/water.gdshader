@@ -26,7 +26,7 @@ void fragment() {
 	vec3 r = reflect(v, normalize(vec3(g.x * rough, 1.0, g.y * rough * 1.6)));
 	// Follow the reflected ray to the reeds on whichever bank it is heading for.
 	float side = sign(r.x + 0.0001);
-	float t = max((cx(wpos.z) + side * 5.6 - wpos.x) / (r.x + side * 0.0001), 0.0);
+	float t = max((cx(wpos.z) + side * 7.6 - wpos.x) / (r.x + side * 0.0001), 0.0);
 	vec3 h = wpos + r * min(t, 90.0);
 	float reeds = 0.75 + 0.9 * noise(vec2(h.z * 0.7, side)) + 0.55 * noise(vec2(h.z * 9.0, side * 3.0));
 	float bank = 1.0 - smoothstep(reeds - 0.25, reeds + 0.35, h.y);

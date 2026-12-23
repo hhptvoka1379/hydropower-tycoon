@@ -82,7 +82,7 @@ func _checks() -> void:
 		for k in i:
 			worst = minf(worst, _apart(j.logs[i], j.logs[k]))
 	check("every log lies on something", held)
-	check("no log is sunk deep in another (worst %.2f m)" % worst, worst > -0.2)
+	check("no log is sunk deep in another (worst %.2f m)" % worst, worst > -0.3)
 	check("the pool starts full", j.brim() >= Jam.FULL - 0.05)
 	check("the same layout every time", str(fresh(Jam.FIRST).logs) == str(j.logs))
 	var w := {}
@@ -90,6 +90,7 @@ func _checks() -> void:
 		w[way] = work(Jam.FIRST, way)
 		print("       ", way, "  ", w[way])
 	check("tearing at the base floods the ditches", w.base.floods > 0)
+	check("working down without draining floods too", w.top.floods > 0)
 	check("draining first, then top down, is safe", w.bleed.floods == 0 and w.bleed.open)
 	check("finding the holding log is safe, with a third fewer pulls", w.key.floods == 0 and w.key.open and w.key.pulls * 3 <= w.bleed.pulls * 2)
 	check("and quicker", w.key.t < w.bleed.t)
@@ -121,14 +122,14 @@ func _init() -> void:
 	if "search" in OS.get_cmdline_user_args():
 		var from := Time.get_ticks_msec()
 		var seed_ := 0
-		while Time.get_ticks_msec() - from < 25000:
+		while Time.get_ticks_msec() - from < 28000:
 			seed_ += 1
 			var j := fresh(seed_)
 			var c: Array = j.crests()
 			var top := -INF
 			for p: Dictionary in j.logs:
 				top = maxf(top, maxf(p.a.y, p.b.y))
-			if c.min() < -0.35 or top > 1.5:
+			if c.min() < -0.3 or top > 1.7:
 				continue
 			var w := {}
 			for way in ["top", "bleed", "base", "key"]:

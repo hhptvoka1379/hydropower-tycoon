@@ -7,6 +7,7 @@ const Place := preload("res://scripts/place.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Wheel := preload("res://scripts/wheel.gd")
 const Paper := preload("res://scripts/paper.gd")
+const Weather := preload("res://scripts/weather.gd")
 const Pockets := preload("res://scripts/pockets.gd")
 
 const EYE := 1.62
@@ -22,10 +23,7 @@ var hands: Node3D
 var wheel: Node3D
 var paper: Node3D
 var pockets: Node3D
-var sun: DirectionalLight3D
-var env: Environment
-var sky_mat: ShaderMaterial
-var ink: ShaderMaterial
+var weather: Node3D
 var rope: MeshInstance3D
 var sound := {}
 
@@ -45,7 +43,7 @@ var pulled := false
 var log_ends: Array[Vector3] = []
 var glow: StandardMaterial3D
 var hit_at := Vector3.ZERO
-var shown := -0.22           # the water as drawn, easing after what the rules say
+var shown := -0.2           # the water as drawn, easing after what the rules say
 var warned := false
 var opened := false
 var lost := 0.0              # hours still to pass while you shore up a bank
@@ -61,7 +59,9 @@ func _ready() -> void:
 	add_child(land)
 	place = Place.new()
 	add_child(place)
-	_sky()
+	weather = Weather.new()
+	weather.land = land
+	add_child(weather)
 	cam = Camera3D.new()
 	cam.fov = 68.0
 	cam.near = 0.03
@@ -102,78 +102,6 @@ func _ready() -> void:
 	for t in ["tour", "look"]:
 		if "--" + t in OS.get_cmdline_user_args():
 			add_child(load("res://tests/%s.gd" % t).new())
-
-func _sky() -> void:
-	sun = DirectionalLight3D.new()
-	sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 70.0
-	sun.shadow_blur = 1.4
-	add_child(sun)
-	sky_mat = ShaderMaterial.new()
-	sky_mat.shader = load("res://scripts/sky.gdshader")
-	var sky := Sky.new()
-	sky.sky_material = sky_mat
-	sky.radiance_size = Sky.RADIANCE_SIZE_32
-	env = Environment.new()
-	env.background_mode = Environment.BG_SKY
-	env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
-	env.fog_enabled = true
-	env.fog_sun_scatter = 0.12
-	var w := WorldEnvironment.new()
-	w.environment = env
-	add_child(w)
-	var over := CanvasLayer.new()
-	add_child(over)
-	var r := ColorRect.new()
-	r.set_anchors_preset(Control.PRESET_FULL_RECT)
-	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ink = ShaderMaterial.new()
-	ink.shader = load("res://scripts/ink.gdshader")
-	r.material = ink
-	over.add_child(r)
-	_light()
-
-## The day: hour, sky overhead, sky at the edge, mist, sun, sun's colour, shade. Dim and misty at
-## either end, bright through the middle.
-const DAY := [
-	[5.0, Color(0.16, 0.19, 0.23), Color(0.33, 0.35, 0.36), 0.055, 0.0, Color(1, 0.8, 0.65), 0.2],
-	[6.3, Color(0.43, 0.47, 0.49), Color(0.68, 0.69, 0.66), 0.04, 0.16, Color(1, 0.84, 0.68), 0.36],
-	[7.6, Color(0.48, 0.57, 0.62), Color(0.82, 0.78, 0.68), 0.018, 0.5, Color(1, 0.84, 0.64), 0.42],
-	[9.5, Color(0.33, 0.52, 0.7), Color(0.82, 0.85, 0.8), 0.0032, 0.98, Color(1, 0.95, 0.85), 0.6],
-	[15.5, Color(0.32, 0.51, 0.7), Color(0.84, 0.85, 0.78), 0.0028, 0.98, Color(1, 0.94, 0.82), 0.6],
-	[17.8, Color(0.47, 0.52, 0.55), Color(0.86, 0.72, 0.55), 0.007, 0.52, Color(1, 0.7, 0.44), 0.36],
-	[19.2, Color(0.36, 0.38, 0.4), Color(0.7, 0.6, 0.49), 0.012, 0.16, Color(1, 0.68, 0.48), 0.32],
-	[20.4, Color(0.13, 0.15, 0.19), Color(0.27, 0.25, 0.26), 0.035, 0.0, Color(1, 0.55, 0.35), 0.17],
-]
-
-func _light() -> void:
-	var i := 0
-	while i < DAY.size() - 2 and hour > DAY[i + 1][0]:
-		i += 1
-	var a: Array = DAY[i]
-	var b: Array = DAY[i + 1]
-	var t := clampf((hour - a[0]) / (b[0] - a[0]), 0.0, 1.0)
-	var top: Color = a[1].lerp(b[1], t)
-	var edge: Color = a[2].lerp(b[2], t)
-	var lit := lerpf(a[4], b[4], t)
-	var shade := lerpf(a[6], b[6], t)
-	var up := sin(clampf((hour - 5.0) / 15.4, 0.0, 1.0) * PI)
-	sun.rotation = Vector3(-lerpf(0.09, 0.95, up), -(hour - 12.7) / 7.7 * 1.3 + 0.35, 0)
-	sun.light_energy = lit
-	sun.light_color = a[5].lerp(b[5], t)
-	sun.shadow_enabled = lit > 0.05
-	env.ambient_light_color = top.lerp(Color(0.8, 0.8, 0.78), 0.6)
-	env.ambient_light_energy = shade
-	env.fog_light_color = edge
-	env.fog_density = lerpf(a[3], b[3], t)
-	env.fog_sky_affect = clampf(env.fog_density * 16.0, 0.0, 0.75)
-	sky_mat.set_shader_parameter("top", top)
-	sky_mat.set_shader_parameter("horizon", edge)
-	sky_mat.set_shader_parameter("glow", clampf(lit + 0.25, 0.0, 1.0))
-	land.sky(top, edge, clampf(lit * 0.7 + shade, 0.2, 1.1))
 
 # ---- input ----
 
@@ -327,7 +255,7 @@ func _tool() -> void:
 			place.cut(gone)
 	elif target_kind == "log":
 		var id: String = target.get_meta("id")
-		if t == "rod" and hit_at.y < -0.35:
+		if t == "rod" and hit_at.y < -0.3:
 			_prod()
 		elif t == "rope":
 			_tie(id)
@@ -373,7 +301,7 @@ func _follow(out: Dictionary) -> void:
 			var lad: Node3D = place.lads[i]
 			if lad.wade:
 				lad.wade = false
-				lad.go(6.0 + i * 1.1, 4.4 + i * 0.7)
+				lad.go(9.0 + i * 1.1, 4.4 + i * 0.7)
 				lad.say(["Oi! Call out next time!", "I’m soaked through!"][i])
 	if out.flood:
 		lost = 5.0
@@ -404,7 +332,7 @@ func shout(words: String) -> void:
 				var lad: Node3D = place.lads[i]
 				if heard.call(lad):
 					lad.wade = false
-					lad.go(6.0 + i * 1.1, 4.4 + i * 0.7)
+					lad.go(9.0 + i * 1.1, 4.4 + i * 0.7)
 					lad.say(["Clear!", "Coming out!"][i])
 		"To work!":
 			for i in 2:
@@ -442,13 +370,13 @@ func _pull(heard: Callable) -> void:
 		return
 	if not tied:
 		place.bram.say("Pull what? There’s nothing tied.")
-	elif place.lads.any(func(l: Node3D) -> bool: return land.height(l.position.x, l.position.z) < -0.4):
+	elif place.lads.any(func(l: Node3D) -> bool: return land.height(l.position.x, l.position.z) < -0.3):
 		place.bram.say("Not with the lads down there! Call them clear.")
 	else:
 		pulling = true
 		place.bram.say("Walk on, Juno!")
-		place.horse.go(23.0, -1.5)
-		place.bram.go(24.0, 0.6)
+		place.horse.go(28.0, -1.5)
+		place.bram.go(29.0, 0.6)
 
 func _haul(dt: float) -> void:
 	var h: Node3D = place.horse
@@ -469,7 +397,7 @@ func _haul(dt: float) -> void:
 			log_ends[0] = tail
 			Shape.lay(place.great, log_ends[0], log_ends[1])
 			place.great.scale = Vector3.ONE
-			if not pulled and log_ends[0].x > 0.4:
+			if not pulled and log_ends[0].x > 3.0:
 				_breach()
 		Shape.lay(rope, log_ends[1], back)
 	rope.visible = tied
@@ -498,7 +426,7 @@ func _water(dt: float) -> void:
 	var was := shown
 	shown = lerpf(shown, j.level, 1.0 - exp(-dt * 0.5))
 	var rush := clampf(j.load / j.DITCHES + (was - shown) / maxf(dt, 0.001) * 2.0, 0.0, 1.0)
-	land.set_levels(shown, -1.3 + rush * 0.55)
+	land.set_levels(shown, land.layout.stream.trickle + rush * 0.6)
 	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(rush)), 1.0 - exp(-dt * 2.0))
 	for s: CPUParticles3D in place.spill.slice(0, 5):
 		s.position.y = minf(-0.62, shown - 0.15)
@@ -538,7 +466,7 @@ func _walk(dt: float) -> void:
 func _can_stand(p: Vector3) -> bool:
 	if absf(p.x) > 112.0 or absf(p.z) > 112.0 or land.water_depth(p.x, p.z) > 1.05:
 		return false
-	if absf(p.z + 1.6) < 2.3 and absf(p.x - land.cx(p.z)) < 4.7:
+	if absf(p.z + 1.6) < 2.3 and absf(p.x - land.cx(p.z)) < 7.0:
 		return false
 	for b in [["mill", 6.0], ["cottage", 4.4], ["church", 7.5], ["stall", 1.5]]:
 		if land.spot(b[0]).distance_to(Vector2(p.x, p.z)) < b[1]:
@@ -576,8 +504,6 @@ func _process(dt: float) -> void:
 			else:
 				hands.empty([Vector3(-0.215, 0.005, -0.47), Vector3(38, -32, 58), 0.8], [Vector3(0.215, 0.005, -0.47), Vector3(38, 32, -58), 0.8])
 		_: hands.hold()
-	# Ease the scratches off whatever you are trying to read.
-	ink.set_shader_parameter("strength", move_toward(ink.get_shader_parameter("strength") if ink.get_shader_parameter("strength") != null else 1.0, (1.0 - 0.6 * clampf(sun.light_energy, 0.0, 1.0)) if mode == "" else 0.3, dt * 3.0))
 	hands.step(dt, clampf(speed / 2.5, 0.0, 1.5))
 	_haul(dt)
 	_water(dt)
@@ -588,7 +514,7 @@ func _process(dt: float) -> void:
 		hour = 5.0
 	if int(hour) != was:
 		_toll(((int(hour) - 1) % 12) + 1)
-	_light()
+	weather.show_hour(hour)
 	var near := absf(pos.x - land.cx(pos.z))
 	sound.stream.volume_db = lerpf(-12.0, -32.0, clampf(near / 35.0, 0.0, 1.0))
 

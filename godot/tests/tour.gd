@@ -99,15 +99,15 @@ func _play() -> void:
 	await shot("04-map-early")
 	check("P swaps straight to the map", m.mode == "map" and not m.pockets.open)
 	var early: float = m.paper.drawn()
-	for p in [[14, 5], [18, -8], [24, -8], [16, 20], [6, 28], [6, -20]]:
+	for p in [[17, 5], [21, -8], [27, -8], [19, 20], [9, 28], [9, -20]]:
 		await stand(p[0], p[1])
 	check("the map fills in as you walk", m.paper.drawn() > early * 2.0)
-	await stand(7, 4)
+	await stand(10, 4)
 	await wait(0.4)
 	await shot("05-map-later")
 	await key(KEY_P)
 
-	await stand(12.2, 13)
+	await stand(15.2, 13)
 	await face(m.place.satchel.global_position)
 	await wait(0.3)
 	await shot("06-stall")
@@ -121,7 +121,7 @@ func _play() -> void:
 	await shot("08-satchel")
 	await key(KEY_I)
 
-	await stand(6.3, 1.6)
+	await stand(9.0, 1.4)
 	await face(m.place.great.global_position + Vector3(2.5, 0.3, 0.2))
 	await tool("rope")
 	await say("Pull!")
@@ -141,17 +141,17 @@ func _play() -> void:
 	check("the big log is in reach", m.target_kind == "log" and m.target == m.place.great)
 	await click()
 	check("no hitch before the horse is hired", not m.tied)
-	await stand(9.5, 2.0)
+	await stand(12.5, 2.0)
 	await face(m.place.bram.global_position + Vector3(0, 1.3, 0))
 	await click()
 	await wait(0.4)
 	await shot("10-bram")
 	check("eightpence hires the horse", m.rented and m.pockets.pence == 1)
-	await stand(6.3, 1.6)
+	await stand(9.0, 1.4)
 	await face(m.place.great.global_position + m.place.great.basis.y.normalized() * 3.7)
 	await click()
 	check("the log is hitched", m.tied)
-	await stand(6.6, 6.2)
+	await stand(9.6, 6.2)
 	await face(Vector3(2.5, 0.0, -1.0))
 	await say("Pull!")
 	await shot("11-wheel")
@@ -183,26 +183,26 @@ func _play() -> void:
 func by_hand() -> void:
 	var jam: RefCounted = m.place.jam
 	var before: int = jam.logs.size()
-	await stand(0.8, 3.0)
+	await stand(0.8, 1.6)
 	await tool("rod")
-	await face(Vector3(jam.x0 + 0.6, -0.9, 0.0))
+	await face(Vector3(jam.x0 + 0.6, -0.7, -1.4))
 	check("the rod finds the base (%s)" % m.target_kind, m.target_kind == "log")
 	for i in 8:
 		await click()
 		await wait(0.3)
 	check("prodding opens a leak", jam.leak > 0.005)
 	await wait(60.0)
-	check("the pool bleeds down with no flood (%.2f)" % jam.level, jam.level < -0.6 and jam.floods == 0)
+	check("the pool bleeds down with no flood (%.2f)" % jam.level, jam.level < -0.5 and jam.floods == 0)
 	var stirred := false
-	for turn in 260:
+	for turn in 420:
 		if jam.open():
 			break
-		var spot := Vector3(jam.x0 + [-2.6, -1.0, 0.8, 2.4][turn % 4], 0, 1.6 + 0.7 * (turn / 4 % 2))
+		var spot := Vector3(jam.x0 + [-4.4, -2.6, -1.0, 0.8, 2.6, 4.4][turn % 6], 0, 1.6 + 0.7 * (turn / 6 % 2))
 		await stand(spot.x, spot.z)
 		var best := {}
 		for p: Dictionary in jam.logs:
 			var mid: Vector3 = (p.a + p.b) * 0.5
-			if absf(mid.x - spot.x) < 2.2 and jam.effort(p) < 20.0 and (best.is_empty() or mid.y > (best.a.y + best.b.y) * 0.5):
+			if absf(mid.x - spot.x) < 2.2 and jam.effort(p) < 26.0 and (best.is_empty() or mid.y > (best.a.y + best.b.y) * 0.5):
 				best = p
 		if best.is_empty():
 			continue

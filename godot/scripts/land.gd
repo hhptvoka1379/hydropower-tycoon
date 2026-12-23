@@ -9,11 +9,13 @@ var layout: Dictionary
 var noise := FastNoiseLite.new()
 var pool: MeshInstance3D
 var low: MeshInstance3D
-var pool_y := -0.22
-var low_y := -1.3
+var pool_y := -0.2
+var low_y := -1.12
 
 func _init() -> void:
 	layout = JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
+	pool_y = layout.stream.pool
+	low_y = layout.stream.trickle
 	noise.seed = 5
 	noise.frequency = 0.045
 
@@ -27,15 +29,15 @@ func cx(z: float) -> float:
 func height(x: float, z: float) -> float:
 	var d := absf(x - cx(z))
 	var n := noise.get_noise_2d(x, z) * 0.5 + 0.5
-	var y := lerpf(-1.75 + n * 0.25, 0.0, smoothstep(3.2, 5.3, d))
-	y += pow(maxf(d - 10.0, 0.0) / 50.0, 2.0) * 1.7 + n * 0.5 * smoothstep(5.0, 13.0, d)
+	var y := lerpf(layout.stream.bed + n * 0.14, 0.0, smoothstep(layout.stream.bed_half, layout.stream.bank_half, d))
+	y += pow(maxf(d - 13.0, 0.0) / 50.0, 2.0) * 1.7 + n * 0.5 * smoothstep(8.0, 16.0, d)
 	return y
 
 func on_path(x: float, z: float) -> bool:
-	return absf(x - cx(z) - 8.5) < 1.0
+	return absf(x - cx(z) - 11.5) < 1.0
 
 func in_field(x: float, z: float) -> bool:
-	return x < -13.0 and x > -53.0 and z > -27.0 and z < 27.0
+	return x < -16.0 and x > -53.0 and z > -27.0 and z < 27.0
 
 func water_depth(x: float, z: float) -> float:
 	return maxf(0.0, (pool_y if z < layout.jam[1] else low_y) - height(x, z))
@@ -48,13 +50,13 @@ func _ready() -> void:
 func _tint(x: float, z: float, y: float) -> Color:
 	var n := noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 0.5 + 0.5
 	var d := absf(x - cx(z))
-	if d < 5.6 and y < -0.12:
+	if d < layout.stream.bank_half and y < -0.12:
 		return Color(0.17, 0.13, 0.09).lerp(Color(0.25, 0.2, 0.13), n)
 	if on_path(x, z):
 		return Color(0.43, 0.35, 0.24).lerp(Color(0.35, 0.28, 0.19), n)
 	if in_field(x, z):
 		return [Color(0.46, 0.38, 0.19), Color(0.26, 0.2, 0.14), Color(0.34, 0.36, 0.17)][int(floor((z + 27.0) / 9.0)) % 3].darkened(n * 0.2)
-	var wet := 1.0 - smoothstep(5.0, 14.0, d)
+	var wet := 1.0 - smoothstep(8.0, 17.0, d)
 	return Color(0.34, 0.42, 0.17).lerp(Color(0.46, 0.44, 0.21), n).lerp(Color(0.36, 0.27, 0.14), wet * 0.5)
 
 func _up(x: float, z: float) -> Vector3:
@@ -93,7 +95,7 @@ func _ground() -> void:
 
 func _sheet(z0: float, z1: float, speed: float) -> MeshInstance3D:
 	var plane := PlaneMesh.new()
-	plane.size = Vector2(15.0, z1 - z0)
+	plane.size = Vector2(21.0, z1 - z0)
 	plane.subdivide_width = 14
 	plane.subdivide_depth = int(z1 - z0)
 	var m := ShaderMaterial.new()
@@ -210,7 +212,7 @@ func _hue(x: float, z: float, r: RandomNumberGenerator) -> Color:
 
 ## Where you need to see and work, the growth stays low.
 func _trodden(x: float, z: float) -> bool:
-	return x > cx(z) + 3.0 and x < cx(z) + 14.0 and z > -6.5 and z < 17.0
+	return x > cx(z) + 4.0 and x < cx(z) + 17.0 and z > -6.5 and z < 17.0
 
 func _reeds(r: RandomNumberGenerator) -> void:
 	for kind in 3:
@@ -219,8 +221,8 @@ func _reeds(r: RandomNumberGenerator) -> void:
 		for i in 2300:
 			var z := r.randf_range(-48.0, 46.0)
 			var side := -1.0 if r.randf() < 0.55 else 1.0
-			var x := cx(z) + side * (4.0 + pow(r.randf(), 1.7) * 9.0)
-			if _trodden(x, z) or on_path(x, z) or height(x, z) < -0.95 or Vector2(x, z).distance_to(spot("mill")) < 7.0 or (absf(z + 1.8) < 2.2 and absf(x - cx(z)) < 5.0):
+			var x := cx(z) + side * (6.4 + pow(r.randf(), 1.7) * 9.0)
+			if _trodden(x, z) or on_path(x, z) or height(x, z) < -0.95 or Vector2(x, z).distance_to(spot("mill")) < 7.0 or (absf(z + 1.8) < 2.2 and absf(x - cx(z)) < 8.0):
 				continue
 			var clear := noise.get_noise_2d(x * 3.0, z * 3.0 + 200.0)
 			var tall := r.randf_range(0.85, 1.7) * (0.55 if clear < -0.18 else 1.0)
@@ -328,7 +330,7 @@ func _trees(r: RandomNumberGenerator) -> void:
 		var cols: Array[Color] = []
 		for i in 22:
 			var z := r.randf_range(-40.0, 40.0)
-			var x := cx(z) + (r.randf_range(5.5, 13.0) * (-1.0 if r.randf() < 0.6 else 1.0))
+			var x := cx(z) + (r.randf_range(8.5, 16.0) * (-1.0 if r.randf() < 0.6 else 1.0))
 			if _trodden(x, z) or on_path(x, z) or in_field(x, z) or Vector2(x, z).distance_to(spot("mill")) < 8.0:
 				continue
 			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.2)), Vector3(x, height(x, z) - 0.05, z)))
@@ -346,6 +348,6 @@ func _growth() -> void:
 	_trees(r)
 	for i in 34:
 		var z := r.randf_range(-20.0, 34.0)
-		var x := cx(z) + r.randf_range(-4.4, 4.4)
+		var x := cx(z) + r.randf_range(-7.0, 7.0)
 		Shape.put(self, Shape.blob(0.2, i), Color(0.3, 0.29, 0.25).darkened(r.randf() * 0.35), Vector3(x, height(x, z) + 0.05, z),
 			Vector3(0, r.randf() * 360.0, 0), Vector3(r.randf_range(0.3, 0.9), r.randf_range(0.2, 0.5), r.randf_range(0.3, 0.8)))

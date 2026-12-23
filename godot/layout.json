@@ -1,6 +1,6 @@
 {
   "map": { "x0": -60, "z0": -45, "w": 120, "h": 90 },
-  "stream": { "amp": 2.5, "freq": 0.06, "phase": 0.4 },
-  "jam": [0, -2], "start": [5.6, 8.5], "horse": [10, -1.5], "stall": [15, 13],
-  "mill": [-9, 35], "cottage": [27, -15], "church": [44, -33], "tomas": [-9.5, 7]
+  "stream": { "amp": 2.5, "freq": 0.06, "phase": 0.4, "bed_half": 5.0, "bank_half": 8.0, "bed": -1.3, "pool": -0.2, "trickle": -1.12 },
+  "jam": [0, -2], "start": [9.6, 8.5], "horse": [13, -1.5], "stall": [18, 13],
+  "mill": [-12, 35], "cottage": [30, -15], "church": [47, -33], "tomas": [-12.5, 7]
 }

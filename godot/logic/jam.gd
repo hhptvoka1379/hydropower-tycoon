@@ -5,21 +5,21 @@ extends RefCounted
 ## rested on it is laid again, lower. So you can see what holds what, and nothing is scripted.
 ## Lengths are metres, time is seconds, y = 0 is the top of the bank.
 
-const HALF := 4.4            # half the width of the water at the jam
-const COLUMNS := 17          # upright strips the face is measured in
+const HALF := 6.0            # half the width of the water at the jam
+const COLUMNS := 21          # upright strips the face is measured in
 const GAP := 0.4             # leaves and silt stop a hole up to this tall
-const FULL := -0.22          # how high the stream will fill the pool
-const EMPTY := -1.15         # below this the stream runs free
+const FULL := -0.2          # how high the stream will fill the pool
+const EMPTY := -0.95         # below this the stream runs free
 const SEEP_IN := 0.0025      # the stream refills the pool, metres a second
 const LEAK_EACH := 0.0012    # each good prod at the base opens a lasting leak
 const LEAK_MOST := 0.009
-const LEAK_TO := -0.8        # prodding draws the pool down this far; the rest needs timber out
-const FIRST := 30            # the first jam's layout, picked with tests/jam.gd
-const DITCHES := 0.45        # how much sudden water the ditches will carry
+const LEAK_TO := -0.6        # prodding draws the pool down this far; the rest needs timber out
+const FIRST := 3005          # the first jam's layout, picked with tests/jam.gd
+const DITCHES := 0.3        # how much sudden water the ditches will carry
 const DITCHES_CLEAR := 0.012 # and how fast it runs off, a second
-const SWEPT := 0.03          # each log washed down adds this
+const SWEPT := 0.035          # each log washed down adds this
 const FALL := 0.16           # a log that drops this far has come loose
-const HANDS := 11.0          # the most you can shift by hand; a lever doubles it
+const HANDS := 14.0          # the most you can shift by hand; a lever doubles it
 
 var ground: Callable         # ground(x, z) -> height
 var x0 := 0.0                # middle of the stream
@@ -129,16 +129,16 @@ func build(seed_: int) -> void:
 	leak = 0.0
 	load = 0.0
 	floods = 0
-	for i in 30:
+	for i in 46:
 		var best := {}
 		for tries in 9:          # flood timber finds the low places
 			var p := {}
-			if i == 17:
-				p = {id = "great", x = x0 + 1.8 + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = 8.3, r = 0.37}
+			if i == 27:
+				p = {id = "great", x = x0 + 4.1 + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = 8.3, r = 0.37}
 			elif i % 4 == 3:
-				p = {id = "d%d" % i, x = x0 + r.randf_range(-3.4, 3.4), z = z0 + r.randf_range(-0.5, 0.6), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.4, 3.8), r = r.randf_range(0.1, 0.16)}
+				p = {id = "d%d" % i, x = x0 + r.randf_range(-5.2, 5.2), z = z0 + r.randf_range(-0.6, 0.7), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.4, 3.8), r = r.randf_range(0.1, 0.16)}
 			else:
-				p = {id = "c%d" % i, x = x0 + r.randf_range(-3.0, 3.0), z = z0 + r.randf_range(-0.8, 0.8), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.4, 6.2), r = r.randf_range(0.14, 0.25)}
+				p = {id = "c%d" % i, x = x0 + r.randf_range(-4.8, 4.8), z = z0 + r.randf_range(-1.0, 1.0), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.6, 7.4), r = r.randf_range(0.14, 0.25)}
 			p.merge({brush = false, heaved = 0.0})
 			_lay(p, logs)
 			var y: float = (p.a.y + p.b.y) * 0.5 + 0.8 * absf(p.a.y - p.b.y) / p.long * 2.0
@@ -150,7 +150,7 @@ func build(seed_: int) -> void:
 	var n := 0
 	for i in logs.size():       # brush caught in the upper timbers
 		var p: Dictionary = logs[i]
-		if p.id == "great" or (i > 9 and r.randf() < 0.5 and n < 8):
+		if p.id == "great" or (i > 14 and r.randf() < 0.5 and n < 12):
 			p.brush = true
 			n += 1
 
@@ -179,7 +179,7 @@ func burden(p: Dictionary) -> float:
 ## How hard it is to draw out: its own weight, what lies on it, and the water leaning on it.
 func effort(p: Dictionary) -> float:
 	var wet := clampf((level - (p.a.y + p.b.y) * 0.5) / 0.8, 0.0, 1.0)
-	return weight(p) * 0.6 + burden(p) + wet * 1.6
+	return weight(p) * 0.8 + burden(p) * 1.2 + wet * 2.0 + 1.0
 
 func crests() -> Array:
 	var out := []

@@ -37,6 +37,8 @@ Quotes are your exact words. Started 2026-12-23.
 - **There is no game over and there are no hunger or cold meters; mistakes cost time and change what people say at the end.** Claude, you approved (in the plan), 2026-12-23.
 - **Walking runs a slow clock, and "rest until..." skips days or weeks, then shows what changed.** Claude, you approved (in the plan), 2026-12-23.
 - **Before the art, the 1670s mills, tools, dress and who had to clear watercourses get a short historical check.** Claude, you approved (in the plan; you later agreed with "yep!" that the history prompt is still fine to run), 2026-12-23. Done in another session: `docs/research/england-1670s.md`.
+- **The game is also about exploring: there must be real walking, with places further apart.** You, 2026-12-23. "there's no walking to be done, I want it to also be exploratory" and "everything is too close to everything else"
+- **The river is wide and shallow, like a canal.** You, 2026-12-23. "the river is also too narrow and deep, have you ever seen a canal?" (Now 16 m from bank to bank and about a metre deep behind the jam; it was 10 m and 1.5 m.)
 - **The scene also has a church and a market stall.** Claude, not yet confirmed, 2026-12-23.
 
 ## Player
@@ -79,6 +81,9 @@ Quotes are your exact words. Started 2026-12-23.
 - **Too much water at once floods Tomas's meadow and costs you five hours of daylight shoring up his bank.** Claude, not yet confirmed, 2026-12-23.
 - **The lever shifts twice what bare hands can. Every jam can be cleared with bare hands and no horse, only slower.** Claude, not yet confirmed, 2026-12-23.
 - **Lads left in the water during a rush are soaked and run out shouting.** Claude, not yet confirmed, 2026-12-23.
+- **Clearing a jam has to be risky, and you can be swept away.** You, 2026-12-23. "the bundles are too easy to remove, i want there to be risky, risk of being swept away"
+- **Below the jam the stream runs considerably lower than behind it.** You, 2026-12-23. "the flow out past the debris should be considerably lower"
+- **Logs are procedural, and the physics and collisions have to be much better.** You, 2026-12-23. "procedural logs", "better physics", "the collisions are atrocious"
 - **Clearing a jam has four steps: strip the branches and leaves, prod the base with long rods so the water bleeds away slowly, study the logs and stones and pull them in the right order, then haul the timber off and stake the banks with willow.** Claude, you approved (in the plan; the rods and the branches were your idea), 2026-12-23.
 - **Pulling fast or in the wrong order sends a surge and silt onto the ditches, fields, wheel and fish.** Claude, you approved (in the plan), 2026-12-23.
 - **Wet weather flushes silt but raises the flood risk; dry spells are safe but the wheel earns less.** Claude, you approved (in the plan), 2026-12-23.
@@ -152,6 +157,7 @@ Quotes are your exact words. Started 2026-12-23.
 - **Pictures are rough woodcuts, like a cheap printed ballad sheet, instead of icons.** Claude, you approved, 2026-12-23. "approved"
 - **People and hands should look more human, not like sausages or beans, and still be light to draw.** You, 2026-12-23. "efficient but more human like, less sausage or bean shapes"
 - **What you carry should be a better-made bag, shown from a better angle; it is a prop held up for the player and does not have to make sense.** You, 2026-12-23. "better baskets and better perspective, it's a fake item rendered in front of the player it doesn't have to make sense" (Claude took "baskets" to mean the pouch and the satchel.)
+- **Real fog in the world, and nothing laid over the screen.** You, 2026-12-23. "there's an overlay that's like dirty lens,... but we need fog not a dirty viewport" (The scratched-ink layer is deleted.)
 - **The ballad-sheet style of the first woodcuts is fine.** You, 2026-12-23. "oh that's not bad I don't mind the style"
 - **You sent six pictures as references for the look, with only the words "and so on".** You, 2026-12-23. They show:
   1. a black and white scratched-ink picture of a straight channel between tall reeds, with a small pale figure far off;
@@ -160,7 +166,7 @@ Quotes are your exact words. Started 2026-12-23.
   4. a colour photo of bare trees and a birch in fog over dark water and rust-brown grass;
   5. a painting of flat green marsh under a streaked pink and cream evening sky, with one dark tree;
   6. a painting of a stream glinting between dark, overgrown green banks.
-- **What Claude took from them: flat marshland, rust and olive reeds, bare trees, dark mirror-like water, streaked skies, and a scratched-ink finish over the picture that eases off in the bright of the day.** Claude, not yet confirmed, 2026-12-23.
+- **What Claude took from them: flat marshland, rust and olive reeds, bare trees, dark mirror-like water and streaked skies.** Claude, not yet confirmed, 2026-12-23.
 - **Mist and light follow the hour; the reeds and bare trees stay all day.** Claude, not yet confirmed (told to you after the light message; you did not object), 2026-12-23.
 - **A day runs from about 5 in the morning to about half past 8 at night, one real minute to the hour, and the night is skipped. The scene starts at about twenty past six, so in the misty light.** Claude, not yet confirmed, 2026-12-23.
 - **Everything is made of simple placeholder shapes and generated sounds until the Blender models exist.** Claude, not yet confirmed, 2026-12-23.
@@ -182,6 +188,8 @@ Quotes are your exact words. Started 2026-12-23.
 - **An agent reads the older part of the conversation to fill in what was missed.** You, 2026-12-23. "use an agent to read your pre-compaction transcript"
 - **To try the game you want one command to run, which also uploads what Claude needs to see to git.** You, 2026-12-23. "give me a command and I'll run it (make sure it has all the things necessary to upload to git where you can see it)"
 - **Heavy drawing is batched and run on your Mac, which has the graphics power.** You, 2026-12-23. "remember you can do batch work and then give me a command to run it on my local machine here that has more than enough GPU power"
+- **Several sessions work at once from your other setup, each delivering to its own branch.** You, 2026-12-23. "give me more work (several agents can run at once) to deliver onto the branches from my other setup" (Jobs are in `handoff/`: valley, air, timber, map tool.)
+- **It has to run faster.** You, 2026-12-23. "performance isn't the best and we're still working of basically peanuts"
 - **A separate agent makes the people, hands and bags.** You, 2026-12-23. "let another opus agent make the player models"
 - **That command fetches Godot once, takes set pictures, opens the game for you, then puts the pictures and a short log on the branch with your home folder and user name removed.** Claude, not yet confirmed, 2026-12-23.
 - **Claude may write prompts for you to run in other sessions; each has to include how to fetch from GitHub, and those sessions can push to the branch.** You, 2026-12-23. "you have to include all the github fetching instructions from the branch and the other session can push to the branch?"
@@ -230,6 +238,8 @@ Quotes are your exact words. Started 2026-12-23.
 
 ## Changed or dropped
 
+- **A scratched-ink finish over the whole picture.** Claude, 2026-12-23. Dropped after you called it a dirty lens; replaced by fog in the world.
+- **The first jam layout, 10 m wide with 30 logs.** Claude, 2026-12-23. Replaced by one of 46 logs for the wider river, with heavier timber and ditches that take less water.
 - **Dismantle one big old dam.** You, 2026-12-23. "maybe we have to dismantle a DAM" and then "Big old one (Recommended)". Replaced the same day by debris jams only ("Debris dams only").
 - **The first restoration plan (Hollin Dam, the Millbeck station, a drowned mill and road, drawing down a lake and replanting its bed).** Claude, 2026-12-23. Never approved; your 1670s idea arrived first and the plan was rewritten around it.
 - **Income from an automatic dam.** You, 2026-12-23. Replaced by the water mill.

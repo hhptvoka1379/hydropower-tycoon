@@ -96,3 +96,9 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - Found and closed a cheat: prodding alone could empty the pool.
 - 11 rule checks pass (`godot/tests/jam.gd`), including that any order of pulls gets there with bare hands.
 - Put the rules into the scene. The scripted playthrough now also clears the whole jam by hand with real clicks; all 27 checks pass.
+
+### You played it
+- Your Mac ran the command and the upload worked: 5 minutes of play, 93 frames a second on average at 3420 by 2082, worst frame 140 ms, one picture. That was the version before the new jam rules.
+- You sent eleven points: messy hands, a dirty-lens overlay, bad collisions, no walking, jams too easy and without risk, too much water below the jam, a river too narrow and deep, slow, procedural logs, better physics, everything too close together and no ground textures. You also asked for work to run elsewhere.
+- Deleted the overlay. Split the scene so each file has one owner. Widened the river and made it shallow. Fitted a new 46-log jam to it: tearing at the base now sends 36 logs down at once, and working down without draining the pool first floods the meadow. All checks pass.
+- Wrote four jobs for parallel sessions in `handoff/` and removed the outdated valley prompt.

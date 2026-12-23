@@ -2,22 +2,22 @@ extends Node
 ## Saves pictures of set views. Run: godot --path godot -- --look <folder> <view> [<view> ...]
 
 const VIEWS := {   # hour, x, z, look at, tool, mode
-	"dawn": [6.3, 5.6, 8.5, Vector3(0, 0.7, -3), "rod", ""],
-	"day": [12.0, 5.6, 8.5, Vector3(0, 0.7, -3), "billhook", ""],
-	"dusk": [18.9, 5.6, 8.5, Vector3(0, 0.9, -3), "lever", ""],
-	"pool-dawn": [6.6, 6.6, -9.5, Vector3(0, 0.4, -24), "rope", ""],
-	"pool-dusk": [19.1, 6.6, -9.5, Vector3(0, 0.6, -24), "rope", ""],
-	"sheet": [8.4, 5.6, 8.5, Vector3(0, 0.9, -3), "rod", "sheet"],
-	"map": [10.5, 7.0, 4.0, Vector3(0, 0.9, -3), "rod", "map"],
-	"pouch": [10.5, 5.6, 8.5, Vector3(0, 0.9, -3), "rod", "pockets"],
-	"satchel": [15.0, 11.6, 11.8, Vector3(15, 1.2, 13.4), "rod", "pockets"],
-	"wheel": [9.0, 5.6, 8.5, Vector3(0, 0.9, -3), "rod", "wheel"],
-	"stall": [11.0, 11.6, 11.8, Vector3(15, 1.5, 13.2), "billhook", ""],
-	"horse": [14.0, 8.6, 5.5, Vector3(10.3, 1.3, -1.5), "rope", ""],
-	"mill": [9.6, 3.4, 22.0, Vector3(-6, 2.4, 35), "rod", ""],
+	"dawn": [6.3, 9.6, 8.5, Vector3(0, 0.7, -3), "rod", ""],
+	"day": [12.0, 9.6, 8.5, Vector3(0, 0.7, -3), "billhook", ""],
+	"dusk": [18.9, 9.6, 8.5, Vector3(0, 0.9, -3), "lever", ""],
+	"pool-dawn": [6.6, 9.6, -9.5, Vector3(0, 0.4, -24), "rope", ""],
+	"pool-dusk": [19.1, 9.6, -9.5, Vector3(0, 0.6, -24), "rope", ""],
+	"sheet": [8.4, 9.6, 8.5, Vector3(0, 0.9, -3), "rod", "sheet"],
+	"map": [10.5, 10.0, 4.0, Vector3(0, 0.9, -3), "rod", "map"],
+	"pouch": [10.5, 9.6, 8.5, Vector3(0, 0.9, -3), "rod", "pockets"],
+	"satchel": [15.0, 14.6, 11.8, Vector3(18, 1.2, 13.4), "rod", "pockets"],
+	"wheel": [9.0, 9.6, 8.5, Vector3(0, 0.9, -3), "rod", "wheel"],
+	"stall": [11.0, 14.6, 11.8, Vector3(18, 1.5, 13.2), "billhook", ""],
+	"horse": [14.0, 11.6, 5.5, Vector3(13.3, 1.3, -1.5), "rope", ""],
+	"mill": [9.6, 4.4, 21.0, Vector3(-9, 2.4, 35), "rod", ""],
 	"jam": [11.0, 0.8, 4.2, Vector3(0.2, -0.3, -2), "lever", ""],
 	"rash": [11.0, 0.8, 4.2, Vector3(0.2, -0.5, -2), "lever", ""],
-	"log": [10.0, 6.3, 1.6, Vector3(3.5, 0.3, -1.2), "billhook", ""],
+	"log": [10.0, 9.0, 1.4, Vector3(5.5, 0.3, -1.2), "billhook", ""],
 }
 
 func _ready() -> void:
@@ -47,13 +47,13 @@ func _go() -> void:
 		m.hands.tool = m.hands.TOOLS.find(v[4])
 		m.pockets.satchel = name_ == "satchel"
 		if name_ == "map":
-			for p in [[14, 5], [18, -8], [24, -8], [16, 20], [6, 28], [6, -20], [7, 4]]:
+			for p in [[17, 5], [21, -8], [27, -8], [19, 20], [9, 28], [9, -20], [10, 4]]:
 				m.paper.walk(Vector3(p[0], 0, p[1]))
 		if name_ == "rash":     # keep tearing out the lowest log you can shift until it goes
 			for pulls in 8:
 				if m.place.jam.floods > 0:
 					break
-				var can: Array = m.place.jam.logs.filter(func(p: Dictionary) -> bool: return m.place.jam.effort(p) < 22.0)
+				var can: Array = m.place.jam.logs.filter(func(p: Dictionary) -> bool: return m.place.jam.effort(p) < 26.0)
 				var low: Dictionary = can.reduce(func(p: Dictionary, q: Dictionary) -> Dictionary: return q if q.a.y + q.b.y < p.a.y + p.b.y else p)
 				var out: Dictionary = m.place.take(low.id)
 				m._follow(out)
