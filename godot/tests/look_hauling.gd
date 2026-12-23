@@ -22,16 +22,66 @@ func see(name_: String, x: float, z: float, at: Vector3, up := 0.0) -> void:
 func _go(only: Array) -> void:
 	await wait(0.5)
 	await click()
-	m.hour = 11.0
-	for v in ["pile"]:
+	m.crew.rented = true
+	for v in ["pile", "bunch", "pull", "mill"]:
 		if only.is_empty() or v in only:
+			m.hour = 11.0
 			await call(v)
+	print("frame time %.1f ms" % (1000.0 / Engine.get_frames_per_second()))
 	get_tree().quit()
 
+func give(least: float, most: float) -> RigidBody3D:
+	var p: Dictionary = m.place.jam.logs.filter(func(q: Dictionary) -> bool:
+		var kg: float = m.Haul.heft(q.long, q.r)
+		return kg > least and kg < most)[-1]
+	m.place.cut_all(p.id)
+	return m.place.take(p.id).body
+
+func put(b: RigidBody3D, at: Vector3, turn: float) -> void:
+	b.remove_meta("shove")
+	var way := Vector3(cos(turn), 0, sin(turn))
+	b.global_transform = Transform3D(Basis(way.cross(Vector3.UP), way, Vector3.UP), at)
+	b.linear_velocity = Vector3.ZERO
+
 func pile() -> void:
-	await see("jam", 0.8, 4.2, Vector3(0.2, -0.5, -2))
-	for p: Dictionary in m.place.jam.logs.slice(-22):
-		m._follow(m.place.take(p.id))
-	await wait(3.0)
-	await see("pile", 9.5, 9.0, m.place.pile_at + Vector3(0, 0.4, 0))
-	await see("pile-end", 14.0, 12.5, m.place.pile_at + Vector3(0, 0.4, 0))
+	for i in 12:
+		m.bring_in(give(0.0, 3000.0), "hand")
+		await wait(0.2)
+	await wait(2.0)
+	await see("pile", 10.5, 6.5, m.place.pile_at + Vector3(0, 0.4, 0))
+
+func bunch() -> void:
+	for k in 2:
+		var three := []
+		for i in 3:
+			three.append(give(60.0, 400.0))
+			put(three[i], Vector3(9.8 + k * 0.5, 0.6, 5.4 + i * 0.55 + k * 3.4), [[0.0, 0.05, -0.05], [0.1, 0.8, -0.6]][k][i])
+		await wait(2.0)
+		m.drift.bind(three)
+	await wait(1.5)
+	await see("bunch", 8.6, 10.4, Vector3(10.0, 0.2, 7.2))
+	var b: RigidBody3D = m.drift.loose.filter(func(q: RigidBody3D) -> bool: return q.get_meta("bound"))[0]
+	m.mode = ""
+	await stand(8.4, 5.2)
+	await face(b.global_position)
+	m.held = m.drift.hold(b, b.global_position, m._hand_at)
+	await wait(1.0)
+	await see("held", m.pos.x, m.pos.z, m.pos + Vector3(-0.5, 0.9, -2.0))
+	m._let_go()
+
+func pull() -> void:
+	m.shout("Stand clear!")
+	var b := give(500.0, 1100.0)
+	await wait(5.0)
+	m.crew.tie("", b)
+	await wait(4.0)
+	m.crew.pull()
+	await wait(5.5)
+	await see("pull", 8.6, 4.4, Vector3(10.0, 0.4, -1.0))
+
+func mill() -> void:
+	m.opened = true
+	for i in 4:
+		put(give(60.0, 1000.0), Vector3(m.land.cx(26.0) - 3.0 + i, -0.5, 24.0 + i), 1.4)
+	await wait(25.0)
+	await see("mill", 1.0, 30.0, Vector3(m.land.cx(35.0) - 5.5, -0.3, 35.0))

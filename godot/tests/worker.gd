@@ -11,6 +11,7 @@ signal done
 var job: Callable
 var drift: Node3D
 var place: Node3D
+var balked := []
 var note := {}               # where the time goes
 
 func _ready() -> void:
@@ -139,13 +140,13 @@ func work_free(p: Dictionary) -> RigidBody3D:
 ## Take hold of the end nearer the bank and bring it to `to`, by way of `via`.
 func drag(body: RigidBody3D, to: Vector2, via: Array[Vector2] = []) -> bool:
 	var from: float = m.played
-	for i in 3:
+	for i in 5:                   # something may lie in the way: try it from other sides, then the other end
 		if not is_instance_valid(body):
 			return false
 		var y: Vector3 = body.global_basis.y * float(body.get_meta("half"))
 		var ends := [body.global_position - y, body.global_position + y]
-		var end: Vector3 = ends[0] if flat(ends[0]).distance_to(to) < flat(ends[1]).distance_to(to) else ends[1]
-		var off := (to - flat(end)).normalized() * 1.2
+		var end: Vector3 = ends[0] if (flat(ends[0]).distance_to(to) < flat(ends[1]).distance_to(to)) == (i < 3) else ends[1]
+		var off := (to - flat(end)).normalized().rotated([0.0, 1.6, -1.6, 0.0, 3.1][i]) * 1.2
 		await go(end.x + off.x, end.z + off.y, 0.7)
 		await wait(LOOK)
 		await have("rod")
@@ -188,7 +189,7 @@ func pry(body: RigidBody3D) -> bool:
 			await click()
 			heaves += 1
 			await wait(BEAT)
-			if body.global_position.distance_to(m.player.position) > 2.6:
+			if not is_instance_valid(body) or body.global_position.distance_to(m.player.position) > 2.6:
 				break
 		if heaves == last:
 			await go(p.x - side * 1.0, p.z + randf_range(-1.5, 1.5), 0.5)
@@ -299,9 +300,15 @@ func whole(hire: bool) -> void:
 	tell("drained to %.2f, leak %.4f" % [place.jam.level, place.jam.leak])
 	while m.played < 2400.0 and not m.when.has("finished"):
 		var out := loose_in_stream()
+		balked = balked.filter(func(b: Variant) -> bool: return is_instance_valid(b))
+		if out.all(func(b: RigidBody3D) -> bool: return b in balked):
+			balked.clear()
+		out = out.filter(func(b: RigidBody3D) -> bool: return b not in balked)
 		out.sort_custom(func(b: RigidBody3D, c: RigidBody3D) -> bool: return b.global_position.distance_to(m.pos) < c.global_position.distance_to(m.pos))
 		if not out.is_empty():
 			await deal(out[0])
+			if is_instance_valid(out[0]) and drift.in_stream(out[0], m.RUNNING):
+				balked.append(out[0])        # leave it for now and see to another
 			continue
 		if m.opened:
 			await wait(1.0)
