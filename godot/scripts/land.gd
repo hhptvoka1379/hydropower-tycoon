@@ -1036,7 +1036,7 @@ func _tree(kind: String, seed_: int) -> Array:
 			for s in each:
 				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35, 0.6][look]
 				var tone: Color = k.leaf[0].lerp(k.leaf[1], r.randf() if kind not in ["thorn", "apple"] else float(r.randf() < 0.45))
-				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.2), 1.6, 3.9, 1.25][look], r, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), k.get("slim", 1.0), uv if look != 2 else null)
+				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.2), 1.6, 3.9, 0.95][look], r, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), k.get("slim", 1.0), uv if look != 2 else null)
 		made.append(_cut(v, n, c, uv))
 	return made
 
@@ -1049,7 +1049,7 @@ func _hedge_mesh() -> Array:
 		var n := PackedVector3Array()
 		var c := PackedColorArray()
 		var uv := PackedVector2Array()
-		var core := [Color(0.22, 0.29, 0.12), Color(0.26, 0.35, 0.14), Color(0.33, 0.45, 0.17)][look] as Color
+		var core := [Color(0.22, 0.29, 0.12), Color(0.2, 0.27, 0.11), Color(0.33, 0.45, 0.17)][look] as Color
 		var ring := [Vector2(-0.38, 0), Vector2(-0.5, 0.7), Vector2(-0.3, 1.35), Vector2(0.3, 1.4), Vector2(0.5, 0.7), Vector2(0.38, 0)]
 		for i in ring.size() - 1:
 			var a: Vector2 = ring[i]
@@ -1066,16 +1066,16 @@ func _hedge_mesh() -> Array:
 				c.append(core)
 			for i in [14, 5, 0][look]:
 				_leaf(v, n, c, Vector3(x * 1.04, r.randf_range(0.1, 1.35), r.randf_range(-0.45, 0.45)), Vector3(x, 0.4, 0), [0.17, 0.24, 0.4][look], r, Color(0.36, 0.5, 0.18).darkened(r.randf() * 0.2), 1.0, uv if look != 2 else null)
-		for i in [120, 52, 5][look]:
+		for i in [120, 80, 5][look]:
 			var a := r.randf_range(-0.2, PI + 0.2)
 			var out := Vector3(0, sin(a), cos(a))
-			var at := Vector3(r.randf_range(-1.15, 1.15), 0.72 + out.y * 0.72, out.z * 0.52)
+			var at := Vector3(r.randf_range(-1.15, 1.15), 0.72 + out.y * 0.76, out.z * 0.62)
 			if r.randf() < 0.3:
 				at.y *= r.randf()
 			var tone := Color(0.4, 0.55, 0.19).lerp(Color(0.29, 0.42, 0.15), r.randf())
 			if r.randf() < 0.1:
 				tone = Color(0.92, 0.91, 0.83)
-			_leaf(v, n, c, at, out + Vector3(0, 0.3, 0), [r.randf_range(0.1, 0.19), 0.24, 0.45][look] * (0.55 if tone.b > 0.8 else 1.0), r, tone, 1.0, uv if look != 2 else null)
+			_leaf(v, n, c, at, out + Vector3(0, 0.3, 0), [r.randf_range(0.1, 0.19), 0.25, 0.45][look] * (0.55 if tone.b > 0.8 else 1.0), r, tone, 1.0, uv if look != 2 else null)
 		made.append(_cut(v, n, c, uv))
 	made.append(made[2])          # the shadow is that of the solid middle
 	return made
