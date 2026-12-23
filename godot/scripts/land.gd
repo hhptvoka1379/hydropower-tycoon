@@ -667,7 +667,7 @@ func _hedge(points: Array, r: RandomNumberGenerator) -> void:
 			var p := line[i] + dir * walked
 			walked += 2.0
 			var worn := maxi(way[_cell(p.x, p.y)], maxi(way[_cell(p.x + dir.x, p.y + dir.y)], way[_cell(p.x - dir.x, p.y - dir.y)]))
-			if worn > 60 or absf(p.x - cx(p.y)) < 10.0:
+			if worn > 60 or absf(p.x - cx(p.y)) < 6.2:
 				gap.append(p)
 				continue
 			if not gap.is_empty():
