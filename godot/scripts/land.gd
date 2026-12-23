@@ -1,9 +1,26 @@
 extends Node3D
-## The ground, the stream and everything growing. `height` is the only source of ground height.
+## The valley: ground, river, ways and everything growing, all read from layout.json.
+##
+## The ground is worked out once, a metre apart, into `high`; `height` reads that and is the only source of
+## ground height, so what you see, what you stand on and what the water knows are the same surface.
+## The valley floor steps up between the jams (`falls`), and every height is measured from it.
 
 const Shape := preload("res://scripts/shape.gd")
-const HALF := 120.0
-const CELL := 1.5
+const Jam := preload("res://logic/jam.gd")
+const X0 := -300             # the worked-out ground, a point a metre
+const Z0 := -600
+const W := 601
+const D := 951
+const TILE := 50
+const STEPS := [1, 2, 5]     # metres between points in the near, middle and far version of a tile
+const RANGES := [70.0, 170.0, 0.0]
+const PATCH := 16.0          # grass comes and goes in squares this size
+const NEAR := 34.0
+const FAR := 78.0
+const EDGE := Rect2(-284, -584, 568, 918)      # as far as you can walk
+
+enum {PASTURE, MEADOW, BOG, DRY, BARLEY, WHEAT, FALLOW, WOOD, YARD, WITHY}
+const COVER := {meadow = MEADOW, bog = BOG, dry = DRY, barley = BARLEY, wheat = WHEAT, fallow = FALLOW, oakwood = WOOD, alders = WOOD, withies = WITHY, orchard = MEADOW, yard = YARD}
 
 var layout: Dictionary
 var noise := FastNoiseLite.new()
@@ -12,115 +29,505 @@ var low: MeshInstance3D
 var pool_y := -0.2
 var low_y := -1.12
 
+var high := PackedFloat32Array()    # ground height
+var way := PackedByteArray()        # how worn, 0 to 255
+var cover := PackedByteArray()      # what the land is used for
+var splat := PackedByteArray()      # mud, way, stones, plough
+var tint := PackedByteArray()
+var _rows := []
+var _site := 0.0
+
+var trees := []                     # [kind, place, size, turn]
+var hedges: Array[Transform3D] = []
+var gates: Array[Transform3D] = []
+var stiles: Array[Transform3D] = []
+var stones: Array[Transform3D] = []
+var heaps: Array[ArrayMesh] = []    # the jams further up
+var clear := []                     # [middle, radius] kept free of trees
+
 func _init() -> void:
 	layout = JSON.parse_string(FileAccess.get_file_as_string("res://layout.json"))
 	pool_y = layout.stream.pool
 	low_y = layout.stream.trickle
+	_site = layout.jam[1]
 	noise.seed = 5
 	noise.frequency = 0.045
+	_bake()
 
 func spot(name_: String) -> Vector2:
 	return Vector2(layout[name_][0], layout[name_][1])
 
+# ---- the shape of the valley ----
+
+## The middle of the river. tools/make_art.cjs and `_river_shader` repeat this sum.
 func cx(z: float) -> float:
 	var s: Dictionary = layout.stream
-	return s.amp * (sin(z * s.freq + s.phase) - sin(-2.0 * s.freq + s.phase))
+	var mid: float = layout.jam[1]
+	var x: float = s.amp * (sin(z * s.freq + s.phase) - sin(mid * s.freq + s.phase))
+	var on := smoothstep(s.bends_from[0], s.bends_from[1], absf(z - mid))
+	if on > 0.0:
+		for b: Array in s.bends:
+			x += on * b[0] * sin(z * b[1] + b[2])
+	return x
 
-func height(x: float, z: float) -> float:
-	var d := absf(x - cx(z))
-	var n := noise.get_noise_2d(x, z) * 0.5 + 0.5
-	var y := lerpf(layout.stream.bed + n * 0.14, 0.0, smoothstep(layout.stream.bed_half, layout.stream.bank_half, d))
-	y += pow(maxf(d - 13.0, 0.0) / 50.0, 2.0) * 1.7 + n * 0.5 * smoothstep(8.0, 16.0, d)
+## How far the valley floor has climbed by here, going upstream.
+func fall(z: float) -> float:
+	var y := 0.0
+	if z < layout.stream.falls[0][1]:
+		for f: Array in layout.stream.falls:
+			y += f[2] * (1.0 - smoothstep(f[0], f[1], z))
 	return y
 
+func height(x: float, z: float) -> float:
+	var u := x - X0
+	var v := z - Z0
+	if u < 0.0 or v < 0.0 or u >= W - 1 or v >= D - 1:
+		return _lie(x, z, cx(z), fall(z))
+	if z > _site - 5.0 and z < _site + 10.0 and absf(x) < 9.5:      # the first jam's layout was picked on this exact ground
+		return _lie(x, z, cx(z), 0.0)
+	var i := int(u)
+	var j := int(v)
+	var k := j * W + i
+	u -= i
+	return lerpf(lerpf(high[k], high[k + 1], u), lerpf(high[k + W], high[k + W + 1], u), v - j)
+
+func _cell(x: float, z: float) -> int:
+	return clampi(roundi(z) - Z0, 0, D - 1) * W + clampi(roundi(x) - X0, 0, W - 1)
+
 func on_path(x: float, z: float) -> bool:
-	return absf(x - cx(z) - 11.5) < 1.0
+	return way[_cell(x, z)] > 127
 
 func in_field(x: float, z: float) -> bool:
-	return x < -16.0 and x > -53.0 and z > -27.0 and z < 27.0
+	return cover[_cell(x, z)] in [BARLEY, WHEAT, FALLOW]
+
+## The height of the water at a place, whether or not the ground there is above it.
+func water_level(x: float, z: float) -> float:
+	for p: Array in layout.pools:
+		if Vector2(x - p[0], z - p[1]).length_squared() < p[2] * p[2]:
+			return p[3]
+	var jams: Array = layout.jams
+	if z >= jams[0][1]:
+		return low_y
+	var run: float = fall(z) + layout.stream.trickle
+	if z >= jams[1][1]:
+		return maxf(pool_y, run)
+	for i in range(jams.size() - 1, 0, -1):
+		if z < jams[i][1]:
+			return maxf(fall(jams[i][1]) + layout.stream.pool, run)
+	return run
 
 func water_depth(x: float, z: float) -> float:
-	return maxf(0.0, (pool_y if z < layout.jam[1] else low_y) - height(x, z))
+	return maxf(0.0, water_level(x, z) - height(x, z))
+
+## The bare lie of the land: river bed, banks and hills, before anyone dug or trod it.
+func _lie(x: float, z: float, mid: float, up: float) -> float:
+	var s: Dictionary = layout.stream
+	var side := x - mid
+	var d := absf(side)
+	var n := noise.get_noise_2d(x, z) * 0.5 + 0.5
+	var y := lerpf(s.bed + n * 0.14, 0.0, smoothstep(s.bed_half, s.bank_half, d))
+	if d < 6.8:
+		var away := INF
+		for j: Array in layout.jams:
+			away = minf(away, absf(z - j[1] - 3.0))
+		var bars := smoothstep(8.0, 17.0, away) * (1.0 - smoothstep(4.5, 6.8, d))
+		if bars > 0.0:      # clear of the jams the bed is all bars, with one thread of water wandering through
+			var thread := smoothstep(0.8, 3.6, absf(side - sin(z * 0.09 + 1.0) * 3.0))
+			y += bars * thread * (0.2 + maxf(0.0, noise.get_noise_2d(x * 1.8, z * 0.7 + 70.0)) * 0.5)
+	else:
+		var hill := 25.0 + 15.0 * noise.get_noise_2d(x * 0.1 + 300.0, z * 0.1)
+		var u := maxf(d - 13.0, 0.0)
+		y += hill * (1.0 - exp(-u * u * 0.00068 / 25.0)) + n * 0.5 * smoothstep(8.0, 16.0, d)
+		if side < 0.0 and d < 34.0:      # the meadow edge above each jam lies low and drowns
+			for j: Array in layout.jams:
+				var above: float = j[1] - z
+				if above > 6.0 and above < 62.0:
+					y -= 0.62 * smoothstep(6.8, 9.6, d) * (1.0 - smoothstep(17.0, 33.0, d + n * 8.0)) * smoothstep(6.0, 16.0, above) * (1.0 - smoothstep(36.0, 62.0, above))
+	return y + up
+
+func _bake() -> void:
+	high.resize(W * D)
+	way.resize(W * D)
+	cover.resize(W * D)
+	_each_row(_lie_row)
+	high.clear()
+	for r: PackedFloat32Array in _rows:
+		high.append_array(r)
+	for a: Dictionary in layout.areas:
+		_stamp_area(a)
+	_shelves()
+	for l: Dictionary in layout.lines:
+		if l.kind != "hedge":
+			_stamp_line(l)
+	_dig()
+	_each_row(_paint_row)
+	for r: Array in _rows:
+		splat.append_array(r[0])
+		tint.append_array(r[1])
+	_rows.clear()
+
+func _each_row(work: Callable) -> void:
+	_rows.clear()
+	_rows.resize(D)
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, D, -1, true))
+
+func _lie_row(j: int) -> void:
+	var z := float(Z0 + j)
+	var mid := cx(z)
+	var up := fall(z)
+	var r := PackedFloat32Array()
+	r.resize(W)
+	for i in W:
+		r[i] = _lie(X0 + i, z, mid, up)
+	_rows[j] = r
+
+static func _ring(points: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p: Array in points:
+		out.append(Vector2(p[0], p[1]))
+	return out
+
+func _stamp_area(a: Dictionary) -> void:
+	var ring := _ring(a.points)
+	var kind: int = COVER[a.kind]
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for p in ring:
+		box = box.expand(p)
+	var along := (ring[1] - ring[0]).normalized()
+	for z in range(int(box.position.y), int(box.end.y) + 1):
+		for x in range(int(box.position.x), int(box.end.x) + 1):
+			var p := Vector2(x, z)
+			if not Geometry2D.is_point_in_polygon(p, ring):
+				continue
+			var k := (z - Z0) * W + x - X0
+			cover[k] = kind
+			if kind in [BOG, BARLEY, WHEAT, FALLOW]:
+				var rim := INF
+				for i in ring.size():
+					rim = minf(rim, p.distance_squared_to(Geometry2D.get_closest_point_to_segment(p, ring[i], ring[(i + 1) % ring.size()])))
+				rim = smoothstep(0.0, 9.0, sqrt(rim))
+				if kind == BOG:
+					high[k] -= rim * (0.42 + 0.25 * noise.get_noise_2d(x * 2.2, z * 2.2)) * smoothstep(9.0, 12.0, absf(x - cx(z)))
+				else:          # ridge and furrow, thrown up by a hundred years of the same plough
+					high[k] += rim * 0.13 * sin(p.dot(along.orthogonal()) * TAU / 8.0)
+
+## Level standing for buildings.
+func _shelves() -> void:
+	var at := [[spot("cottage"), 11.0], [spot("church"), 17.0], [spot("mill"), 9.0], [spot("sheepfold"), 9.0], [spot("barn"), 10.0], [spot("village"), 15.0], [spot("lookout"), 5.0]]
+	for h: Array in layout.houses:
+		at.append([Vector2(h[0], h[1]), 7.0])
+	for s: Array in at:
+		var c: Vector2 = s[0]
+		var r: float = s[1]
+		clear.append([c, r * 1.35])
+		var y := height(c.x, c.y)
+		if c == spot("mill"):
+			y = 0.35
+		elif c == spot("church"):
+			y += 3.0
+		elif c == spot("lookout"):
+			y += 4.0
+		var soft := 2.4 if c == spot("church") else 1.9
+		var wide := int(r * soft)
+		for z in range(int(c.y) - wide, int(c.y) + wide + 1):
+			for x in range(int(c.x) - wide, int(c.x) + wide + 1):
+				var t := 1.0 - smoothstep(r, r * soft, Vector2(x, z).distance_to(c))
+				if t > 0.0 and absf(x - cx(z)) > 8.0:
+					var k := (z - Z0) * W + x - X0
+					high[k] = lerpf(high[k], y, t)
+
+## A curve through the points, about a metre between samples.
+static func curve(points: Array) -> PackedVector2Array:
+	var q := _ring(points)
+	var out := PackedVector2Array()
+	for i in q.size() - 1:
+		var a := q[maxi(i - 1, 0)]
+		var e := q[mini(i + 2, q.size() - 1)]
+		var n := maxi(2, int(q[i].distance_to(q[i + 1])))
+		for k in n:
+			out.append(q[i].cubic_interpolate(q[i + 1], a, e, k / float(n)))
+	out.append(q[-1])
+	return out
+
+func _stamp_line(l: Dictionary) -> void:
+	var line := curve(l.points)
+	var wide: float = l.width * 0.5
+	var deep: float = l.get("depth", 0.0)
+	var reach := ceili(wide + (4.5 if l.kind in ["hollow", "sunken"] else 2.0))
+	var near := {}                       # cell -> how far off the line it is, and which sample is nearest
+	for i in line.size():
+		for z in range(roundi(line[i].y) - reach, roundi(line[i].y) + reach + 1):
+			for x in range(roundi(line[i].x) - reach, roundi(line[i].x) + reach + 1):
+				if x < X0 or z < Z0 or x >= X0 + W or z >= Z0 + D:
+					continue
+				var k := (z - Z0) * W + x - X0
+				var d := line[i].distance_to(Vector2(x, z))
+				if not near.has(k) or d < near[k][0]:
+					near[k] = [d, i]
+	var level := PackedFloat32Array()
+	for p in line:
+		level.append(height(p.x, p.y))
+	var soft := PackedFloat32Array()     # an even grade underfoot
+	for i in level.size():
+		var t := 0.0
+		for k in range(-4, 5):
+			t += level[clampi(i + k, 0, level.size() - 1)]
+		soft.append(t / 9.0)
+	for k: int in near:
+		var d: float = near[k][0]
+		var i: int = near[k][1]
+		var x := X0 + k % W
+		var z := Z0 + k / W
+		var ends := smoothstep(5.0, 28.0, minf(i, line.size() - 1 - i))
+		var dry := smoothstep(7.5, 9.5, absf(x - cx(z)))      # ways and drains leave the river itself alone
+		match l.kind:
+			"ditch", "rill":
+				high[k] -= deep * (1.0 - smoothstep(wide * 0.6, wide + 0.9, d)) * smoothstep(0.0, 5.0, line.size() - 1 - i) * dry
+			"hollow", "sunken":
+				var y := soft[i] - deep * ends
+				high[k] = lerpf(y, high[k] + 0.35 * ends * (1.0 - smoothstep(wide + 2.4, wide + 4.5, d)), smoothstep(wide + 0.1, wide + 2.4, d))
+			_:
+				high[k] = lerpf(high[k], soft[i] - 0.05, (1.0 - smoothstep(wide * 0.7, wide + 1.8, d)) * dry)
+		if l.kind not in ["ditch", "rill"]:
+			var worn := (1.0 - smoothstep(wide - 0.5, wide + 0.7, d)) * (1.0 if l.width > 1.5 else 0.85) * dry
+			way[k] = maxi(way[k], int(worn * 255.0))
+
+## Holes that hold water, and the pit the mill wheel hangs in.
+func _dig() -> void:
+	for p: Array in layout.pools:
+		var c := Vector2(p[0], p[1])
+		if p[3] == null:
+			p[3] = height(c.x, c.y) - 0.12
+		clear.append([c, p[2] + 2.0])
+		var r: float = p[2]
+		for z in range(int(c.y - r) - 3, int(c.y + r) + 4):
+			for x in range(int(c.x - r) - 3, int(c.x + r) + 4):
+				var d := Vector2(x, z).distance_to(c) / r + noise.get_noise_2d(x * 3.0, z * 3.0) * 0.16
+				var k := (z - Z0) * W + x - X0
+				high[k] = lerpf(p[3] - minf(0.8, r * 0.2), maxf(high[k], p[3] + 0.06), smoothstep(0.35, 1.0, d)) if d < 1.0 else maxf(high[k], p[3] + 0.06 * (1.6 - minf(d, 1.6)))
+	var m := spot("mill")
+	for z in range(int(m.y) - 4, int(m.y) + 5):
+		for x in range(int(cx(z)) - 9, int(cx(z)) - 3):
+			var k := (z - Z0) * W + x - X0
+			high[k] = minf(high[k], lerpf(-1.55, 0.35, smoothstep(6.9, 8.2, cx(z) - x)))
+
+const GREENS := {
+	PASTURE: [Color(0.36, 0.49, 0.17), Color(0.5, 0.56, 0.24)], MEADOW: [Color(0.31, 0.5, 0.15), Color(0.47, 0.58, 0.21)],
+	BOG: [Color(0.27, 0.38, 0.15), Color(0.4, 0.42, 0.19)], DRY: [Color(0.68, 0.61, 0.34), Color(0.57, 0.55, 0.28)],
+	BARLEY: [Color(0.4, 0.5, 0.2), Color(0.47, 0.56, 0.24)], WHEAT: [Color(0.3, 0.46, 0.2), Color(0.36, 0.52, 0.22)],
+	FALLOW: [Color(0.42, 0.4, 0.24), Color(0.36, 0.42, 0.2)], WOOD: [Color(0.33, 0.33, 0.16), Color(0.4, 0.31, 0.18)],
+	YARD: [Color(0.42, 0.48, 0.21), Color(0.5, 0.49, 0.27)], WITHY: [Color(0.3, 0.41, 0.17), Color(0.4, 0.45, 0.2)]}
+
+func _paint_row(j: int) -> void:
+	var z := float(Z0 + j)
+	var mid := cx(z)
+	var up := fall(z)
+	var s := PackedByteArray()
+	var t := PackedByteArray()
+	s.resize(W * 4)
+	t.resize(W * 3)
+	for i in W:
+		var x := float(X0 + i)
+		var k := j * W + i
+		var y := high[k] - up
+		var d := absf(x - mid)
+		var kind := cover[k]
+		var n := noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3)
+		var mud := 0.0
+		var pebbles := 0.0
+		var soil := 0.0
+		if d < 14.0:
+			mud = 1.0 - smoothstep(-0.5, 0.02, y + n * 0.25)
+			if d < 6.5:
+				pebbles = smoothstep(-0.05, 0.3, noise.get_noise_2d(x * 1.8, z * 0.7 + 70.0)) * 0.8 + 0.12
+		match kind:
+			BOG, WITHY: mud = maxf(mud, 0.36 + n * 0.5 + (0.4 if y < -0.12 else 0.0))
+			DRY: mud = maxf(mud, 0.16 + n * 0.35 + (0.5 if y < -0.05 else 0.0))
+			WOOD: mud = maxf(mud, 0.24 + n * 0.5)
+			YARD: soil = 0.3 + n * 0.6
+			BARLEY: soil = 0.62 + n * 0.25
+			WHEAT: soil = 0.42 + n * 0.3
+			FALLOW: soil = 1.0
+		if i > 0 and i < W - 1 and j > 0 and j < D - 1 and d > 13.0:
+			var steep := Vector2(high[k + 1] - high[k - 1], high[k + W] - high[k - W]).length() * 0.5
+			mud = maxf(mud, smoothstep(0.65, 1.25, steep) * 0.8)
+		s[i * 4] = int(clampf(mud, 0.0, 1.0) * 255.0)
+		s[i * 4 + 1] = way[k]
+		s[i * 4 + 2] = int(clampf(pebbles, 0.0, 1.0) * 255.0)
+		s[i * 4 + 3] = int(clampf(soil, 0.0, 1.0) * 255.0)
+		var g: Array = GREENS[kind]
+		var broad := noise.get_noise_2d(x * 0.35, z * 0.35 + 500.0)
+		var c: Color = g[0].lerp(g[1], clampf(0.5 + n * 0.7 + broad * 0.8, 0.0, 1.0))
+		if kind == PASTURE and z > layout.jam[1]:      # no water below the jam
+			c = c.lerp(GREENS[DRY][0], clampf(0.3 + broad, 0.0, 0.5) * (1.0 - smoothstep(60.0, 190.0, d)))
+		t[i * 3] = c.r8
+		t[i * 3 + 1] = c.g8
+		t[i * 3 + 2] = c.b8
+	_rows[j] = [s, t]
 
 func _ready() -> void:
+	_plan()
+	if "--bare" in OS.get_cmdline_user_args():     # for tests that do not look at anything
+		_water()
+		return
 	_ground()
 	_water()
 	_growth()
 
-func _tint(x: float, z: float, y: float) -> Color:
-	var n := noise.get_noise_2d(x * 2.3 + 90.0, z * 2.3) * 0.5 + 0.5
-	var d := absf(x - cx(z))
-	if d < layout.stream.bank_half and y < -0.12:
-		return Color(0.17, 0.13, 0.09).lerp(Color(0.25, 0.2, 0.13), n)
-	if on_path(x, z):
-		return Color(0.43, 0.35, 0.24).lerp(Color(0.35, 0.28, 0.19), n)
-	if in_field(x, z):
-		return [Color(0.46, 0.38, 0.19), Color(0.26, 0.2, 0.14), Color(0.34, 0.36, 0.17)][int(floor((z + 27.0) / 9.0)) % 3].darkened(n * 0.2)
-	var wet := 1.0 - smoothstep(8.0, 17.0, d)
-	return Color(0.34, 0.42, 0.17).lerp(Color(0.46, 0.44, 0.21), n).lerp(Color(0.36, 0.27, 0.14), wet * 0.5)
+# ---- the ground as drawn ----
 
-func _up(x: float, z: float) -> Vector3:
-	return Vector3(height(x - 0.5, z) - height(x + 0.5, z), 1.0, height(x, z - 0.5) - height(x, z + 0.5)).normalized()
+func _up(x: int, z: int) -> Vector3:
+	var i := clampi(x - X0, 1, W - 2)
+	var k := clampi(z - Z0, 1, D - 2) * W + i
+	return Vector3(high[k - 1] - high[k + 1], 2.0, high[k - W] - high[k + W]).normalized()
 
-func _ground() -> void:
+## One tile at one coarseness, with a skirt so neighbours of another coarseness show no gap.
+func _tile(x0: int, z0: int, step: int) -> Array:
 	var v := PackedVector3Array()
 	var n := PackedVector3Array()
-	var c := PackedColorArray()
-	var count := int(HALF * 2.0 / CELL)
-	for i in count:
-		for j in count:
-			var x := -HALF + i * CELL
-			var z := -HALF + j * CELL
-			var p := [Vector3(x, height(x, z), z), Vector3(x + CELL, height(x + CELL, z), z),
-				Vector3(x + CELL, height(x + CELL, z + CELL), z + CELL), Vector3(x, height(x, z + CELL), z + CELL)]
-			for t in ([[0, 1, 2], [0, 2, 3]] if (i + j) % 2 else [[0, 1, 3], [1, 2, 3]]):
-				var a: Vector3 = p[t[0]]
-				var b: Vector3 = p[t[1]]
-				var e: Vector3 = p[t[2]]
-				var f := (e - a).cross(b - a).normalized()
-				var m := (a + b + e) / 3.0
-				var col := _tint(m.x, m.z, m.y)
-				for q: Vector3 in [a, b, e]:
-					v.append(q)
-					n.append(f.lerp(_up(q.x, q.z), 0.85).normalized())
-					c.append(col.lerp(_tint(q.x, q.z, q.y), 0.7))
-	var mi := MeshInstance3D.new()
-	mi.mesh = Shape.surface(v, n, c)
-	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.roughness = 1.0
-	mi.material_override = mat
-	add_child(mi)
+	var count := TILE / step
+	for j in range(-1, count + 2):
+		for i in range(-1, count + 2):
+			var x := clampi(i, 0, count) * step
+			var z := clampi(j, 0, count) * step
+			var skirt := i < 0 or j < 0 or i > count or j > count
+			v.append(Vector3(x, high[(z0 + z - Z0) * W + x0 + x - X0] - (0.25 * step if skirt else 0.0), z))
+			n.append(_up(x0 + x, z0 + z))
+	return [v, n]
 
-func _sheet(z0: float, z1: float, speed: float) -> MeshInstance3D:
-	var plane := PlaneMesh.new()
-	plane.size = Vector2(21.0, z1 - z0)
-	plane.subdivide_width = 14
-	plane.subdivide_depth = int(z1 - z0)
+static func _weave(across: int, down: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for j in down - 1:
+		for i in across - 1:
+			var k := j * across + i
+			out.append_array([k, k + 1, k + across + 1, k, k + across + 1, k + across])
+	return out
+
+func _ground() -> void:
 	var m := ShaderMaterial.new()
-	m.shader = load("res://scripts/water.gdshader")
-	m.set_shader_parameter("speed", speed)
+	m.shader = load("res://scripts/ground.gdshader")
+	m.set_shader_parameter("grain", load("res://textures/ground.png"))
+	m.set_shader_parameter("splat", ImageTexture.create_from_image(Image.create_from_data(W, D, false, Image.FORMAT_RGBA8, splat)))
+	m.set_shader_parameter("tint", ImageTexture.create_from_image(Image.create_from_data(W, D, false, Image.FORMAT_RGB8, tint)))
+	m.set_shader_parameter("from", Vector2(X0, Z0))
+	m.set_shader_parameter("size", Vector2(W, D))
+	var across := (W - 1) / TILE
+	var tiles := []
+	tiles.resize(across * ((D - 1) / TILE))
+	var build := func(k: int) -> void:
+		var made := []
+		for step: int in STEPS:
+			made.append(_tile(X0 + k % across * TILE, Z0 + k / across * TILE, step))
+		tiles[k] = made
+	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(build, tiles.size(), -1, true))
+	for i in STEPS.size():
+		var side: int = TILE / STEPS[i] + 3
+		var index := _weave(side, side)
+		for k in tiles.size():
+			var at := Vector3(X0 + k % across * TILE, 0, Z0 + k / across * TILE)
+			_sod(tiles[k][i], index, m, at, RANGES[i - 1] if i > 0 else 0.0, RANGES[i])
+	# the hills beyond, out to where the air hides them
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	const GAP := 25
+	for j in 77:
+		for i in 65:
+			var p := Vector2(-800 + i * GAP, -1100 + j * GAP)
+			var inside := Rect2(X0, Z0, W - 1, D - 1).grow(-1.0).has_point(p)
+			v.append(Vector3(p.x, _lie(p.x, p.y, cx(p.y), fall(p.y)) - (9.0 if inside else 0.0), p.y))
+			n.append(Vector3.UP)
+	_sod([v, n], _weave(65, 77), m, Vector3.ZERO, 0.0, 0.0)
+
+func _sod(made: Array, index: PackedInt32Array, m: Material, at: Vector3, from: float, to: float) -> void:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = made[0]
+	a[Mesh.ARRAY_NORMAL] = made[1]
+	a[Mesh.ARRAY_INDEX] = index
 	var i := MeshInstance3D.new()
-	i.mesh = plane
+	i.mesh = ArrayMesh.new()
+	i.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+	i.material_override = m
+	i.position = at
+	i.visibility_range_begin = from
+	i.visibility_range_end = to
+	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(i)
+
+# ---- water ----
+
+var _still: ShaderMaterial
+var _running: ShaderMaterial
+
+## The water shader works the banks out for itself and only knows the old short river, so it is told this one.
+## ponytail: does nothing once the shader stops asking where the middle of the river is; then delete it.
+func _river_shader() -> Shader:
+	var s: Dictionary = layout.stream
+	var mid: float = layout.jam[1]
+	var sum := "%f * (sin(z * %f + %f) - sin(%f))" % [s.amp, s.freq, s.phase, mid * s.freq + s.phase]
+	for b: Array in s.bends:
+		sum += " + smoothstep(%f, %f, abs(z - %f)) * %f * sin(z * %f + %f)" % [s.bends_from[0], s.bends_from[1], mid, b[0], b[1], b[2]]
+	var out := Shader.new()
+	out.code = load("res://scripts/water.gdshader").code.replace("bend * (sin(z * 0.06 + 0.4) - sin(0.28))", sum)
+	return out
+
+## A ribbon of water along the river. `level` gives its height at z; the node's own height is added to that.
+func _ribbon(z0: float, z1: float, half: float, m: Material, level: Callable) -> MeshInstance3D:
+	var v := PackedVector3Array()
+	var rows := maxi(2, int((z1 - z0) / 2.0) + 1)
+	for j in rows:
+		var z := lerpf(z0, z1, j / (rows - 1.0))
+		for i in 13:
+			v.append(Vector3(cx(z) + (i / 6.0 - 1.0) * half, level.call(z), z))
+	return _pour(v, _weave(13, rows), m)
+
+func _pour(v: PackedVector3Array, index: PackedInt32Array, m: Material) -> MeshInstance3D:
+	var a := []
+	a.resize(Mesh.ARRAY_MAX)
+	a[Mesh.ARRAY_VERTEX] = v
+	a[Mesh.ARRAY_INDEX] = index
+	var i := MeshInstance3D.new()
+	i.mesh = ArrayMesh.new()
+	i.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	i.material_override = m
 	i.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	i.position.z = (z0 + z1) * 0.5
 	add_child(i)
 	return i
 
 func _water() -> void:
-	var z: float = layout.jam[1]
-	pool = _sheet(-HALF, z, 0.03)
-	low = _sheet(z, HALF, 0.55)
+	var s := _river_shader()
+	_still = ShaderMaterial.new()
+	_running = ShaderMaterial.new()
+	for m: ShaderMaterial in [_still, _running]:
+		m.shader = s
+		m.set_shader_parameter("speed", 0.03 if m == _still else 0.55)
+	var flat := func(_z: float) -> float: return 0.0
+	var jams: Array = layout.jams
+	var falls: Array = layout.stream.falls
+	low = _ribbon(jams[0][1], Z0 + D - 1, 8.5, _running, flat)
+	pool = _ribbon(falls[0][0], jams[0][1], 84.0, _still, flat)
+	for i in range(1, jams.size()):
+		var top: float = falls[i][0] if i < falls.size() else float(Z0)
+		var deep: float = fall(jams[i][1]) + layout.stream.pool
+		_ribbon(top, jams[i][1], 34.0, _still, func(_z: float) -> float: return deep)
+		_ribbon(jams[i][1], falls[i - 1][1], 8.0, _running, func(z: float) -> float: return fall(z) + layout.stream.trickle)
+	var v := PackedVector3Array()
+	var index := PackedInt32Array()
+	for p: Array in layout.pools:
+		var first := v.size()
+		v.append(Vector3(p[0], p[3], p[1]))
+		for k in 16:
+			v.append(Vector3(p[0] + cos(k * TAU / 16.0) * p[2] * 1.12, p[3], p[1] + sin(k * TAU / 16.0) * p[2] * 1.12))
+			index.append_array([first, first + 1 + k, first + 1 + (k + 1) % 16])
+	_pour(v, index, _still)
 	set_levels(pool_y, low_y)
 
 ## The water shows the sky it lies under.
 func sky(top: Color, horizon: Color, light: float) -> void:
-	for w: MeshInstance3D in [pool, low]:
-		w.material_override.set_shader_parameter("top", top)
-		w.material_override.set_shader_parameter("horizon", horizon)
-		w.material_override.set_shader_parameter("light", light)
+	for m: ShaderMaterial in [_still, _running]:
+		m.set_shader_parameter("top", top)
+		m.set_shader_parameter("horizon", horizon)
+		m.set_shader_parameter("light", light)
 
 func set_levels(p: float, l: float) -> void:
 	pool_y = p
@@ -128,9 +535,221 @@ func set_levels(p: float, l: float) -> void:
 	pool.position.y = p
 	low.position.y = l
 
-## ---- plants. Each kind is one mesh, scattered. ----
+# ---- where everything stands ----
 
-func _blade(v: PackedVector3Array, c: PackedColorArray, foot: Vector3, lean: Vector3, tall: float, wide: float, parts: int, tint: Color) -> void:
+## Where you need to see and work, the growth stays low.
+func _trodden(x: float, z: float) -> bool:
+	return x > cx(z) + 4.0 and x < cx(z) + 25.0 and z > -8.0 and z < 23.0
+
+func _free(x: float, z: float, room: float) -> bool:
+	for a in 5:
+		var o := Vector2.ZERO if a == 4 else Vector2.from_angle(a * PI * 0.5) * room
+		if way[_cell(x + o.x, z + o.y)] > 40:
+			return false
+	for c: Array in clear:
+		if c[0].distance_squared_to(Vector2(x, z)) < c[1] * c[1]:
+			return false
+	return not _trodden(x, z)
+
+func _tree_at(kind: String, x: float, z: float, size: float, r: RandomNumberGenerator) -> void:
+	var p := Vector2(x, z)      # the church tower is seen from the crossing, so nothing grows across that view
+	if p.distance_to(Geometry2D.get_closest_point_to_segment(p, spot("crossing"), spot("church") - Vector2(16, 16))) < 9.0:
+		return
+	trees.append([kind, Vector3(x, height(x, z) - 0.12, z), size * r.randf_range(0.85, 1.2), r.randf() * TAU])
+
+func _wild(kinds: Array, r: RandomNumberGenerator) -> String:
+	return kinds[r.randi() % kinds.size()]
+
+## Decides where every tree, hedge, gate and stone goes, so `solids` knows it even when nothing is drawn.
+func _plan() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 11
+	var oak := spot("oak")
+	trees.append(["great", Vector3(oak.x, height(oak.x, oak.y) - 0.2, oak.y), 1.2, 1.0])
+	clear.append([oak, 42.0])
+	clear.append([spot("lookout"), 17.0])
+	clear.append([spot("ford"), 9.0])
+	clear.append([spot("bridge"), 13.0])
+	clear.append([spot("tomas"), 5.0])
+	for j: Array in layout.jams:
+		clear.append([Vector2(j[0], j[1]), 11.0])
+	for side in [-1.0, 1.0]:        # along the water
+		var z := -590.0
+		while z < 342.0:
+			z += r.randf_range(4.5, 13.0)
+			var x: float = cx(z) + side * r.randf_range(9.2, 13.5)
+			var kind := cover[_cell(cx(z) + side * 20.0, z)]
+			if not _free(x, z, 1.6) or r.randf() < 0.18:
+				continue
+			_tree_at("pollard" if kind in [DRY, BOG, MEADOW, WITHY] and r.randf() < 0.8 else _wild(["alder", "alder", "withy", "thorn", "pollard"], r), x, z, 1.0, r)
+	for a: Dictionary in layout.areas:
+		if a.kind in ["oakwood", "alders", "withies", "orchard"]:
+			_wood(a, r)
+		elif a.get("hedge", false):
+			for i in a.points.size():
+				_hedge([a.points[i], a.points[(i + 1) % a.points.size()]], r)
+	for l: Dictionary in layout.lines:
+		if l.kind == "hedge":
+			_hedge(l.points, r)
+	for i in 330:      # the belts that close the valley, thick where you could otherwise walk out
+		var u := r.randf()
+		var p := Vector2((-1.0 if r.randf() < 0.5 else 1.0) * r.randf_range(258, 297), lerpf(Z0 + 2, Z0 + D - 3, u))
+		if r.randf() < 0.28:
+			p = Vector2(r.randf_range(-260, 260), r.randf_range(Z0 + 2, Z0 + 28) if r.randf() < 0.5 else r.randf_range(328, 349))
+		if absf(p.x - cx(p.y)) > 10.0 and _free(p.x, p.y, 1.8):
+			_tree_at(_wild(["oak", "elm", "ash", "thorn"], r), p.x, p.y, 1.0, r)
+	for i in 210:      # odd trees left standing in the grass
+		var p := Vector2(r.randf_range(-250, 250), r.randf_range(-570, 320))
+		if absf(p.x - cx(p.y)) > 24.0 and cover[_cell(p.x, p.y)] == PASTURE and _free(p.x, p.y, 2.0):
+			_tree_at(_wild(["thorn", "thorn", "thorn", "ash", "oak", "elm"], r), p.x, p.y, r.randf_range(0.8, 1.15), r)
+	var c := spot("church")
+	for p: Vector2 in [Vector2(-12, 7), Vector2(11, -9), Vector2(12, 11)]:
+		_tree_at("yew", c.x + p.x, c.y + p.y, 1.0, r)
+	_stones(r)
+	_heaps()
+
+func _wood(a: Dictionary, r: RandomNumberGenerator) -> void:
+	var ring := _ring(a.points)
+	var box := Rect2(ring[0], Vector2.ZERO)
+	for p in ring:
+		box = box.expand(p)
+	var gap: float = {oakwood = 6.6, alders = 5.0, withies = 2.5, orchard = 6.5}[a.kind]
+	var loose := 0.12 if a.kind in ["orchard", "withies"] else 0.42
+	for j in int(box.size.y / gap):
+		for i in int(box.size.x / gap):
+			var p := box.position + Vector2(i + 0.5 + r.randf_range(-loose, loose), j + 0.5 + r.randf_range(-loose, loose)) * gap
+			if not Geometry2D.is_point_in_polygon(p, ring) or absf(p.x - cx(p.y)) < 10.0 or not _free(p.x, p.y, 1.5 if gap > 3.0 else 0.8):
+				continue
+			var kind: String = {oakwood = _wild(["oak", "oak", "ash", "elm", "withy", "thorn"], r), alders = _wild(["alder", "alder", "withy"], r), withies = "withy", orchard = "apple"}[a.kind]
+			_tree_at(kind, p.x, p.y, 0.8 if a.kind == "withies" else 1.0, r)
+
+## Two metres of hedge at a time. Where a way goes through there is a gate, or a stile if it is only a footpath.
+func _hedge(points: Array, r: RandomNumberGenerator) -> void:
+	var line := curve(points) if points.size() > 2 else PackedVector2Array([Vector2(points[0][0], points[0][1]), Vector2(points[1][0], points[1][1])])
+	var walked := 0.0
+	var gap: Array[Vector2] = []
+	for i in line.size() - 1:
+		var whole := line[i].distance_to(line[i + 1])
+		var dir := (line[i + 1] - line[i]) / whole
+		while walked < whole:
+			var p := line[i] + dir * walked
+			walked += 2.0
+			var worn := maxi(way[_cell(p.x, p.y)], maxi(way[_cell(p.x + dir.x, p.y + dir.y)], way[_cell(p.x - dir.x, p.y - dir.y)]))
+			if worn > 60 or absf(p.x - cx(p.y)) < 10.0:
+				gap.append(p)
+				continue
+			if not gap.is_empty():
+				_gap(gap, dir)
+				gap = []
+			var turn := atan2(-dir.y, dir.x)
+			hedges.append(Transform3D(Basis(Vector3.UP, turn + (PI if r.randf() < 0.5 else 0.0)).scaled(Vector3(1.1, r.randf_range(0.85, 1.25), r.randf_range(0.9, 1.2))), Vector3(p.x, height(p.x, p.y) - 0.1, p.y)))
+			if r.randf() < 0.045:
+				_tree_at(_wild(["elm", "ash", "oak"], r), p.x, p.y, 0.9, r)
+		walked -= whole
+
+func _gap(gap: Array[Vector2], dir: Vector2) -> void:
+	var p := (gap[0] + gap[-1]) * 0.5
+	if gap.size() > 5 or absf(p.x - cx(p.y)) < 12.0:
+		return
+	var at := Transform3D(Basis(Vector3.UP, atan2(-dir.y, dir.x)), Vector3(p.x, height(p.x, p.y), p.y))
+	if gap.size() > 2:
+		gates.append(at)
+	else:
+		stiles.append(at)
+
+func _stones(r: RandomNumberGenerator) -> void:
+	var f := spot("ford")
+	for i in 14:       # stepping stones, a stride apart, standing just clear of the water
+		var x := f.x - 7.6 + i * 1.12
+		var z := f.y + sin(i * 1.7) * 0.22
+		stones.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.95, 0.8, 0.85) * r.randf_range(0.92, 1.1)), Vector3(x, maxf(height(x, z) + 0.16, -0.94), z)))
+	for i in 420:
+		var z := r.randf_range(-580.0, 330.0)
+		var x := cx(z) + r.randf_range(-8.5, 8.5)
+		var size := r.randf_range(0.25, 0.9)
+		if layout.jams.any(func(j: Array) -> bool: return absf(z - j[1]) < 9.0) or absf(z - f.y) < 4.0 or absf(z - layout.mill[1]) < 6.0 or absf(z - layout.bridge[1]) < 4.0:
+			continue
+		stones.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(size, size * r.randf_range(0.4, 0.7), size * r.randf_range(0.7, 1.1))), Vector3(x, height(x, z) + size * 0.05, z)))
+	for i in 60:       # a few big ones out in the grass
+		var x := r.randf_range(-250, 250)
+		var z := r.randf_range(-570, 320)
+		if cover[_cell(x, z)] in [PASTURE, WOOD] and absf(x - cx(z)) > 20.0 and _free(x, z, 1.5):
+			stones.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(1.5, 1.0, 1.2) * r.randf_range(0.5, 1.3)), Vector3(x, height(x, z), z)))
+
+## The jams further up, laid by the same rules as the first but only to look at.
+## ponytail: one lump of mesh each, nothing can be pulled. Delete `heaps` when place.gd builds them for play.
+func _heaps() -> void:
+	for i in range(1, layout.jams.size()):
+		var at: Array = layout.jams[i]
+		var up := fall(at[1])
+		var j: RefCounted = Jam.new()
+		j.setup(func(x: float, z: float) -> float: return height(x, z) - up, cx(at[1]), at[1])
+		j.build(Jam.FIRST + i)
+		var r := RandomNumberGenerator.new()
+		r.seed = i
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var c := PackedColorArray()
+		for p: Dictionary in j.logs:
+			var bark := Color(0.36, 0.3, 0.23).lerp(Color(0.5, 0.46, 0.39), r.randf())
+			var a: Vector3 = p.a + Vector3(0, up, 0)
+			var b: Vector3 = p.b + Vector3(0, up, 0)
+			_limb(v, n, c, a, b, p.r, p.r * 0.84, 7, bark)
+			for e: Array in [[a, p.r, (a - b).normalized()], [b, p.r * 0.84, (b - a).normalized()]]:
+				_limb(v, n, c, e[0], e[0] + e[2] * 0.02, e[1], 0.0, 7, Color(0.58, 0.46, 0.3))
+			if p.brush:
+				for k in 60:
+					_leaf(v, n, c, a.lerp(b, r.randf()) + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0.0, 0.7), r.randf_range(-0.5, 0.5)), Vector3(0, 1, 0.4), 0.24, r, Color(0.42, 0.36, 0.18).lerp(Color(0.3, 0.26, 0.15), r.randf()))
+		heaps.append(Shape.surface(v, n, c))
+
+## Everything of the land's that you cannot walk through, gathered into one shape for each square of ground.
+## Buildings are not here: solid.gd takes those from their own meshes.
+func solids() -> Array:
+	var squares := {}
+	var add := func(at: Vector3, faces: PackedVector3Array) -> void:
+		var key := Vector2i(floori(at.x / 100.0), floori(at.z / 100.0))
+		if not squares.has(key):
+			squares[key] = PackedVector3Array()
+		squares[key].append_array(faces)
+	var post := CylinderMesh.new()
+	post.top_radius = 1.0
+	post.bottom_radius = 1.0
+	post.height = 1.0
+	post.radial_segments = 7
+	post.rings = 0
+	var trunk := post.get_faces()
+	var block := BoxMesh.new().get_faces()
+	for t: Array in trees:
+		var girth: float = KINDS[t[0]].girth * t[2]
+		if girth > 0.05:
+			add.call(t[1], Transform3D(Basis.from_scale(Vector3(girth, 4.0, girth)), t[1] + Vector3(0, 1.8, 0)) * trunk)
+	for h in hedges:
+		add.call(h.origin, h * Transform3D(Basis.from_scale(Vector3(2.0, 1.7, 0.8)), Vector3(0, 0.8, 0)) * block)
+	for set_: Array in [[gates, _gate()], [stiles, _stile()]]:
+		var faces: PackedVector3Array = set_[1].get_faces()
+		for g: Transform3D in set_[0]:
+			add.call(g.origin, g * faces)
+	var rock := Shape.blob(0.2, 1).get_faces()
+	for s in stones:
+		add.call(s.origin, s * rock)
+	for h in heaps:
+		add.call(h.get_aabb().get_center(), h.get_faces())
+	var out := []
+	for key: Vector2i in squares:
+		var s := ConcavePolygonShape3D.new()
+		s.backface_collision = true
+		s.set_faces(squares[key])
+		out.append({shape = s, transform = Transform3D.IDENTITY})
+	for way_: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:     # the end of the world, inside the outer woods
+		var wall := WorldBoundaryShape3D.new()
+		var at := Vector3(EDGE.position.x if way_.x < 0 else EDGE.end.x, 0, EDGE.position.y if way_.z < 0 else EDGE.end.y)
+		wall.plane = Plane(-way_, (-way_).dot(at))
+		out.append({shape = wall, transform = Transform3D.IDENTITY})
+	return out
+
+# ---- plants. Each kind is one mesh near to and a plainer one far off. ----
+
+func _blade(v: PackedVector3Array, c: PackedColorArray, foot: Vector3, lean: Vector3, tall: float, wide: float, parts: int, tint_: Color) -> void:
 	var side := Vector3(-lean.z, 0, lean.x).normalized() * wide
 	var last := foot
 	var last_w := side
@@ -140,11 +759,12 @@ func _blade(v: PackedVector3Array, c: PackedColorArray, foot: Vector3, lean: Vec
 		var w := side * (1.0 - t * 0.96)
 		for q in ([last - last_w, last + last_w, p + w, last - last_w, p + w, p - w] if k < parts - 1 else [last - last_w, last + last_w, p]):
 			v.append(q)
-			c.append(tint * Color(1, 1, 1, 1) * lerpf(0.66, 1.0, clampf(q.y / tall, 0.0, 1.0)))
+			c.append(tint_ * lerpf(0.62, 1.0, clampf(q.y / tall, 0.0, 1.0)))
 		last = p
 		last_w = w
 
-func _clump(blades: int, parts: int, wide: float, heads: int, seed_: int) -> ArrayMesh:
+## heads: 0 none, 1 seed heads, 2 flowers.
+func _clump(blades: int, parts: int, wide: float, spread: float, heads: int, head: int, seed_: int) -> ArrayMesh:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_
 	var v := PackedVector3Array()
@@ -152,35 +772,207 @@ func _clump(blades: int, parts: int, wide: float, heads: int, seed_: int) -> Arr
 	for i in blades:
 		var a := r.randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a))
-		_blade(v, c, o * r.randf_range(0.0, 0.17), o * r.randf_range(0.08, 0.55), r.randf_range(0.5, 1.0), wide * r.randf_range(0.6, 1.2), parts, Color(1, 1, 1).darkened(r.randf() * 0.35))
-	for i in heads:   # seed heads, nearly upright
+		_blade(v, c, o * spread * sqrt(r.randf()), o * r.randf_range(0.08, 0.55), r.randf_range(0.5, 1.0), wide * r.randf_range(0.6, 1.2), parts, Color(1, 1, 1).darkened(r.randf() * 0.3))
+	for i in heads:
 		var a := r.randf() * TAU
 		var o := Vector3(cos(a), 0, sin(a))
 		var tall := r.randf_range(1.05, 1.35)
-		_blade(v, c, o * 0.06, o * 0.1, tall, wide * 0.5, 2, Color(0.75, 0.68, 0.6))
-		for k in 5:
-			var p := o * 0.06 + o * 0.1 * tall + Vector3(0, tall * (0.86 + k * 0.035), 0)
+		var foot := o * spread * r.randf()
+		_blade(v, c, foot, o * 0.1, tall, wide * 0.5, 1, Color(0.8, 0.78, 0.66) if head == 1 else Color(0.35, 0.5, 0.25))
+		if head == 2:
+			var top := foot + o * 0.1 * tall + Vector3(0, tall, 0)
+			for k in 3:
+				var u := Vector3(cos(k * 2.1), 0.25, sin(k * 2.1)) * 0.035
+				var w := Vector3(cos(k * 2.1 + 1.4), 0.25, sin(k * 2.1 + 1.4)) * 0.035
+				for q in [top, top + u, top + w]:
+					v.append(q)
+					c.append(Color(1, 1, 1))
+			continue
+		for k in 4:
+			var p := foot + o * 0.1 * tall + Vector3(0, tall * (0.84 + k * 0.045), 0)
 			var out := Vector3(cos(k * 2.4), 1.2, sin(k * 2.4)) * 0.026
 			for q in [p, p + out, p + out * 0.4 + Vector3(0, 0.022, 0)]:
 				v.append(q)
-				c.append(Color(0.5, 0.36, 0.3))
+				c.append(Color(0.72, 0.62, 0.45))
 	var n := PackedVector3Array()
 	n.resize(v.size())
 	n.fill(Vector3.UP)
 	return Shape.surface(v, n, c)
 
+func _limb(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, a: Vector3, b: Vector3, r0: float, r1: float, sides: int, tint_: Color) -> void:
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	var z := x.cross(y)
+	for i in sides:
+		var u := x * cos(i * TAU / sides) + z * sin(i * TAU / sides)
+		var w := x * cos((i + 1) * TAU / sides) + z * sin((i + 1) * TAU / sides)
+		for q in [[a + u * r0, u], [b + w * r1, w], [b + u * r1, u], [a + u * r0, u], [a + w * r0, w], [b + w * r1, w]]:
+			v.append(q[0])
+			n.append(q[1])
+			c.append(tint_)
+
+func _bar(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, a: Vector3, b: Vector3, r: float, tint_ := Color(0.58, 0.52, 0.43)) -> void:
+	_limb(v, n, c, a, b, r, r, 4, tint_)
+
+## A spray of leaves: one bent quad, facing out.
+func _leaf(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, at: Vector3, out: Vector3, size: float, r: RandomNumberGenerator, tint_: Color, slim := 1.0) -> void:
+	var face := (out.normalized() + Vector3(r.randf_range(-1, 1), r.randf_range(-0.6, 1), r.randf_range(-1, 1)) * 0.8).normalized()
+	var s := face.cross(Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1))).normalized() * size
+	var t := s.cross(face) * r.randf_range(0.45, 0.8) * slim
+	var lit := (out.normalized() * 0.6 + Vector3(0, 1, 0)).normalized()
+	for q in [at - s, at + s * 1.1, at + t, at - s, at - t, at + s * 1.1]:
+		v.append(q)
+		n.append(lit)
+		c.append(tint_)
+
+## tall, girth of trunk, how far the boughs reach, bark, two leaf colours, leaf size, sprays on a twig.
+const KINDS := {
+	oak = {tall = 9.5, girth = 0.42, spread = 0.95, bark = Color(0.39, 0.34, 0.27), leaf = [Color(0.61, 0.68, 0.23), Color(0.46, 0.57, 0.20)], size = 0.22, sprays = 10},
+	great = {tall = 12.0, girth = 0.75, spread = 1.25, bark = Color(0.39, 0.34, 0.27), leaf = [Color(0.61, 0.68, 0.23), Color(0.46, 0.57, 0.20)], size = 0.25, sprays = 16},
+	elm = {tall = 13.5, girth = 0.4, spread = 0.55, bark = Color(0.36, 0.31, 0.26), leaf = [Color(0.44, 0.63, 0.21), Color(0.33, 0.51, 0.17)], size = 0.22, sprays = 10},
+	ash = {tall = 11.5, girth = 0.32, spread = 0.65, bark = Color(0.55, 0.52, 0.44), leaf = [Color(0.68, 0.73, 0.29), Color(0.56, 0.61, 0.24)], size = 0.2, sprays = 4},
+	alder = {tall = 8.0, girth = 0.2, spread = 0.5, bark = Color(0.33, 0.29, 0.25), leaf = [Color(0.33, 0.51, 0.20), Color(0.27, 0.41, 0.17)], size = 0.2, sprays = 10},
+	thorn = {tall = 4.2, girth = 0.14, spread = 1.0, bark = Color(0.38, 0.33, 0.27), leaf = [Color(0.4, 0.55, 0.19), Color(0.93, 0.92, 0.84)], size = 0.16, sprays = 9},
+	apple = {tall = 4.4, girth = 0.16, spread = 1.0, bark = Color(0.44, 0.39, 0.34), leaf = [Color(0.97, 0.88, 0.87), Color(0.5, 0.6, 0.27)], size = 0.16, sprays = 9},
+	yew = {tall = 6.0, girth = 0.5, spread = 0.85, bark = Color(0.45, 0.30, 0.22), leaf = [Color(0.16, 0.29, 0.15), Color(0.21, 0.35, 0.16)], size = 0.27, sprays = 11},
+	pollard = {tall = 2.3, girth = 0.36, spread = 0.0, bark = Color(0.47, 0.42, 0.34), leaf = [Color(0.67, 0.78, 0.40), Color(0.56, 0.70, 0.33)], size = 0.13, sprays = 10, slim = 0.4},
+	withy = {tall = 0.2, girth = 0.0, spread = 0.0, bark = Color(0.68, 0.55, 0.26), leaf = [Color(0.61, 0.74, 0.34), Color(0.51, 0.65, 0.27)], size = 0.1, sprays = 9, slim = 0.4},
+}
+
+func _grow(limbs: Array, tips: Array, a: Vector3, dir: Vector3, length: float, thick: float, depth: int, spread: float, r: RandomNumberGenerator) -> void:
+	var p := a
+	var d := dir
+	var parts: int = [1, 2, 3, 4][depth]
+	var turn := r.randf() * TAU
+	for k in parts:
+		d = (d + Vector3(r.randf_range(-1, 1), r.randf_range(-0.2, 0.7), r.randf_range(-1, 1)) * (0.055 if depth == 3 else 0.2)).normalized()
+		var q := p + d * length / parts
+		limbs.append([p, q, thick * (1.0 - 0.7 * k / parts), thick * (1.0 - 0.7 * (k + 1) / parts), depth])
+		if depth > 0 and (depth < 3 or k > 0):
+			for i: int in [0, 2, 2, 3][depth]:
+				turn += 2.4 + r.randf_range(-0.5, 0.5)      # each bough grows into the gap the last ones left
+				var out := (d * r.randf_range(0.35, 0.8) + Vector3(cos(turn), r.randf_range(0.05, 0.5), sin(turn)) * maxf(spread, 0.5)).normalized()
+				_grow(limbs, tips, p.lerp(q, r.randf_range(0.4, 1.0)), out, length * ([0.0, 0.55, 0.6, 0.5][depth]) * r.randf_range(0.75, 1.15) * (spread if depth == 3 else 1.0), thick * 0.45, depth - 1, spread, r)
+		p = q
+	if depth <= 1:
+		tips.append(p)
+
+## The same tree three times: whole, then with the twigs left off, then the boughs, and each time fewer, larger sprays.
+func _tree(kind: String, seed_: int) -> Array:
+	var k: Dictionary = KINDS[kind]
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var limbs := []
+	var tips := []
+	if k.spread > 0.0:
+		_grow(limbs, tips, Vector3.ZERO, Vector3(r.randf_range(-0.06, 0.06), 1, r.randf_range(-0.06, 0.06)).normalized(), k.tall, k.girth, 3, k.spread, r)
+	else:              # cut back to a stump or a stool, with a head of straight rods
+		if k.girth > 0.0:
+			limbs.append([Vector3.ZERO, Vector3(0.1, k.tall * 0.8, 0), k.girth, k.girth * 0.85, 3])
+			limbs.append([Vector3(0.1, k.tall * 0.8, 0), Vector3(0.1, k.tall, 0), k.girth * 1.35, k.girth, 3])
+		for i in 24:
+			var a := r.randf() * TAU
+			var out := Vector3(cos(a), 0, sin(a))
+			var foot := Vector3(0, k.tall * 0.95, 0) + out * maxf(k.girth, 0.22) * r.randf_range(0.3, 1.0)
+			var tip := foot + (out * r.randf_range(0.1, 0.75) + Vector3.UP).normalized() * r.randf_range(1.6, 3.0)
+			limbs.append([foot, tip, 0.028, 0.008, 1])
+			for t: float in [0.45, 0.7, 0.95]:
+				tips.append(foot.lerp(tip, t))
+	var mid := Vector3.ZERO
+	for t: Vector3 in tips:
+		mid += t / tips.size()
+	var made := []
+	for look in 3:
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var c := PackedColorArray()
+		for l: Array in limbs:
+			if l[4] >= (0 if look == 0 and k.sprays < 5 else look + 1) or (k.spread == 0.0 and look == 0):
+				_limb(v, n, c, l[0], l[1], l[2] * (1.25 if l[0] == Vector3.ZERO and l[4] == 3 else 1.0), l[3], [[3, 3, 4, 8], [3, 3, 3, 5], [3, 3, 3, 3]][look][l[4]], k.bark.darkened(0.06 * (3 - l[4])))
+		for i in tips.size():
+			var each: int = [k.sprays, 3 if k.sprays > 4 else 1, int(i % (2 if k.sprays > 4 else 3) == 0)][look]
+			for s in each:
+				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35][look]
+				var tone: Color = k.leaf[0].lerp(k.leaf[1], r.randf() if kind not in ["thorn", "apple"] else float(r.randf() < 0.45))
+				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.25), 1.7, 3.9][look], r, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), k.get("slim", 1.0))
+		made.append(Shape.surface(v, n, c))
+	return made
+
+func _hedge_mesh() -> Array:
+	var made := []
+	for look in 3:
+		var r := RandomNumberGenerator.new()
+		r.seed = 77
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var c := PackedColorArray()
+		var core := [Color(0.22, 0.29, 0.12), Color(0.26, 0.35, 0.14), Color(0.33, 0.45, 0.17)][look] as Color
+		var ring := [Vector2(-0.38, 0), Vector2(-0.5, 0.7), Vector2(-0.3, 1.35), Vector2(0.3, 1.4), Vector2(0.5, 0.7), Vector2(0.38, 0)]
+		for i in ring.size() - 1:
+			var a: Vector2 = ring[i]
+			var b: Vector2 = ring[i + 1]
+			var out := Vector3(0, absf(b.x - a.x) + 0.2, (a.x + b.x) * 0.5).normalized()
+			for q in [Vector3(-1.1, a.y, a.x), Vector3(1.1, a.y, a.x), Vector3(1.1, b.y, b.x), Vector3(-1.1, a.y, a.x), Vector3(1.1, b.y, b.x), Vector3(-1.1, b.y, b.x)]:
+				v.append(q)
+				n.append(out)
+				c.append(core)
+		for x in [-1.1, 1.1]:
+			for q in [Vector3(x, 0, -0.38), Vector3(x, 0.7, -0.5), Vector3(x, 1.4, 0), Vector3(x, 0, -0.38), Vector3(x, 1.4, 0), Vector3(x, 0.7, 0.5), Vector3(x, 0, -0.38), Vector3(x, 0.7, 0.5), Vector3(x, 0, 0.38)]:
+				v.append(q)
+				n.append(Vector3(signf(x), 0.8, 0).normalized())
+				c.append(core)
+			for i in [14, 5, 0][look]:
+				_leaf(v, n, c, Vector3(x * 1.04, r.randf_range(0.1, 1.35), r.randf_range(-0.45, 0.45)), Vector3(x, 0.4, 0), [0.17, 0.3, 0.4][look], r, Color(0.36, 0.5, 0.18).darkened(r.randf() * 0.2))
+		for i in [120, 34, 5][look]:
+			var a := r.randf_range(-0.2, PI + 0.2)
+			var out := Vector3(0, sin(a), cos(a))
+			var at := Vector3(r.randf_range(-1.15, 1.15), 0.72 + out.y * 0.72, out.z * 0.52)
+			if r.randf() < 0.3:
+				at.y *= r.randf()
+			var tone := Color(0.4, 0.55, 0.19).lerp(Color(0.29, 0.42, 0.15), r.randf())
+			if r.randf() < 0.1:
+				tone = Color(0.92, 0.91, 0.83)
+			_leaf(v, n, c, at, out + Vector3(0, 0.3, 0), [r.randf_range(0.1, 0.19), 0.3, 0.45][look], r, tone)
+		made.append(Shape.surface(v, n, c))
+	return made
+
+func _gate() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	for x in [-1.75, 1.75]:
+		_bar(v, n, c, Vector3(x, -0.4, 0), Vector3(x, 1.45, 0), 0.11)
+	var swing := Vector3(0.35, 0, 0.94)        # stands open
+	for y in [0.3, 0.55, 0.8, 1.05, 1.25]:
+		_bar(v, n, c, Vector3(-1.75, y, 0), Vector3(-1.75, y, 0) + swing * 3.1, 0.035)
+	_bar(v, n, c, Vector3(-1.75, 0.3, 0) + swing * 3.0, Vector3(-1.75, 1.3, 0) + swing * 3.0, 0.045)
+	_bar(v, n, c, Vector3(-1.75, 0.3, 0) + swing * 0.1, Vector3(-1.75, 1.25, 0) + swing * 3.0, 0.035)
+	return Shape.surface(v, n, c)
+
+func _stile() -> ArrayMesh:
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	for x in [-0.95, 0.95]:
+		_bar(v, n, c, Vector3(x, -0.3, 0), Vector3(x, 1.25, 0), 0.09)
+	for y in [0.4, 0.72]:
+		_bar(v, n, c, Vector3(-0.95, y, 0), Vector3(0.95, y, 0), 0.05)
+	for x in [-0.12, 0.0, 0.12]:
+		_bar(v, n, c, Vector3(x, 0.36, -0.6), Vector3(x, 0.36, 0.6), 0.07)
+	for z in [-0.45, 0.45]:
+		_bar(v, n, c, Vector3(0, -0.3, z), Vector3(0, 0.36, z), 0.09)
+	return Shape.surface(v, n, c)
+
 ## Planted in patches, so whatever is behind you or far off need not be drawn.
-func _scatter(mesh: Mesh, xf: Array[Transform3D], cols: Array[Color], shader: String, shade := false, reach := 0.0) -> void:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://scripts/%s.gdshader" % shader)
+func _scatter(mesh: Mesh, xf: Array, cols: Array, m: Material, size: float, from := 0.0, to := 0.0, shade := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF) -> void:
 	var patches := {}
 	for i in xf.size():
-		var key := Vector2i(floori(xf[i].origin.x / 16.0), floori(xf[i].origin.z / 16.0))
+		var key := Vector2i(floori(xf[i].origin.x / size), floori(xf[i].origin.z / size))
 		if not patches.has(key):
 			patches[key] = []
 		patches[key].append(i)
 	for key: Vector2i in patches:
-		var mid := Vector3(key.x * 16.0 + 8.0, 0, key.y * 16.0 + 8.0)
+		var mid := Vector3((key.x + 0.5) * size, xf[patches[key][0]].origin.y, (key.y + 0.5) * size)
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
@@ -194,160 +986,235 @@ func _scatter(mesh: Mesh, xf: Array[Transform3D], cols: Array[Color], shader: St
 		mi.multimesh = mm
 		mi.material_override = m
 		mi.position = mid
-		if reach > 0.0:
-			mi.visibility_range_end = reach
-		if not shade:
-			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		mi.visibility_range_begin = from
+		mi.visibility_range_end = to
+		mi.cast_shadow = shade
 		add_child(mi)
 
-const RUST := Color(0.66, 0.38, 0.17)
-const STRAW := Color(0.8, 0.69, 0.42)
-const OLIVE := Color(0.5, 0.54, 0.23)
-const GREEN := Color(0.36, 0.54, 0.22)
+## Fine, middling and plain versions, each taking over from the last. The middling one throws the shadows for all.
+func _by_distance(looks: Array, xf: Array, cols: Array, m: Material, near: float, far: float) -> void:
+	var wide := 100.0 if xf.size() > 60 else 50.0
+	_scatter(looks[0], xf, cols, m, 25.0, 0.0, near)
+	_scatter(looks[1], xf, cols, m, 50.0, near, far)
+	_scatter(looks[2], xf, cols, m, wide, far, 0.0)
+	_scatter(looks[1], xf, cols, m, 50.0, 0.0, 80.0, GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY)
 
-func _hue(x: float, z: float, r: RandomNumberGenerator) -> Color:
-	var n := noise.get_noise_2d(x * 1.7 - 40.0, z * 1.7) + r.randf_range(-0.22, 0.22)
-	var c := OLIVE.lerp(RUST, smoothstep(-0.05, 0.35, n)) if n > -0.05 else OLIVE.lerp(GREEN, smoothstep(-0.05, -0.4, n))
-	return c.lerp(STRAW, pow(r.randf(), 2.5) * 0.8)
-
-## Where you need to see and work, the growth stays low.
-func _trodden(x: float, z: float) -> bool:
-	return x > cx(z) + 4.0 and x < cx(z) + 17.0 and z > -6.5 and z < 17.0
-
-func _reeds(r: RandomNumberGenerator) -> void:
-	for kind in 3:
-		var xf: Array[Transform3D] = []
-		var cols: Array[Color] = []
-		for i in 2300:
-			var z := r.randf_range(-48.0, 46.0)
-			var side := -1.0 if r.randf() < 0.55 else 1.0
-			var x := cx(z) + side * (6.4 + pow(r.randf(), 1.7) * 9.0)
-			if _trodden(x, z) or on_path(x, z) or height(x, z) < -0.95 or Vector2(x, z).distance_to(spot("mill")) < 7.0 or (absf(z + 1.8) < 2.2 and absf(x - cx(z)) < 8.0):
-				continue
-			var clear := noise.get_noise_2d(x * 3.0, z * 3.0 + 200.0)
-			var tall := r.randf_range(0.85, 1.7) * (0.55 if clear < -0.18 else 1.0)
-			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(tall * 0.85, tall, tall * 0.85)), Vector3(x, height(x, z) - 0.05, z)))
-			cols.append(_hue(x, z, r))
-		_scatter(_clump(11, 3, 0.012, 2, kind + 3), xf, cols, "grass")
-
-func _grass(r: RandomNumberGenerator) -> void:
-	for kind in 2:
-		var xf: Array[Transform3D] = []
-		var cols: Array[Color] = []
-		for i in 10500:
-			var x := r.randf_range(-20.0, 34.0)
-			var z := r.randf_range(-38.0, 42.0)
-			var y := height(x, z)
-			if in_field(x, z) or on_path(x, z) or y < -0.35 or r.randf() < Vector2(x - 6.0, z - 4.0).length() / 62.0:
-				continue
-			var tall := r.randf_range(0.14, 0.42)
-			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.75, tall, 0.75)), Vector3(x, y - 0.02, z)))
-			cols.append(_hue(x, z, r).lerp(OLIVE, 0.35))
-		_scatter(_clump(9, 2, 0.011, 0, kind + 9), xf, cols, "grass", false, 40.0)
-
-func _barley(r: RandomNumberGenerator) -> void:
-	var xf: Array[Transform3D] = []
-	var cols: Array[Color] = []
-	for i in 9000:
-		var x := r.randf_range(-53.0, -13.0)
-		var z := roundf(r.randf_range(-27.0, 26.9) * 2.0) / 2.0 + r.randf_range(-0.06, 0.06)
-		if not in_field(x, z) or int(floor((z + 27.0) / 9.0)) % 3 == 1:
-			continue
-		xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(0.7, r.randf_range(0.5, 0.75), 0.7)), Vector3(x, height(x, z), z)))
-		cols.append(Color(0.82, 0.68, 0.34).lerp(Color(0.66, 0.64, 0.3), r.randf()))
-	_scatter(_clump(8, 2, 0.011, 2, 21), xf, cols, "grass")
-
-func _limb(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, a: Vector3, b: Vector3, r0: float, r1: float, sides: int, tint: Color) -> void:
-	var y := (b - a).normalized()
-	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
-	var z := x.cross(y)
-	for i in sides:
-		var u := x * cos(i * TAU / sides) + z * sin(i * TAU / sides)
-		var w := x * cos((i + 1) * TAU / sides) + z * sin((i + 1) * TAU / sides)
-		var quad := [[a + u * r0, u], [b + u * r1, u], [b + w * r1, w], [a + u * r0, u], [b + w * r1, w], [a + w * r0, w]]
-		for q in quad:
-			v.append(q[0])
-			n.append(q[1])
-			c.append(tint)
-
-func _grow(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArray, a: Vector3, dir: Vector3, length: float, r0: float, depth: int, leafy: float, r: RandomNumberGenerator) -> void:
-	var bark := Color(0.19, 0.155, 0.125)
-	var p := a
-	var d := dir
-	var parts := 4 if depth >= 3 else 2
-	for k in parts:
-		d = (d + Vector3(r.randf_range(-1, 1), r.randf_range(-0.3, 0.6), r.randf_range(-1, 1)) * (0.09 if depth >= 3 else 0.2)).normalized()
-		var q := p + d * length / parts
-		_limb(v, n, c, p, q, r0 * (1.0 - 0.72 * k / parts), r0 * (1.0 - 0.72 * (k + 1) / parts), 6 if depth >= 3 else 3, bark.lightened(0.05 * (3 - depth)))
-		if depth > 0 and (depth < 3 or k > 0):
-			for i in [3, 2, 2, 3][depth]:
-				var turn := r.randf() * TAU
-				var out := (d * r.randf_range(0.5, 0.95) + Vector3(cos(turn), r.randf_range(0.0, 0.5), sin(turn)) * 0.75).normalized()
-				_grow(v, n, c, p.lerp(q, r.randf_range(0.3, 1.0)), out, length * [0.5, 0.55, 0.62, 0.5][depth] * r.randf_range(0.75, 1.15), r0 * [0.4, 0.5, 0.45, 0.42][depth], depth - 1, leafy, r)
-		p = q
-	if depth <= 1:
-		for i in 3:
-			if r.randf() < leafy:
-				var at := a.lerp(p, r.randf_range(0.3, 1.1)) + Vector3(r.randf_range(-0.1, 0.1), r.randf_range(-0.1, 0.1), r.randf_range(-0.1, 0.1))
-				var s := Vector3(r.randf_range(-1, 1), r.randf_range(-1, 1), r.randf_range(-1, 1)).normalized() * 0.11
-				var t := s.cross(Vector3(r.randf(), 1, r.randf())).normalized() * 0.06
-				var hue := [RUST, OLIVE, OLIVE, STRAW.darkened(0.15)][r.randi() % 4] as Color
-				for q in [at, at + s * 0.5 + t, at + s, at, at + s, at + s * 0.5 - t]:
-					v.append(q)
-					n.append(Vector3.UP)
-					c.append(hue)
-
-func _wood(stems: int, tall: float, girth: float, leafy: float, seed_: int) -> ArrayMesh:
-	var r := RandomNumberGenerator.new()
-	r.seed = seed_
-	var v := PackedVector3Array()
-	var n := PackedVector3Array()
-	var c := PackedColorArray()
-	for i in stems:
-		var a := i * TAU / stems + r.randf()
-		var lean := 0.05 if stems == 1 else 0.42
-		_grow(v, n, c, Vector3(cos(a), 0, sin(a)) * 0.08 * (stems - 1), Vector3(cos(a) * lean, 1, sin(a) * lean).normalized(), tall * r.randf_range(0.8, 1.05), girth, 3 if stems == 1 else 2, leafy, r)
-	return Shape.surface(v, n, c)
-
-func _trees(r: RandomNumberGenerator) -> void:
-	var near: Array = [[20, -34], [27, -37], [35, -28], [44, -14], [52, -8], [38, 2], [47, 10], [55, 22], [40, 27], [30, 34], [22, 38], [50, 37],
-		[-22, -38], [-34, -36], [-46, -39], [-24, 39], [-38, 38], [-50, 35], [17, -24], [30, 14], [-8.5, -19], [-7.5, -11], [8.0, -13.5], [-8.0, 19], [13, -30], [-13, -31]]
-	for i in 110:   # the belts that close the valley
-		var a := r.randf() * TAU
-		var p := Vector2(cos(a), sin(a)) * r.randf_range(64.0, 112.0)
-		if absf(p.x - cx(p.y)) > 9.0:
-			near.append([p.x, p.y])
-	for kind in 4:
-		var xf: Array[Transform3D] = []
-		var cols: Array[Color] = []
-		for i in range(kind, near.size(), 4):
-			var p := Vector2(near[i][0], near[i][1])
-			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.85, 1.35)), Vector3(p.x, height(p.x, p.y) - 0.15, p.y)))
-			cols.append(Color.WHITE.darkened(r.randf() * 0.2))
-		_scatter(_wood(1, [7.5, 8.5, 6.0, 9.0][kind], [0.2, 0.23, 0.22, 0.19][kind], [0.9, 0.45, 1.0, 0.12][kind], kind + 31), xf, cols, "tree", true)
-	for kind in 2:
-		var xf: Array[Transform3D] = []
-		var cols: Array[Color] = []
-		for i in 22:
-			var z := r.randf_range(-40.0, 40.0)
-			var x := cx(z) + (r.randf_range(8.5, 16.0) * (-1.0 if r.randf() < 0.6 else 1.0))
-			if _trodden(x, z) or on_path(x, z) or in_field(x, z) or Vector2(x, z).distance_to(spot("mill")) < 8.0:
-				continue
-			xf.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * r.randf_range(0.7, 1.2)), Vector3(x, height(x, z) - 0.05, z)))
-			cols.append(Color.WHITE)
-		_scatter(_wood(5, 1.9, 0.035, [0.25, 0.8][kind], kind + 51), xf, cols, "tree", true)
+func _paint(shader: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://scripts/%s.gdshader" % shader)
+	return m
 
 func _growth() -> void:
 	var r := RandomNumberGenerator.new()
-	r.seed = 11
-	if "--bare" in OS.get_cmdline_user_args():     # for tests that do not look at anything
+	r.seed = 12
+	var bark := _paint("tree")
+	var made := {}
+	for t: Array in trees:
+		if not made.has(t[0]):
+			made[t[0]] = [[], []]
+		made[t[0]][0].append(Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3(1, r.randf_range(0.9, 1.12), 1) * t[2]), t[1]))
+		made[t[0]][1].append(Color.WHITE.darkened(r.randf() * 0.18))
+	for kind: String in made:
+		_by_distance(_tree(kind, kind.hash() % 1000), made[kind][0], made[kind][1], bark, 90.0 if kind == "great" else 42.0, 115.0)
+	var white := []
+	white.resize(hedges.size())
+	white.fill(Color.WHITE)
+	_by_distance(_hedge_mesh(), hedges, white, bark, 32.0, 90.0)
+	_scatter(_gate(), gates, white, bark, 100.0, 0.0, 220.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	_scatter(_stile(), stiles, white, bark, 100.0, 0.0, 160.0, GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
+	var grey := []
+	for s in stones:
+		grey.append(Color(0.52, 0.5, 0.44).darkened(r.randf() * 0.3))
+	_scatter(Shape.blob(0.2, 1), stones, grey, bark, 50.0, 0.0, 130.0)
+	for h in heaps:
+		var i := MeshInstance3D.new()
+		i.mesh = h
+		i.material_override = bark
+		i.visibility_range_end = 230.0
+		add_child(i)
+	_grass = _paint("grass")
+	for k in SOWN.size():
+		var s: Array = SOWN[k]
+		tufts.append([_clump(s[0], s[1], s[2], s[3], s[4], s[5], k + 3), _clump(s[6], 1, s[2] * 2.6, s[3] * 1.7, 0, 0, k + 30)])
+
+# ---- grass, sown around you as you go ----
+
+## blades, joints, breadth, spread, heads, what sort of head; and blades in the plain version.
+const SOWN := [
+	[22, 1, 0.0105, 0.36, 0, 0, 7],     # 0 turf
+	[13, 2, 0.011, 0.3, 2, 1, 7],     # 1 hay
+	[12, 3, 0.012, 0.17, 2, 1, 6],    # 2 reed and rush
+	[8, 2, 0.011, 0.1, 0, 0, 4],      # 3 young corn
+	[3, 2, 0.011, 0.16, 5, 2, 1],     # 4 flowers
+	[15, 2, 0.02, 0.24, 0, 0, 6],     # 5 dock, nettle and fern
+]
+var tufts := []
+var _grass: ShaderMaterial
+var _patches := {}           # square -> {level, nodes, task, box}
+var _here := Vector2(INF, INF)
+var _behind := false         # more squares to sow than hands to sow them
+
+func _process(_dt: float) -> void:
+	var cam := get_viewport().get_camera_3d()
+	if tufts.is_empty() or cam == null:
 		return
-	_reeds(r)
-	_grass(r)
-	_barley(r)
-	_trees(r)
-	for i in 34:
-		var z := r.randf_range(-20.0, 34.0)
-		var x := cx(z) + r.randf_range(-7.0, 7.0)
-		Shape.put(self, Shape.blob(0.2, i), Color(0.3, 0.29, 0.25).darkened(r.randf() * 0.35), Vector3(x, height(x, z) + 0.05, z),
-			Vector3(0, r.randf() * 360.0, 0), Vector3(r.randf_range(0.3, 0.9), r.randf_range(0.2, 0.5), r.randf_range(0.3, 0.8)))
+	var p := Vector2(cam.global_position.x, cam.global_position.z)
+	var jump := p.distance_to(_here) > 40.0
+	if jump or _behind or p.distance_to(_here) > 4.0:
+		_here = p
+		_tend(p, 1000 if jump else 3)
+	for key: Vector2i in _patches:
+		var e: Dictionary = _patches[key]
+		if e.task >= 0 and (jump or WorkerThreadPool.is_task_completed(e.task)):
+			WorkerThreadPool.wait_for_task_completion(e.task)
+			e.task = -1
+			_plant(key, e)
+			if not jump:
+				break           # one square a frame, so nobody feels it
+
+func _exit_tree() -> void:
+	for e: Dictionary in _patches.values():
+		if e.task >= 0:
+			WorkerThreadPool.wait_for_task_completion(e.task)
+
+func _tend(p: Vector2, hands: int) -> void:
+	_behind = false
+	for e: Dictionary in _patches.values():
+		hands -= int(e.task >= 0)
+	var reach := ceili(FAR / PATCH)
+	var home := Vector2i((p / PATCH).floor())
+	for key: Vector2i in _patches.keys():
+		if p.distance_to((Vector2(key) + Vector2(0.5, 0.5)) * PATCH) > FAR + PATCH and _patches[key].task < 0:
+			for n: Node in _patches[key].nodes:
+				n.queue_free()
+			_patches.erase(key)
+	for j in range(-reach, reach + 1):
+		for i in range(-reach, reach + 1):
+			var key := home + Vector2i(i, j)
+			var far := p.distance_to((Vector2(key) + Vector2(0.5, 0.5)) * PATCH)
+			if far > FAR:
+				continue
+			var e: Dictionary = _patches.get_or_add(key, {level = -1, nodes = [], task = -1, box = []})
+			var level := 0 if far < NEAR or (e.level == 0 and far < NEAR + 6.0) else 1
+			if e.level != level and e.task < 0 and hands <= 0:
+				_behind = true
+			elif e.level != level and e.task < 0:
+				hands -= 1
+				e.level = level
+				e.box = []
+				e.task = WorkerThreadPool.add_task(_sow.bind(key, level, e.box))
+
+func _plant(key: Vector2i, e: Dictionary) -> void:
+	for n: Node in e.nodes:
+		n.queue_free()
+	e.nodes = []
+	for k in tufts.size():
+		var b: PackedFloat32Array = e.box[k]
+		if b.is_empty():
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = tufts[k][e.level]
+		mm.instance_count = b.size() / 16
+		mm.buffer = b
+		var mi := MultiMeshInstance3D.new()
+		mi.multimesh = mm
+		mi.material_override = _grass
+		mi.position = Vector3(key.x * PATCH, 0, key.y * PATCH)
+		mi.custom_aabb = e.box[-1]
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+		e.nodes.append(mi)
+
+const RUST := Color(0.62, 0.42, 0.23)
+const STRAW := Color(0.8, 0.71, 0.44)
+const OLIVE := Color(0.5, 0.55, 0.23)
+const GREEN := Color(0.4, 0.58, 0.2)
+
+## Runs on another thread: only reads the baked ground, and leaves its answer in `box`.
+func _sow(key: Vector2i, level: int, box: Array) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = hash(key)
+	var made: Array[PackedFloat32Array] = []
+	for k in SOWN.size():
+		made.append(PackedFloat32Array())
+	var lo := INF
+	var hi := -INF
+	for i in (1000 if level == 0 else 420):
+		var ox := r.randf() * PATCH
+		var oz := r.randf() * PATCH
+		var luck := r.randf()
+		var tall := r.randf()
+		var hue := r.randf()
+		var turn := r.randf() * TAU
+		var x := key.x * PATCH + ox
+		var z := key.y * PATCH + oz
+		if x < X0 or z < Z0 or x > X0 + W - 2 or z > Z0 + D - 2:
+			continue
+		var c := _cell(x, z)
+		if way[c] > 70:
+			continue
+		var land_ := cover[c]
+		var mid := cx(z)
+		var d := absf(x - mid)
+		var y := height(x, z)
+		var n := noise.get_noise_2d(x * 1.7 - 40.0, z * 1.7)
+		var trodden := _trodden(x, z)
+		var g := Color(tint[c * 3] / 255.0, tint[c * 3 + 1] / 255.0, tint[c * 3 + 2] / 255.0) * (1.2 + hue * 0.3)
+		var kind := 0
+		var size := 0.09 + tall * 0.15
+		var wet: bool = d < 15.0 and y - fall(z) < 0.12 - 0.02 * d
+		if d < 5.5 or (d < 9.0 and y - fall(z) < -0.72):
+			continue
+		if (wet and d < 14.0 and n > -0.32 and not trodden) or (land_ in [BOG, WITHY] and luck < 0.42):
+			if absf(z - layout.jam[1]) < 4.0 and d < 9.0:
+				continue
+			kind = 2
+			size = (0.75 + tall * 0.95) * (0.62 if land_ == BOG else 1.0)
+			g = OLIVE.lerp(RUST, smoothstep(0.08, 0.4, n + hue * 0.2)) if n > -0.05 else OLIVE.lerp(GREEN, 0.8)
+			g = g.lerp(STRAW, hue * hue * hue * 0.7) * 1.15
+		else:
+			match land_:
+				PASTURE, YARD:
+					if luck > 0.86 and land_ == PASTURE and not trodden:
+						kind = 5 if n > 0.2 else (4 if luck > 0.95 else 1)
+						size = {4: 0.17, 5: 0.3 + tall * 0.25, 1: 0.35}[kind]
+				MEADOW:
+					kind = 4 if luck > 0.9 else 1
+					size = 0.3 + tall * 0.3
+				DRY:
+					if luck < 0.45:
+						continue
+					kind = 1 if luck > 0.8 else 0
+					size = 0.1 + tall * 0.18
+				BARLEY, WHEAT:
+					var ring := 0.5                    # sown in rows along the lands
+					z = roundf(z / ring) * ring + (hue - 0.5) * 0.12
+					oz = z - key.y * PATCH
+					kind = 3
+					size = (0.2 if land_ == BARLEY else 0.38) + tall * 0.1
+					g *= 1.08
+				FALLOW:
+					if luck < 0.86:
+						continue
+				WOOD:
+					if luck < 0.35:
+						continue
+					kind = 4 if n > 0.02 and luck > 0.55 else (5 if luck > 0.62 else 0)
+					size = 0.24 + tall * 0.2
+		if kind == 5:
+			g = Color(0.42, 0.57, 0.22).lerp(Color(0.54, 0.66, 0.28), hue)
+		elif kind == 4:            # bluebells in the woods, cowslips and daisies in the grass
+			g = Color(0.5, 0.5, 0.86) if land_ == WOOD else [Color(0.98, 0.84, 0.25), Color(0.97, 0.95, 0.88)][int(hue * 2.0) % 2]
+			if level == 1:
+				kind = 0
+				g = g.lerp(Color(tint[c * 3] / 255.0, tint[c * 3 + 1] / 255.0, tint[c * 3 + 2] / 255.0), 0.45)
+		var broad := 0.95 if kind != 2 else size * 0.75
+		var u := cos(turn) * broad
+		var v := sin(turn) * broad
+		made[kind].append_array([u, 0.0, v, ox, 0.0, size, 0.0, y - 0.03, -v, 0.0, u, oz, g.r, g.g, g.b, 1.0])
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	box.append_array(made)
+	box.append(AABB(Vector3(-0.5, lo - 0.2, -0.5), Vector3(PATCH + 1.0, hi - lo + 2.6, PATCH + 1.0)))
