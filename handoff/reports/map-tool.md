@@ -21,24 +21,30 @@ The valley in the pictures was drawn by the test script to exercise every tool. 
 - **Little pictures** for the things to drag follow the hand of the present `map.png`. Any of them can be hidden with
   "I will draw my own"; the place is still saved.
 - **Turning tips the picture over**, as on old estate maps. The foot of the picture is the front of the building.
-- **The sheet starts at 450 by 900 metres**, the size in the valley job, and can be changed. It grows to the east
-  and south only.
+- **The sheet starts at 900 by 930 metres**, the size of the valley, and can be changed. It grows to the east and south
+  only. The pictures above were drawn on one of 450 by 900.
+- **"Open the valley as it is"** takes the game's `layout.json`, picked by hand, and lays its river, ways, fields and
+  houses faintly underneath. The faint valley is never part of the saved ink.
 - **"Pace it out"** measures any way over the sheet, across several paths, without leaving ink.
 - **Lengths and times** come from the same tidied points as `lines` in `map.json`, so the page and the game agree.
 - Fords, bridges, barns, sheepfolds and lone trees can be set down more than once.
 - Undo reaches back over "New sheet" and "Open" too, until the page is closed.
 
 ## Checked
-`node godot/tools/map/check.cjs` (needs Playwright, like `make_art.cjs`) works the page as a person would: draw, drag,
-turn, take off, undo, zoom, reload, save, new sheet, open, broken files, export. 20 of 20 in Chromium, WebKit (Safari's
-engine) and Firefox, no console errors, nothing fetched from the network. The PNG is 1440 px on the long side and every
-inked pixel is black.
+`node godot/tools/map/check.cjs [chromium|webkit|firefox]` (needs Playwright, like `make_art.cjs`) works the page as a
+person would. Results are in `swarm-map-tool.md`. The PNG is 1440 px on the long side and every inked pixel is black.
 
-Milliseconds per frame while sliding the sheet at 1440 by 860, in visible windows on the Mac used here:
+Milliseconds per frame while sliding the sheet at 1440 by 860, two pixels to the point, in visible windows on an iMac
+(Core i9-9900K, Radeon Pro Vega 48, macOS 15.8). Mean, and in brackets what 95 of 100 frames stayed under:
 
-| | the map in the pictures | with 1500 more scribbles |
+| | the test map | with 1500 more scribbles |
 |---|---|---|
-FRAMES
+| Chromium 161 | 16.7 (17.6) | 16.7 (17.4) |
+| Firefox 162 | 16.7 (17.4) | 17.0 (17.4) |
+| WebKit 27.2 | 23.7 (28) | 76.5 (133) |
+
+16.7 is the screen's own 60 a second, so those browsers may have time to spare. Other work ran on the machine at the
+time: with far more of it, WebKit gave 31.8 and 126.6. Chromium was only measured then.
 
 ## What does not work, or was not tried
 - **Safari itself, real fingers on a trackpad and the browser's own "save as" window were not tried.** WebKit was driven
@@ -50,9 +56,4 @@ FRAMES
 - Notes are written with the pen. There is no typed lettering.
 
 ## Requests
-- **Original session, `scripts/paper.gd`:** the held map is a fixed 0.84 by 0.63 page, and the ink is stretched to fill
-  it. A sheet of 450 by 900 would come out squashed. Please size `chart` from `layout.map.w / layout.map.h`, for example
-  `var k := 0.84 / maxf(layout.map.w, layout.map.h)` and `chart = _page(layout.map.w * k, layout.map.h * k, "map")`.
-- **01 valley:** when there is a drawn map, copy `map-ink.png` over `art/map.png` in place of the generated one and set
-  `map` in `layout.json` from `size`, shifted by `jam` as in `FORMAT.md`. `cx(z)` gives one x for each z, so a drawn
-  stream that bends back on itself will need another way of storing it.
+See `swarm-map-tool.md`. The request here about the held map's shape has been done in `scripts/paper.gd`.

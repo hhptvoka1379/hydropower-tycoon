@@ -13,4 +13,4 @@ Kept by the session that leads them, on `claude/swarm-joined`. "Joined" means me
 | days | at work | | |
 | far | at work | | |
 | people (hands and bags only) | at work | | |
-| map-tool | at work | | |
+| map-tool | joined | Opens the valley as it is to draw over; `to-layout.cjs` puts a drawn map into a copy of the layout. Its checks pass in WebKit and Firefox (27 of 27) | The final version has not run in Chromium (26 of 26 just before the last small change): run `node godot/tools/map/check.cjs chromium` once. A drawn stream, fish pools and the bog cannot be placed. No changed valley has been walked |
