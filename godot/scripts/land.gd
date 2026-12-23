@@ -492,7 +492,7 @@ func _ready() -> void:
 	_ditches()
 	_keep()
 	for which: String in eased:
-		ease(which, eased[which])
+		heal(which, eased[which])
 
 # ---- the ground as drawn ----
 
@@ -699,7 +699,7 @@ func _ditches() -> void:
 
 ## A meadow comes back: "parched", below the first jam, or "drowned", above it. 0 is as you found it, 1 is good hay.
 ## Water is all along the ditches a twelfth of the way, and the grass follows it.
-func ease(which: String, how_far: float) -> void:
+func heal(which: String, how_far: float) -> void:
 	how_far = clampf(how_far, 0.0, 1.0)
 	eased[which] = how_far
 	if _earth:
@@ -712,7 +712,7 @@ func ease(which: String, how_far: float) -> void:
 				_behind = true
 	if which == "parched":
 		for d: Array in _drains:
-			var far := minf(how_far * 12.0, 1.0) * d[0].size()
+			var far: float = minf(how_far * 12.0, 1.0) * d[0].size()
 			if d[2] != far:
 				d[2] = far
 				_tongue(d[0], d[1], far)
@@ -740,7 +740,7 @@ func _tongue(line: Array, n: MeshInstance3D, far: float) -> void:
 	n.mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 
 ## By the days that have gone since the first jam's stream ran, which the tale keeps for when you come back over the hill.
-func _heal() -> void:
+func _come_back() -> void:
 	var t := Tale.now
 	var m := get_parent()
 	if t == null or t.beyond or not "hour" in m:
@@ -753,7 +753,7 @@ func _heal() -> void:
 	for which: String in DAYS:
 		var far: float = clampf((now - t.kept.ran) / DAYS[which], 0.0, 1.0)
 		if far != eased[which]:
-			ease(which, far)
+			heal(which, far)
 
 # ---- where everything stands ----
 
@@ -1420,7 +1420,7 @@ func _process(dt: float) -> void:
 	_looked += dt
 	if _looked > 0.4:
 		_looked = 0.0
-		_heal()
+		_come_back()
 	var cam := get_viewport().get_camera_3d()
 	if tufts.is_empty() or cam == null:
 		return

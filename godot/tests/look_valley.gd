@@ -66,8 +66,8 @@ func _go() -> void:
 			m.place.sites[0].opened = true
 			for i in 60:
 				m._water(0.5)
-			m.land.ease("parched", float(w.trim_prefix("healed=")))
-			m.land.ease("drowned", float(w.trim_prefix("healed=")))
+			m.land.heal("parched", float(w.trim_prefix("healed=")))
+			m.land.heal("drowned", float(w.trim_prefix("healed=")))
 	a = Array(a).filter(func(w: String) -> bool: return not w.begins_with("healed="))
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED)
