@@ -122,7 +122,7 @@ func _init() -> void:
 	if "search" in OS.get_cmdline_user_args():
 		var from := Time.get_ticks_msec()
 		var seed_ := 0
-		while Time.get_ticks_msec() - from < 28000:
+		while Time.get_ticks_msec() - from < 100000:
 			seed_ += 1
 			var j := fresh(seed_)
 			var c: Array = j.crests()
@@ -134,7 +134,9 @@ func _init() -> void:
 			var w := {}
 			for way in ["top", "bleed", "base", "key"]:
 				w[way] = work(seed_, way)
-			print(seed_, " brim %.2f top %.2f" % [c.min(), top], "  ", w.keys().map(func(k: String) -> String: return "%s %ds f%d p%d s%d %s" % [k, w[k].t, w[k].floods, w[k].pulls, w[k].swept, "" if w[k].open else "NOT OPEN"]))
+			var good: bool = w.base.floods > 0 and w.top.floods > 0 and w.bleed.floods == 0 and w.bleed.open and w.key.floods == 0 and w.key.open and w.key.pulls * 3 <= w.bleed.pulls * 2 and w.key.t < w.bleed.t
+			if good or "all" in OS.get_cmdline_user_args():
+				print(seed_, " brim %.2f top %.2f" % [c.min(), top], "  ", w.keys().map(func(k: String) -> String: return "%s %ds f%d p%d s%d %s" % [k, w[k].t, w[k].floods, w[k].pulls, w[k].swept, "" if w[k].open else "NOT OPEN"]))
 		print("looked at ", seed_)
 	else:
 		_checks()

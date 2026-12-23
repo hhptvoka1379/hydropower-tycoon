@@ -4,7 +4,7 @@ extends RefCounted
 ## Weights are kilograms, lengths metres.
 
 const TIMBER := 600.0        # a cubic metre of wood; water is 1000
-const LIGHT := 110.0         # a lad can carry this much alone
+const LIGHT := 140.0         # a lad can carry this much alone
 const MOST := 330.0          # the most one person can drag over the ground
 const FEW := 3               # fewer than this is not a bunch
 const MANY := 6              # and the twine goes round no more than this

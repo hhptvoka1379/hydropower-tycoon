@@ -14,7 +14,7 @@ const SEEP_IN := 0.0025      # the stream refills the pool, metres a second
 const LEAK_EACH := 0.0012    # each good prod at the base opens a lasting leak
 const LEAK_MOST := 0.009
 const LEAK_TO := -0.6        # prodding draws the pool down this far; the rest needs timber out
-const FIRST := 3005          # the first jam's layout, picked with tests/jam.gd
+const FIRST := 184          # the first jam's layout, picked with tests/jam.gd
 const DITCHES := 0.3        # how much sudden water the ditches will carry
 const DITCHES_CLEAR := 0.012 # and how fast it runs off, a second
 const SWEPT := 0.035          # each log washed down adds this
@@ -129,16 +129,16 @@ func build(seed_: int) -> void:
 	leak = 0.0
 	load = 0.0
 	floods = 0
-	for i in 46:
+	for i in 25:
 		var best := {}
 		for tries in 9:          # flood timber finds the low places
 			var p := {}
-			if i == 27:
-				p = {id = "great", x = x0 + 4.1 + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = 8.3, r = 0.37}
+			if i == 14:
+				p = {id = "great", x = x0 + 4.1 + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = 8.3, r = 0.4}
 			elif i % 4 == 3:
-				p = {id = "d%d" % i, x = x0 + r.randf_range(-5.2, 5.2), z = z0 + r.randf_range(-0.6, 0.7), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.4, 3.8), r = r.randf_range(0.1, 0.16)}
+				p = {id = "d%d" % i, x = x0 + r.randf_range(-5.2, 5.2), z = z0 + r.randf_range(-0.6, 0.7), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.6, 4.0), r = r.randf_range(0.11, 0.17)}
 			else:
-				p = {id = "c%d" % i, x = x0 + r.randf_range(-4.8, 4.8), z = z0 + r.randf_range(-1.0, 1.0), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.6, 7.4), r = r.randf_range(0.14, 0.25)}
+				p = {id = "c%d" % i, x = x0 + r.randf_range(-4.8, 4.8), z = z0 + r.randf_range(-1.0, 1.0), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.8, 7.6), r = r.randf_range(0.15, 0.3)}
 			p.merge({brush = false, heaved = 0.0})
 			_lay(p, logs)
 			var y: float = (p.a.y + p.b.y) * 0.5 + 0.8 * absf(p.a.y - p.b.y) / p.long * 2.0
@@ -150,7 +150,7 @@ func build(seed_: int) -> void:
 	var n := 0
 	for i in logs.size():       # brush caught in the upper timbers
 		var p: Dictionary = logs[i]
-		if p.id == "great" or (i > 14 and r.randf() < 0.5 and n < 12):
+		if p.id == "great" or (i > 8 and r.randf() < 0.5 and n < 7):
 			p.brush = true
 			n += 1
 
