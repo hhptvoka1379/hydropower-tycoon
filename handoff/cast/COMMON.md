@@ -1,7 +1,7 @@
 # The cast: rules for everyone who works on it
 
 Read `handoff/swarm/COMMON.md` first (the game, how parts fit, how to check, style, saving); its table of owners is out of date,
-your brief says what is yours. Then `decisions.md`.
+your brief says what is yours. Then `decisions.md`, `mistakes.md` and `uncertainties.md`.
 
 The person sent a woman they like: Joan, `godot/models/joan.glb`, built by the scripts in `tools/people/joan/src/`. Everyone else gets a body
 like hers. Their words: "keep the style coherent, visible muscle, fit, so on (but also a couple older folks ... the shopkeeper in his 20s and

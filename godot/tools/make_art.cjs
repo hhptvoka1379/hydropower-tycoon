@@ -93,7 +93,7 @@ ${col('hold', 'Take hold', 'Click a log and walk off with its end. Click again t
 ${col('bunch', 'Bind it up', 'Lay three or more even on the bank. Take the twine from your pouch and click one.')}
 ${col('pry', 'Heavy ones', 'What you cannot drag, the lever will shift. Click, and it goes the way you face.')}
 </div>
-<hr><div class="foot">Walk with W A S D. &nbsp;Look with mouse, trackpad or arrows.<br>Click to use what is in your hands, or to deal with whoever is before you.<br><i>Click to fold this away. H unfolds it again.</i></div>`;
+<hr><div class="foot">Walk with W A S D. &nbsp;Look with mouse, trackpad or arrows.<br>Click to use what is in your hands, or to deal with whoever is before you.<br>Or speak to them: 1 kindly, 2 drily, 3 rudely. Word gets round.<br><i>Click to fold this away. H unfolds it again.</i></div>`;
 
 // ---- map ink, in world metres. Drawn about 900 high in the valley's own shape and printed twice as fine.
 // White strokes are read as bare paper by paper.gdshader. ----

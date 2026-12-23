@@ -15,3 +15,8 @@
    `python3 tools/people/kit/check.py <name>` measures all of "Every figure" and says ok or FAIL.
 6. `tools/people/README.md`, one page: how to make the next one, what each setting does, what went wrong and how it was cured. **Ten others start from it.**
 When Thomas and the kit are pushed, your report gives the paths of his best pictures and of the line-up with Joan.
+
+## Said later by the person
+- Faces, for everyone: "more human, less jagged, less deformed skulls, they were wrong at the bone structure level tbf".
+- The player is a woman: the hands you see before you are a working woman's: strong, tanned, scarred, short nails, linen sleeves.
+- "more jolly women!": the kit must make several different merry village women quickly, of all ages from 20 to 70.
