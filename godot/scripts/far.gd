@@ -425,6 +425,8 @@ func _swap() -> void:
 	holder.add_child(fresh)
 	if was_current:
 		tree.current_scene = fresh
+	for i in 5:               # the map is in your hands in the very first picture
+		fresh._process(0.1)
 	old.queue_free()
 
 # ---- what stands over there ----
