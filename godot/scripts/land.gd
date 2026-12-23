@@ -31,8 +31,14 @@ var layout: Dictionary
 var noise := FastNoiseLite.new()
 var pool: MeshInstance3D
 var low: MeshInstance3D
-var pool_y := -0.2
+var pool_y := -0.2           # the first jam's pool, and the stream below it
 var low_y := -1.12
+var _pools: Array[float] = []       # the same for every jam, counted from the top of the bank there
+var _runs: Array[float] = []
+var _tops: Array[float] = []        # how high that bank is
+var _weirs: Array[float] = []       # and how far along the stream the jam lies
+var _dry := -1.12
+var _sheets := []                   # [pool, stream below it] as drawn
 
 var high := PackedFloat32Array()    # ground height
 var way := PackedByteArray()        # how worn, 0 to 255
@@ -47,7 +53,7 @@ var hedges: Array[Transform3D] = []
 var gates: Array[Transform3D] = []
 var stiles: Array[Transform3D] = []
 var stones: Array[Transform3D] = []
-var heaps: Array[ArrayMesh] = []    # the jams further up
+var _plain: StandardMaterial3D
 var thickets := []                  # [-, where, which side of it the gap is not], told by scripts/thicket.gd
 var clear := []                     # [middle, radius] kept free of trees
 
@@ -56,6 +62,12 @@ func _init() -> void:
 	pool_y = layout.stream.pool
 	low_y = layout.stream.trickle
 	_site = layout.jam[1]
+	_dry = low_y
+	for j: Array in layout.jams:
+		_pools.append(pool_y)
+		_runs.append(low_y)
+		_tops.append(fall(j[1]))
+		_weirs.append(j[1])
 	noise.seed = 5
 	noise.frequency = 0.045
 	_bake()
@@ -111,16 +123,13 @@ func water_level(x: float, z: float) -> float:
 	for p: Array in layout.pools:
 		if Vector2(x - p[0], z - p[1]).length_squared() < p[2] * p[2]:
 			return p[3]
-	var jams: Array = layout.jams
-	if z >= jams[0][1]:
+	if z >= _weirs[0]:
 		return low_y
-	var run: float = fall(z) + layout.stream.trickle
-	if z >= jams[1][1]:
-		return maxf(pool_y, run)
-	for i in range(jams.size() - 1, 0, -1):
-		if z < jams[i][1]:
-			return maxf(fall(jams[i][1]) + layout.stream.pool, run)
-	return run
+	var up := fall(z)
+	for i in range(1, _weirs.size()):
+		if z >= _weirs[i]:
+			return maxf(_tops[i - 1] + _pools[i - 1], up + _runs[i])
+	return maxf(_tops[-1] + _pools[-1], up + _dry)
 
 func water_depth(x: float, z: float) -> float:
 	return maxf(0.0, water_level(x, z) - height(x, z))
@@ -544,13 +553,16 @@ func _water() -> void:
 	var flat := func(_z: float) -> float: return 0.0
 	var jams: Array = layout.jams
 	var falls: Array = layout.stream.falls
-	low = _ribbon(jams[0][1], Z0 + D - 1, 34.0, _running, flat)      # wide enough for the channels it fills
-	pool = _ribbon(falls[0][0], jams[0][1], 84.0, _still, flat)
-	for i in range(1, jams.size()):
+	for i in jams.size():
+		var z: float = jams[i][1]
 		var top: float = falls[i][0] if i < falls.size() else float(Z0)
-		var deep: float = fall(jams[i][1]) + layout.stream.pool
-		_ribbon(top, jams[i][1], 84.0 if i == 2 else 34.0, _still, func(_z: float) -> float: return deep)
-		_ribbon(jams[i][1], falls[i - 1][1], 8.0, _running, func(z: float) -> float: return fall(z) + layout.stream.trickle)
+		var still := _ribbon(top, z, 84.0 if i in [0, 2] else 34.0, _still, flat)
+		if i == 0:      # wide enough for the channels it fills
+			_sheets.append([still, _ribbon(z, Z0 + D - 1, 34.0, _running, flat)])
+		else:
+			_sheets.append([still, _ribbon(z, falls[i - 1][1], 8.0, _running, fall)])
+	pool = _sheets[0][0]
+	low = _sheets[0][1]
 	var v := PackedVector3Array()
 	var index := PackedInt32Array()
 	for j in 41:
@@ -565,7 +577,8 @@ func _water() -> void:
 			v.append(Vector3(p[0] + cos(k * TAU / 16.0) * p[2] * 1.12, p[3], p[1] + sin(k * TAU / 16.0) * p[2] * 1.12))
 			index.append_array([first, first + 1 + k, first + 1 + (k + 1) % 16])
 	_pour(v, index, _ponds)
-	set_levels(pool_y, low_y)
+	for i in jams.size():
+		set_levels(_pools[i], _runs[i], i)
 
 ## The water shows the sky it lies under.
 func sky(top: Color, horizon: Color, light: float) -> void:
@@ -574,11 +587,16 @@ func sky(top: Color, horizon: Color, light: float) -> void:
 		m.set_shader_parameter("horizon", horizon)
 		m.set_shader_parameter("light", light)
 
-func set_levels(p: float, l: float) -> void:
-	pool_y = p
-	low_y = l
-	pool.position.y = p
-	low.position.y = l
+## How high jam i holds its pool and how high the stream stands below it, both from the top of the bank there.
+func set_levels(p: float, l: float, i := 0) -> void:
+	_pools[i] = p
+	_runs[i] = l
+	if i == 0:
+		pool_y = p
+		low_y = l
+	if i < _sheets.size():
+		_sheets[i][0].position.y = _tops[i] + p
+		_sheets[i][1].position.y = l
 
 # ---- where everything stands ----
 
@@ -655,7 +673,6 @@ func _plan() -> void:
 		var z := r.randf_range(-220.0, 420.0)
 		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (18.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
 	_stones(r)
-	_heaps()
 
 func _wood(a: Dictionary, r: RandomNumberGenerator) -> void:
 	var ring := _ring(a.points)
@@ -734,31 +751,33 @@ func _stones(r: RandomNumberGenerator) -> void:
 		if cover[_cell(x, z)] in [PASTURE, WOOD] and absf(x - cx(z)) > 20.0 and _free(x, z, 1.5):
 			stones.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3(1.5, 1.0, 1.2) * r.randf_range(0.5, 1.3)), Vector3(x, height(x, z), z)))
 
-## The jams further up, laid by the same rules as the first but only to look at.
-## ponytail: one lump of mesh each, nothing can be pulled. Delete `heaps` when place.gd builds them for play.
-func _heaps() -> void:
-	for i in range(1, layout.jams.size()):
-		var at: Array = layout.jams[i]
-		var up := fall(at[1])
-		var j: RefCounted = Jam.new()
-		j.setup(func(x: float, z: float) -> float: return height(x, z) - up, cx(at[1]), at[1])
-		j.build(UPPER[i - 1])
-		var r := RandomNumberGenerator.new()
-		r.seed = i
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		var c := PackedColorArray()
-		for p: Dictionary in j.logs:
-			var bark := Color(0.36, 0.3, 0.23).lerp(Color(0.5, 0.46, 0.39), r.randf())
-			var a: Vector3 = p.a + Vector3(0, up, 0)
-			var b: Vector3 = p.b + Vector3(0, up, 0)
-			_limb(v, n, c, a, b, p.r, p.r * 0.84, 7, bark)
-			for e: Array in [[a, p.r, (a - b).normalized()], [b, p.r * 0.84, (b - a).normalized()]]:
-				_limb(v, n, c, e[0], e[0] + e[2] * 0.02, e[1], 0.0, 7, Color(0.58, 0.46, 0.3))
-			if p.brush:
-				for k in 60:
-					_leaf(v, n, c, a.lerp(b, r.randf()) + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0.0, 0.7), r.randf_range(-0.5, 0.5)), Vector3(0, 1, 0.4), 0.24, r, Color(0.42, 0.36, 0.18).lerp(Color(0.3, 0.26, 0.15), r.randf()))
-		heaps.append(Shape.surface(v, n, c))
+## A jam in one piece, for seeing from far off. site.gd shows it until you are near.
+func heap(j: RefCounted, seed_: int) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	for p: Dictionary in j.logs:
+		var bark := Color(0.36, 0.3, 0.23).lerp(Color(0.5, 0.46, 0.39), r.randf())
+		_limb(v, n, c, p.a, p.b, p.r, p.r * 0.84, 7, bark)
+		for e: Array in [[p.a, p.r, (p.a - p.b).normalized()], [p.b, p.r * 0.84, (p.b - p.a).normalized()]]:
+			_limb(v, n, c, e[0], e[0] + e[2] * 0.02, e[1], 0.0, 7, Color(0.58, 0.46, 0.3))
+		if p.brush:
+			for k in 60:
+				_leaf(v, n, c, p.a.lerp(p.b, r.randf()) + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0.0, 0.7), r.randf_range(-0.5, 0.5)), Vector3(0, 1, 0.4), 0.24, r, Color(0.42, 0.36, 0.18).lerp(Color(0.3, 0.26, 0.15), r.randf()))
+	return Shape.surface(v, n, c)
+
+## Wood and stone, which must not sway with the trees.
+func plain() -> StandardMaterial3D:
+	if not _plain:
+		_plain = StandardMaterial3D.new()
+		_plain.vertex_color_use_as_albedo = true
+		_plain.vertex_color_is_srgb = true
+		_plain.roughness = 1.0
+		_plain.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		_plain.cull_mode = BaseMaterial3D.CULL_DISABLED
+	return _plain
 
 ## Everything of the land's that you cannot walk through, gathered into one shape for each square of ground.
 ## Buildings are not here: solid.gd takes those from their own meshes.
@@ -790,8 +809,6 @@ func solids() -> Array:
 	var rock := Shape.blob(0.2, 1).get_faces()
 	for s in stones:
 		add.call(s.origin, s * rock)
-	for h in heaps:
-		add.call(h.get_aabb().get_center(), h.get_faces())
 	var out := []
 	for key: Vector2i in squares:
 		var s := ConcavePolygonShape3D.new()
@@ -1119,12 +1136,7 @@ func _growth() -> void:
 	r.seed = 12
 	var bark := _paint("tree")
 	var leafy := _leafy()
-	var still := StandardMaterial3D.new()      # wood and stone, which must not sway with the trees
-	still.vertex_color_use_as_albedo = true
-	still.vertex_color_is_srgb = true
-	still.roughness = 1.0
-	still.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
-	still.cull_mode = BaseMaterial3D.CULL_DISABLED
+	var still := plain()
 	var made := {}
 	for t: Array in trees:
 		if not made.has(t[0]):
@@ -1143,12 +1155,6 @@ func _growth() -> void:
 	for s in stones:
 		grey.append(Color(0.52, 0.5, 0.44).darkened(r.randf() * 0.3))
 	_scatter(Shape.blob(0.2, 1), stones, grey, still, 50.0, 0.0, 130.0)
-	for h in heaps:
-		var i := MeshInstance3D.new()
-		i.mesh = h
-		i.material_override = still
-		i.visibility_range_end = 230.0
-		add_child(i)
 	_grass = _paint("grass")
 	for k in SOWN.size():
 		var s: Array = SOWN[k]
