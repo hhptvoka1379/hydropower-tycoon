@@ -121,7 +121,7 @@ func drawn() -> float:
 func _told(what: String, about: Dictionary) -> void:
 	var map: Dictionary = layout.map
 	if what == "given" and about.get("what") == "news" and valley == "layout":
-		var edge := Vector2(map.x0 + map.w - 42.0, layout.gate[1] - 34.0)
+		var edge := Vector2(map.x0 + map.w - 84.0, layout.gate[1] - 58.0)
 		mark("road", edge)
 		mark("cross", edge)
 	elif what == "running":
@@ -142,8 +142,8 @@ func mark(name_: String, at: Vector2) -> void:
 	r.seed = key.hash()
 	match name_:
 		"cross":
-			_stroke([at + Vector2(-17, -15), at + Vector2(1, -1), at + Vector2(16, 17)], 6.0, r)
-			_stroke([at + Vector2(15, -18), at + Vector2(-2, 1), at + Vector2(-15, 16)], 6.0, r)
+			_stroke([at + Vector2(-24, -21), at + Vector2(2, -1), at + Vector2(23, 24)], 8.0, r)
+			_stroke([at + Vector2(21, -25), at + Vector2(-3, 2), at + Vector2(-21, 23)], 8.0, r)
 		"road":
 			var way := [Vector2(layout.gate[0], layout.gate[1])]
 			for l: Dictionary in layout.lines:
@@ -156,12 +156,12 @@ func mark(name_: String, at: Vector2) -> void:
 			for s in [-4.0, 4.0]:
 				_stroke(way.map(func(q: Vector2) -> Vector2: return q + side * s), 2.4, r)
 		"wave":
-			var o := at + Vector2(float(layout.stream.bank_half) + 20.0, -2.0)
+			var o := at + Vector2(float(layout.stream.bank_half) + 18.0, -6.0)
 			for row in 2:
 				var q := []
 				for i in 13:
-					q.append(o + Vector2(i * 2.8 + row * 6.0, row * 13.0 - sin(i * PI / 3.0) * 4.5))
-				_stroke(q, 3.6, r)
+					q.append(o + Vector2(i * 3.6 + row * 7.0, row * 16.0 - sin(i * PI / 3.0) * 6.0))
+				_stroke(q, 4.2, r)
 
 ## Metres in, the pen's own points out, a little unsteady.
 func _stroke(points: Array, wide: float, r: RandomNumberGenerator) -> void:
