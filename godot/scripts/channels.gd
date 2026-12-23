@@ -7,7 +7,7 @@ const Shape := preload("res://scripts/shape.gd")
 
 const GATE := Vector2(-2.5, -301.0)
 const JAM := 2                  # which of layout.jams this belongs to
-const OWN := {ditches = 0.27, ditches_clear = 0.005, leak_to = -0.35}     # this jam's water: prodding hardly draws it, and the ditches carry little, slowly
+const OWN := {ditches = 0.27, leak_to = -0.35}     # this jam's water: prodding hardly draws it, and the ditches carry little
 const COMES := 75.0             # how near you come before Thomas is there
 const YOUR_PACE := 1.1          # seconds a spadeful takes you, at the least
 const HIS_PACE := TAU / 1.3     # and him: two of the thrusts a man with a rod makes in folk.gd
@@ -55,12 +55,13 @@ var mine_now := -1              # the length you last dug
 var since := 99.0
 var tomas: Node3D
 var his_spade: Node3D           # takes the place of a rod in folk.gd, so that his hands hold it
-var his := "away"               # away, waiting, digging, done, gone
+var his := "away"               # away, waiting, digging, done, gone, mowing
 var at_length := -1
 var stroke := 0.0               # how far through a spadeful he is
 var chat := 25.0
 var waited := 0.0
 var greeted := false
+var days: GDScript              # logic/days.gd, if there is one
 var lines_said := 0
 var through := {}
 var base := 0.0                 # the third jam’s own ditches
@@ -581,7 +582,8 @@ func tool(kind: String, thing: Node3D, held_tool: String, _at: Vector3) -> bool:
 	if not have or held_tool != _digger():
 		if told_tool <= 0.0 and not rules.open(i):
 			told_tool = 4.0
-			_say("Spade’s on the gate." if not have else "Not with that. Use the spade.")
+			if his in ["waiting", "digging"]:
+				_say("Spade’s on the gate." if not have else "Not with that. Use the spade.")
 		return true
 	if rest <= 0.0 and not rules.open(i):
 		rest = YOUR_PACE
@@ -658,6 +660,14 @@ func _pick() -> int:
 	return best
 
 func _thomas(dt: float) -> void:
+	if _hay():                   # cottage.gd has him mowing: leave him where he is
+		if his != "mowing":
+			_lay_down()
+			his = "mowing"
+		return
+	if his == "mowing":          # cottage.gd sends him home after this, so wait for the next frame
+		his = "away"
+		return
 	var away := _flat(m.pos, GATE)
 	match his:
 		"away", "gone":
@@ -690,6 +700,12 @@ func _thomas(dt: float) -> void:
 		"done":
 			if away > 60.0 and _flat(tomas.position, Vector2(m.pos.x, m.pos.z)) > 45.0:
 				_home()
+
+## Whether he and the lads are at the hay. The days are a part of their own, and may not be there.
+func _hay() -> bool:
+	if days == null and ResourceLoader.exists("res://logic/days.gd"):
+		days = load("res://logic/days.gd")
+	return days != null and days.hay(m.tale.day)
 
 ## He is not to spring up before your eyes, unless you are nearly upon the place.
 func _unseen(away: float) -> bool:
@@ -777,7 +793,8 @@ func _heard(what: String, about: Dictionary) -> void:
 	if what == "flood":
 		_say("There goes my hay, down to the mill! You’ll shore that bank with me, now!", 7.0)
 	elif what == "running":
-		_say("She’s through, and my meadow’s dry! He’d have liked that." if rules.safe() else "She’s through. Without the grips! You’ve the patience of a heron.", 7.0)
+		if not m.tale.has("flood", {jam = JAM}):
+			_say("She’s through, and my meadow’s dry! He’d have liked that." if rules.safe() else "She’s through. Without the grips! You’ve the patience of a heron.", 7.0)
 		his = "done"
 		_lay_down()
 
@@ -853,7 +870,7 @@ func _washed(e: Dictionary) -> void:
 func _news() -> void:
 	for g: String in Rules.GRIPS:
 		var now := rules.through(g)
-		if now and not through[g] and Rules.GRIPS[g].has("drop") and not rules.safe() and his != "away":
+		if now and not through[g] and Rules.GRIPS[g].has("drop") and not rules.safe() and his in ["waiting", "digging"]:
 			_say("She’s taking it! See the pool? Down a hand already.", 5.0)
 		through[g] = now
 	if rules.safe() and not m.tale.has("helped", {who = "thomas"}):

@@ -239,6 +239,7 @@ func _undug() -> void:
 	m.mode = ""
 	m.pos = Vector3(2.0, m.land.height(2.0, -303.0), -303.0)
 	await _frames(60)
+	await _hay_time(part)
 	for i in 80:                 # as many good prods as you like
 		s.jam.prod()
 	await _frames(60 * 30)
@@ -254,6 +255,32 @@ func _undug() -> void:
 		await _frames(60)
 	check("opened with nothing dug, the real meadow floods", s.opened and m.tale.has("flood", {jam = 2}) and not m.tale.has("helped"))
 	check("Thomas has said so and put his spade down", part.his == "done" and part.tomas.rod == null and part.tomas.talk > 0.0)
+
+## In hay time Thomas is somebody else's. You may still dig alone.
+func _hay_time(part: Node3D) -> void:
+	if part.days == null:        # the days are a part of their own: stand in for them until they are here
+		part.days = GDScript.new()
+		part.days.source_code = "static func hay(day: int) -> bool:\n\treturn day >= 6 and day <= 9\n"
+		part.days.reload()
+	part._lend()
+	await _frames(60 * 12)
+	check("before the hay he is digging", part.his == "digging" and part.tomas.rod != null)
+	m.tale.day = 6
+	await _frames(3)
+	check("in hay time he puts the spade down", part.his == "mowing" and part.tomas.rod == null and not part.tomas.wade)
+	part.tomas.position = Vector3(-17.0, m.land.height(-17.0, 9.0), 9.0)
+	part.tomas.goal = Vector3.INF
+	var dug: float = part.rules.lengths.reduce(func(a: float, p: Dictionary) -> float: return a + p.done, 0.0)
+	await _frames(60 * 15)
+	var now: float = part.rules.lengths.reduce(func(a: float, p: Dictionary) -> float: return a + p.done, 0.0)
+	check("and stays at the hay with nothing dug by him", part.tomas.position.z > -20.0 and now == dug)
+	var i: int = part.rules.frontier()[0]
+	var done: float = part.rules.lengths[i].done
+	_click(part, i, part._digger())
+	check("you may still dig alone", part.rules.lengths[i].done == done + 1.0)
+	m.tale.day = 10
+	await _frames(60 * 2)
+	check("when the hay is in he comes back to it", part.his == "digging" and part._flat(part.tomas.position, part.GATE) < 25.0)
 
 func _init() -> void:
 	_go.call_deferred()
