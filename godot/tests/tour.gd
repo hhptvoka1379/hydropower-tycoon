@@ -187,7 +187,7 @@ func _play() -> void:
 	await wait(2.0)
 	await shot("15-pile")
 	var lad: Node3D = m.place.lads[0]
-	await stand(lad.position.x + 1.4, lad.position.z + 1.4)
+	await stand(lad.position.x + 1.4, lad.position.z - 1.2)
 	await face(lad.position + Vector3(0, 1.1, 0))
 	await click()
 	check("a lad says his price before you pay", m.crew.lads[0].asked and m.pockets.pence == 1)
@@ -247,7 +247,7 @@ func by_hand() -> void:
 				stirred = stirred or (is_instance_valid(m.target) and m.target and m.target.position != was)
 				await wait(0.2)
 			await wait(1.0)
-		if light().size() >= 4:
+		if light().size() >= 6:
 			break
 	check("a log stirs under a heave", stirred)
 	check("the drawn jam still matches the rules", m.place.timber.size() == jam.logs.size())
@@ -270,15 +270,20 @@ func haul_and_bundle() -> void:
 	await wait(2.5)
 	check("one is dragged to the pile by hand", m.how.values().count("hand") == 1 and m.place.pile.pile.size() == 2)
 	var row := 4.2
-	for b: RigidBody3D in got.slice(1, 4):
+	var laid := []
+	for b: RigidBody3D in got.slice(1):
+		if laid.size() == 3:
+			break
 		await w.drag(b, Vector2(9.4 + float(b.get_meta("half")), row), [Vector2(7.6, row)] as Array[Vector2])
-		row += 0.6
 		await wait(1.0)
+		if b.global_position.x > 8.0:        # one may lie pinned under a heavier; leave it and take the next
+			laid.append(b)
+			row += 0.6
 	await shot("16-laid")
 	await w.go(9.6, 7.4)
 	await w.twine()
 	check("twine comes to hand", m.twine != null)
-	await w.sight(got[2], got[2].get_meta("half"))
+	await w.sight(laid[1], laid[1].get_meta("half"))
 	await click()
 	await wait(1.2)
 	var bunch: Array = m.drift.loose.filter(func(b: RigidBody3D) -> bool: return b.get_meta("bound"))

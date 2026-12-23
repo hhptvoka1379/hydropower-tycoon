@@ -5,7 +5,7 @@ extends Node3D
 const Shape := preload("res://scripts/shape.gd")
 const Haul := preload("res://logic/haul.gd")
 const ARM := 0.25            # you take a log this far from its end
-const TORN := 2.6            # and lose it if it gets this far from your hands
+const TORN := 2.6            # and lose it if it gets this far from your hands once you have it
 
 signal struck(push: Vector3)
 
@@ -88,7 +88,7 @@ func in_stream(body: RigidBody3D, deep: float) -> bool:
 func hold(body: RigidBody3D, by: Vector3, to: Callable, reach := 0.0) -> Dictionary:
 	var end: float = body.get_meta("half") - ARM
 	var at := Vector3(0, end if body.to_local(by).y > 0.0 else -end, 0)
-	var g := {body = body, at = at, to = to, reach = reach}
+	var g := {body = body, at = at, to = to, reach = reach, near = false}
 	grips.append(g)
 	wake(body)
 	return g
@@ -102,6 +102,12 @@ func gripped(body: RigidBody3D) -> bool:
 ## How far the held end is from where it is wanted.
 func strain(g: Dictionary) -> float:
 	return g.body.to_global(g.at).distance_to(g.to.call())
+
+## Pulled out of your hands. A log you reached for from further off has to come to you first.
+func torn(g: Dictionary) -> bool:
+	var far := strain(g)
+	g.near = g.near or far < 1.2
+	return far > (TORN if g.near else 6.0)
 
 ## Slide it along the ground: a heave of the lever, or a log rolling out of the face of the jam.
 func shove(body: RigidBody3D, by: Vector3, pace_ := 1.0) -> void:

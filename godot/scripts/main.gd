@@ -641,7 +641,7 @@ func _walk(dt: float) -> void:
 		off.y = 0.0
 		if off.length() > 0.6 and wish.dot(off) > 0.0:      # it holds you back until it comes
 			wish -= off.normalized() * wish.dot(off.normalized()) * smoothstep(0.6, 1.1, off.length())
-		if drift.strain(held) > drift.TORN:
+		if drift.torn(held):
 			_let_go()
 	player.step(dt, wish)
 	solid.follow(player.position)
