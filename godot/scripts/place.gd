@@ -3,6 +3,7 @@ extends Node3D
 
 const Shape := preload("res://scripts/shape.gd")
 const Folk := preload("res://scripts/folk.gd")
+const Jam := preload("res://logic/jam.gd")
 const BARK := Color(0.25, 0.2, 0.15)
 const CUTEND := Color(0.55, 0.42, 0.26)
 const STONE := Color(0.46, 0.43, 0.37)
@@ -11,8 +12,11 @@ const LIME := Color(0.68, 0.62, 0.5)
 const OAK := Color(0.29, 0.22, 0.16)
 
 var land: Node3D
+var jam: RefCounted        # the rules; everything below only shows what they say
+var timber := {}           # log id -> its node
+var brush := {}            # log id -> the clumps caught on it
 var great: Node3D          # the big log the horse can shift
-var fouling: Array[Node3D] = []
+var stacked := 0
 var satchel: Node3D
 var mill_wheel: Node3D
 var lads: Array[Node3D] = []
@@ -86,25 +90,132 @@ func _jam() -> void:
 	r.seed = 21
 	var z: float = land.layout.jam[1]
 	var x: float = land.cx(z)
-	for i in 21:
-		var t := i / 20.0
-		var y := -1.45 + t * 1.5
-		var half := lerpf(2.6, 4.6, t) * r.randf_range(0.75, 1.05)
-		var zz := z + r.randf_range(-0.9, 0.9) * (1.15 - t * 0.5)
-		var tilt := r.randf_range(-0.3, 0.3)
-		var skew := r.randf_range(-1.5, 1.5)
-		_log(Vector3(x - half, y - tilt, zz - skew), Vector3(x + half, y + tilt, zz + skew), r.randf_range(0.13, 0.27), "log", i)
-	for i in 9:   # timber that came down end first
-		var px := x + r.randf_range(-3.2, 3.2)
-		var py := r.randf_range(-1.0, 0.1)
-		_log(Vector3(px, py - 0.4, z + r.randf_range(0.7, 1.9)), Vector3(px + r.randf_range(-0.8, 0.8), py + r.randf_range(0.2, 0.7), z - r.randf_range(1.2, 2.6)), r.randf_range(0.1, 0.19), "log", i + 40)
-	great = _log(Vector3(x - 2.4, -0.35, z + 0.25), Vector3(x + 5.9, 0.75, z + 0.95), 0.37, "great", 4)
-	for i in 13:
-		_brush(Vector3(x + r.randf_range(-3.9, 3.9), r.randf_range(-0.5, 0.25), z + r.randf_range(-1.6, 1.3)), r.randf_range(0.8, 1.35), "brush", r)
-	for t in [0.56, 0.71, 0.86]:      # all within arm’s reach of the near bank
-		fouling.append(_brush(Vector3(x - 2.4, -0.35, z + 0.25).lerp(Vector3(x + 5.9, 0.75, z + 0.95), t) + Vector3(0, 0.3, 0.1), 1.0, "fouling", r))
+	jam = Jam.new()
+	jam.setup(land.height, x, z)
+	jam.build(Jam.FIRST)
+	for i in jam.logs.size():
+		var p: Dictionary = jam.logs[i]
+		var n := _log(p.a, p.b, p.r, "log", i)
+		n.set_meta("id", p.id)
+		timber[p.id] = n
+		if p.brush:
+			brush[p.id] = []
+			for t in ([0.62, 0.76, 0.9] if p.id == "great" else [0.5]):
+				var c := _brush(p.a.lerp(p.b, t) + Vector3(0, p.r * 0.8, 0.12), 1.0 if p.id == "great" else r.randf_range(0.75, 1.0), "brush", r)
+				c.set_meta("id", p.id)
+				brush[p.id].append(c)
+	great = timber.great
 	for i in 5:
 		spill.append(_spray(Vector3(x - 2.6 + i * 1.3, -0.62, z + 1.15), 26, 0.55))
+
+## Cut one clump away. The log is clear once its last clump is gone.
+func cut(clump: Node3D) -> void:
+	var id: String = clump.get_meta("id")
+	brush[id].erase(clump)
+	if brush[id].is_empty():
+		jam.cut(id)
+	var tw := create_tween()
+	tw.tween_property(clump, "position", clump.position + Vector3(0, -0.9, 1.6), 0.5).set_ease(Tween.EASE_IN)
+	tw.parallel().tween_property(clump, "scale", Vector3.ONE * 0.4, 0.5)
+	tw.tween_callback(clump.queue_free)
+
+func _seat(n: Node3D, a: Vector3, b: Vector3) -> void:
+	Shape.lay(n, a, b)
+	n.scale = Vector3.ONE
+
+## You felt it give: the log shifts under your hands, and whatever lies on it stirs, less the further up.
+func stir(id: String, far: float) -> void:
+	var way := Vector3(0.25, 0.0, 1.0).normalized() * far
+	_rock(id, way, 0.0)
+	var seen := [id]
+	var ring := [id]
+	var size := 1.0
+	while not ring.is_empty() and size > 0.2:
+		var next := []
+		for q: String in ring:
+			for o: Dictionary in jam.above(q):
+				if o.id not in seen:
+					seen.append(o.id)
+					next.append(o.id)
+					_rock(o.id, Vector3(0.02, 0.075, 0.02) * size * clampf(far * 14.0, 0.35, 1.0), 0.05 * seen.size())
+		ring = next
+		size *= 0.55
+
+func _rock(id: String, by: Vector3, wait: float) -> void:
+	var n: Node3D = timber[id]
+	var p: Dictionary = jam.find(id)
+	var home: Vector3 = (p.a + p.b) * 0.5
+	var tw := n.create_tween()
+	tw.tween_interval(wait)
+	tw.tween_property(n, "position", home + by, 0.1).set_ease(Tween.EASE_OUT)
+	tw.tween_property(n, "position", home, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+
+## Take a log out and show what the rules say followed. A hauled log is left for the horse to drag.
+func take(id: String, hauled := false) -> Dictionary:
+	var was := {}
+	for p: Dictionary in jam.logs:
+		was[p.id] = [p.a, p.b, p.r]
+	var out: Dictionary = jam.take(id)
+	var n: Node3D = timber[id]
+	timber.erase(id)
+	if not hauled:
+		_stack(n, was[id])
+	for p: Dictionary in jam.logs:
+		if not p.a.is_equal_approx(was[p.id][0]) or not p.b.is_equal_approx(was[p.id][1]):
+			_settle(timber[p.id], was[p.id], p)
+	for gone: String in out.swept:
+		_wash(timber[gone], was[gone])
+		timber.erase(gone)
+	for k: String in brush:         # clumps go with their logs
+		for c: Node3D in brush[k].duplicate():
+			if not timber.has(k):
+				brush[k].erase(c)
+				c.queue_free()
+	return out
+
+func _settle(n: Node3D, was: Array, p: Dictionary) -> void:
+	var a: Vector3 = p.a
+	var b: Vector3 = p.b
+	var drop: float = (was[0].y + was[1].y - a.y - b.y) * 0.5
+	var mine: Array = brush.get(p.id, [])
+	var tw := n.create_tween()
+	tw.tween_method(func(t: float) -> void: _seat(n, was[0].lerp(a, t), was[1].lerp(b, t)), 0.0, 1.0, 0.35 + clampf(drop, 0.0, 1.5) * 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	for c: Node3D in mine:
+		var t := clampf((c.position - was[0]).dot(was[1] - was[0]) / (was[1] - was[0]).length_squared(), 0.0, 1.0)
+		create_tween().tween_property(c, "position", a.lerp(b, t) + Vector3(0, p.r * 0.8, 0.12), 0.4)
+
+## Your timber goes in a stack on the bank.
+func _stack(n: Node3D, was: Array) -> void:
+	var row := stacked % 5
+	var tier := stacked / 5
+	stacked += 1
+	var half: float = was[0].distance_to(was[1]) * 0.5
+	var c := Vector3(land.cx(5.0) + 6.6 + row * 0.42 + (tier % 2) * 0.2, 0.0, 4.6)
+	c.y = land.height(c.x, c.z) + 0.2 + tier * 0.36
+	_unhand(n)
+	var tw := n.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var up := Vector3(0, sin(t * PI) * 1.3, 0)
+		_seat(n, was[0].lerp(c + Vector3(0, 0, half), t) + up, was[1].lerp(c - Vector3(0, 0, half), t) + up), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+## Loose in the current: down the stream and out of sight.
+func _wash(n: Node3D, was: Array) -> void:
+	_unhand(n)
+	var from: Vector3 = (was[0] + was[1]) * 0.5
+	var half: Vector3 = (was[1] - was[0]) * 0.5
+	var tw := n.create_tween()
+	tw.tween_method(func(t: float) -> void:
+		var z := from.z + t * 44.0
+		var mid := Vector3(lerpf(from.x, land.cx(z), minf(t * 4.0, 1.0)), lerpf(from.y, land.low_y - 0.05, minf(t * 6.0, 1.0)) + sin(t * 50.0) * 0.05, z)
+		var h := half.rotated(Vector3.UP, minf(t * 5.0, 1.3))
+		h.y *= 1.0 - minf(t * 6.0, 1.0)
+		_seat(n, mid - h, mid + h), 0.0, 1.0, 11.0).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
+	tw.tween_callback(n.queue_free)
+
+func _unhand(n: Node) -> void:
+	for c in n.get_children():
+		if c is StaticBody3D:
+			c.queue_free()
 
 func _spray(p: Vector3, count: int, power: float) -> CPUParticles3D:
 	var c := CPUParticles3D.new()

@@ -71,12 +71,20 @@ Quotes are your exact words. Started 2026-12-23.
 - **Help comes from both tools and hands: the wheel makes better tools, and neighbours you have helped turn out for the big jobs.** You (chosen from options), 2026-12-23. "Tools and hands (Recommended)"
 - **Planning a crew comes later and never replaces your own work.** You, 2026-12-23. "crew planning later on for sure, but that doesn't replace the user completely"
 - **There is a gig to clear debris off the path so the trade horses move quicker.** You, 2026-12-23. "perhaps we also get a gig to clear up the path from debris so trade horses move along quicker?"
+- **Core logic first, one step at a time.** You, 2026-12-23. "you're getting ahead of yourself. focus on the core logic first, one step at a time" (You also offered a separate agent for each part, or tasks to run elsewhere. Claude chose one step at a time, because the other parts depend on how a jam works.)
+- **The jam is a real tangle: every log lies on what is under it, and taking one out lets down whatever rested on it. Nothing is scripted.** Claude, not yet confirmed, 2026-12-23.
+- **You read the jam by trying it: heave on a log and the ones resting on it stir.** Claude, not yet confirmed, 2026-12-23. No marks or numbers on screen.
+- **Prodding the base with the rod lets the pool bleed down slowly and safely, but only about halfway; the rest needs timber out.** Claude, not yet confirmed (the rods were your idea), 2026-12-23.
+- **A log that comes loose while the water is still high is carried off downstream, which saves you work but sends more down to the ditches.** Claude, not yet confirmed, 2026-12-23.
+- **Too much water at once floods Tomas's meadow and costs you five hours of daylight shoring up his bank.** Claude, not yet confirmed, 2026-12-23.
+- **The lever shifts twice what bare hands can. Every jam can be cleared with bare hands and no horse, only slower.** Claude, not yet confirmed, 2026-12-23.
+- **Lads left in the water during a rush are soaked and run out shouting.** Claude, not yet confirmed, 2026-12-23.
 - **Clearing a jam has four steps: strip the branches and leaves, prod the base with long rods so the water bleeds away slowly, study the logs and stones and pull them in the right order, then haul the timber off and stake the banks with willow.** Claude, you approved (in the plan; the rods and the branches were your idea), 2026-12-23.
 - **Pulling fast or in the wrong order sends a surge and silt onto the ditches, fields, wheel and fish.** Claude, you approved (in the plan), 2026-12-23.
 - **Wet weather flushes silt but raises the flood risk; dry spells are safe but the wheel earns less.** Claude, you approved (in the plan), 2026-12-23.
 - **The real choice is where your time goes: the stream, side jobs or your own home.** Claude, you approved (in the plan), 2026-12-23.
 - **The tools in hand are the rod, billhook, lever and rope.** Claude, not yet confirmed, 2026-12-23.
-- **In the scene: the billhook cuts brush, the rope ties the big log to the horse, the lever shifts a log a little, and the rod only gives a knock for now.** Claude, not yet confirmed, 2026-12-23.
+- **In the scene: the billhook cuts brush, the rope ties the big log to the horse, the lever heaves logs out, and the rod prods the base to let water through.** Claude, not yet confirmed, 2026-12-23.
 - **Numbers from the flat rules test: a ten-hour day; two hours to strip a patch of brush; a flood costs the rest of the day and the next two; planning should at least halve the time of careful but unplanned play.** Claude, not yet confirmed, 2026-12-23. The rules have to be reworked for a real 3D tangle.
 
 ## Horses
@@ -97,7 +105,7 @@ Quotes are your exact words. Started 2026-12-23.
 - **The mill runs itself with Ilse, and while the wheel turns a share of the toll is your wage.** Claude, you approved (in the plan), 2026-12-23.
 - **Kept in repair, the wheel turns a grindstone for a sharper billhook and axe; Bram brings iron for hooks once the path is clear.** Claude, you approved (in the plan), 2026-12-23.
 - **On the first jam the steward pays you eight pence a day, because the wheel is not turning yet.** Claude, not yet confirmed, 2026-12-23.
-- **In the scene the wheel stands still until the big log comes out, then turns.** Claude, not yet confirmed, 2026-12-23.
+- **In the scene the wheel stands still until the stream runs, then turns.** Claude, not yet confirmed, 2026-12-23.
 
 ## Home
 
@@ -202,7 +210,7 @@ Quotes are your exact words. Started 2026-12-23.
 - Does the mill-wheel version of the message wheel suit you? You have not said.
 - Can he read? You said he was never formally taught, but not whether he reads. The picture-first UI leans on this, while the key sheet he holds is mostly words.
 - If he is experienced from apprenticeships, what is he still missing that a neighbour teaches him? The plan calls him "unskilled" at the first jam.
-- Is studying a jam and pulling in the right order fun? You were asked what should make it fun and answered about lads and crews instead; no version has been played by you yet.
+- Is reading a jam and pulling in the right order fun? It can be played now in `godot/`. This is the question to settle before anything else is built.
 - Fell lettering was approved for speech and shop signs only. May it also be used on the key sheet, the wheel paddles and the names of things in your pouch, as it is now?
 - Is Pike's stall the "shop", or do you want a proper shop further off?
 - What does the satchel do for you beyond holding more? For now it holds the same things as the pouch.

@@ -74,6 +74,7 @@ func say(words: String) -> void:
 func _play() -> void:
 	await wait(1.2)
 	await shot("01-sheet")
+	check("the drawn jam matches the rules", m.place.timber.size() == m.place.jam.logs.size())
 	check("starts with the sheet in hand", m.mode == "sheet")
 	await click()
 	await wait(0.9)
@@ -127,18 +128,17 @@ func _play() -> void:
 	await click()
 	check("nothing to pull yet", not m.pulling)
 	await tool("billhook")
-	for i in 40:
-		if m.place.fouling.is_empty():
+	for i in 12:
+		if m.place.brush.great.is_empty():
 			break
-		await face(m.place.fouling[0].global_position)
-		if OS.has_environment("TALK"): print("aim ", m.target_kind, " tool ", m.hands.current(), " left ", m.place.fouling.size(), " ", Time.get_ticks_msec())
+		await face(m.place.brush.great[-1].global_position)
 		await click()
 		await wait(0.65)
-	check("the billhook clears the big log", m.place.fouling.is_empty())
+	check("the billhook clears the big log", not m.place.jam.find("great").brush)
 	await tool("rope")
 	await face(m.place.great.global_position + m.place.great.basis.y.normalized() * 3.7)
 	await shot("09-great-log")
-	check("the big log is in reach", m.target_kind == "great")
+	check("the big log is in reach", m.target_kind == "log" and m.target == m.place.great)
 	await click()
 	check("no hitch before the horse is hired", not m.tied)
 	await stand(9.5, 2.0)
@@ -175,21 +175,54 @@ func _play() -> void:
 	await wait(1.2)
 	await shot("14-breach")
 	await wait(3.0)
-	await face(m.place.tomas.global_position + Vector3(0, 1.0, 0))
-	await shot("15-tomas")
-	await wait(7.0)
-	await stand(9.0, 6.0)
-	await face(Vector3(12, 0.5, -2))
-	await shot("16-hauled")
-	await stand(8.5, -14)
-	await face(Vector3(0, 0, 10))
-	await shot("17-upstream")
-	await stand(3, 24)
-	await face(Vector3(-6, 2.5, 35))
-	await shot("18-mill")
-	m.hour = 18.6
-	await stand(7.5, 14)
-	await face(Vector3(1, 1.5, -10))
-	await shot("19-evening")
+	await by_hand()
 	print("fps ", Engine.get_frames_per_second(), "  failures ", bad)
 	get_tree().quit(1 if bad else 0)
+
+## Work the rest of the jam from the stream bed, only with what a player can see and reach.
+func by_hand() -> void:
+	var jam: RefCounted = m.place.jam
+	var before: int = jam.logs.size()
+	await stand(0.8, 3.0)
+	await tool("rod")
+	await face(Vector3(jam.x0 + 0.6, -0.9, 0.0))
+	check("the rod finds the base (%s)" % m.target_kind, m.target_kind == "log")
+	for i in 8:
+		await click()
+		await wait(0.3)
+	check("prodding opens a leak", jam.leak > 0.005)
+	await wait(60.0)
+	check("the pool bleeds down with no flood (%.2f)" % jam.level, jam.level < -0.6 and jam.floods == 0)
+	var stirred := false
+	for turn in 260:
+		if jam.open():
+			break
+		var spot := Vector3(jam.x0 + [-2.6, -1.0, 0.8, 2.4][turn % 4], 0, 1.6 + 0.7 * (turn / 4 % 2))
+		await stand(spot.x, spot.z)
+		var best := {}
+		for p: Dictionary in jam.logs:
+			var mid: Vector3 = (p.a + p.b) * 0.5
+			if absf(mid.x - spot.x) < 2.2 and jam.effort(p) < 20.0 and (best.is_empty() or mid.y > (best.a.y + best.b.y) * 0.5):
+				best = p
+		if best.is_empty():
+			continue
+		await face((best.a + best.b) * 0.5)
+		if m.target_kind == "brush":
+			await tool("billhook")
+			await click()
+			await wait(0.3)
+		elif m.target_kind == "log":
+			await tool("lever")
+			for i in 12:
+				if m.target_kind != "log":
+					break
+				var was: Vector3 = m.target.position
+				await click()
+				stirred = stirred or (is_instance_valid(m.target) and m.target and m.target.position != was)
+				await wait(0.2)
+			await wait(1.0)
+	check("a log stirs under a heave", stirred)
+	check("the jam opens by hand (%d logs left of %d, %d floods)" % [jam.logs.size(), before, jam.floods], jam.open())
+	check("the drawn jam still matches the rules", m.place.timber.size() == jam.logs.size())
+	await wait(2.0)
+	check("the mill wheel turns", m.opened)

@@ -44,6 +44,12 @@ var pulling := false
 var pulled := false
 var log_ends: Array[Vector3] = []
 var glow: StandardMaterial3D
+var hit_at := Vector3.ZERO
+var shown := -0.22           # the water as drawn, easing after what the rules say
+var warned := false
+var opened := false
+var lost := 0.0              # hours still to pass while you shore up a bank
+var lad_prod := 0.0
 var pictures := 0
 var frames := 0
 var played := 0.0
@@ -258,6 +264,7 @@ func _find_target() -> void:
 	if hit and mode == "":
 		kind = hit.collider.get_meta("kind")
 		thing = hit.collider.get_meta("thing")
+		hit_at = hit.position
 	if thing == target:
 		return
 	if is_instance_valid(target):
@@ -312,43 +319,82 @@ func _bram() -> void:
 
 func _tool() -> void:
 	var t: String = hands.current()
-	if target_kind in ["brush", "fouling"]:
+	if target_kind == "brush":
+		sound.rustle.play()
 		if t == "billhook":
 			var gone := target
 			target = null
-			place.fouling.erase(gone)
-			sound.rustle.play()
-			var tw := create_tween()
-			tw.tween_property(gone, "position", gone.position + Vector3(0, -0.9, 1.6), 0.5).set_ease(Tween.EASE_IN)
-			tw.parallel().tween_property(gone, "scale", Vector3.ONE * 0.4, 0.5)
-			tw.tween_callback(gone.queue_free)
+			place.cut(gone)
+	elif target_kind == "log":
+		var id: String = target.get_meta("id")
+		if t == "rod" and hit_at.y < -0.35:
+			_prod()
+		elif t == "rope":
+			_tie(id)
 		else:
-			sound.rustle.play()
-	elif target_kind in ["log", "great"]:
-		sound.knock.play()
-		if t == "rope":
-			_tie()
-		else:
-			var tw := create_tween()
-			var home := target.position
-			tw.tween_property(target, "position", home + Vector3(0, 0.05 if t == "lever" else 0.0, -0.03), 0.09)
-			tw.tween_property(target, "position", home, 0.25).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
+			_heave(id, 2.0 if t == "lever" else 1.0)
 
-func _tie() -> void:
+## A rod in the packed stuff at the base lets the water bleed.
+func _prod() -> void:
+	sound.knock.pitch_scale = 0.7
+	sound.knock.play()
+	place.jam.prod()
+	var s: CPUParticles3D = place._spray(hit_at, 14, 0.8)
+	get_tree().create_timer(8.0).timeout.connect(func() -> void: s.emitting = false)
+	get_tree().create_timer(9.5).timeout.connect(s.queue_free)
+
+## Put your back into it. What stirs is what it holds.
+func _heave(id: String, strength: float) -> void:
+	var got: String = place.jam.heave(id, strength)
+	sound.knock.pitch_scale = {"stuck": 0.55, "brush": 0.8, "stirs": 1.0, "free": 1.15}[got]
+	sound.knock.play()
+	match got:
+		"brush":
+			sound.rustle.play()
+			for c: Node3D in place.brush[id]:
+				var tw := c.create_tween()
+				tw.tween_property(c, "rotation:z", 0.12, 0.08)
+				tw.tween_property(c, "rotation:z", 0.0, 0.3)
+		"stuck": place.stir(id, 0.012)
+		"stirs": place.stir(id, 0.07)
+		"free": _follow(place.take(id))
+
+## What the water and the neighbours do once a log is out.
+func _follow(out: Dictionary) -> void:
+	target = null
+	if out.fell.size() > 1:
+		for i in mini(out.fell.size(), 4):
+			get_tree().create_timer(0.15 + i * 0.13).timeout.connect(func() -> void: sound.knock.play())
+	if out.drop > 0.2 or not out.swept.is_empty():
+		var s: CPUParticles3D = place._spray(Vector3(place.jam.x0, shown - 0.3, -0.6), 150, 2.4)
+		get_tree().create_timer(3.5).timeout.connect(func() -> void: s.emitting = false)
+		get_tree().create_timer(5.0).timeout.connect(s.queue_free)
+		for i in 2:
+			var lad: Node3D = place.lads[i]
+			if lad.wade:
+				lad.wade = false
+				lad.go(6.0 + i * 1.1, 4.4 + i * 0.7)
+				lad.say(["Oi! Call out next time!", "I’m soaked through!"][i])
+	if out.flood:
+		lost = 5.0
+		place.jam.load = 0.0
+		place.tomas.say("My meadow’s under water! You’ll shore that bank with me, now!", 7.0)
+	elif not opened and place.jam.open():
+		opened = true
+		place.tomas.say("She’s running! She’s running!", 6.0)
+
+func _tie(id: String) -> void:
 	if tied or pulled:
 		return
-	if target_kind == "log":
+	if id != "great":
 		place.bram.say("Not that stick! Juno’s for the big one, or a bunch bound together.")
-	elif not place.fouling.is_empty():
+	elif place.jam.find(id).brush:
 		place.bram.say("It’s all fouled up. Cut the brush off it first or the rope will slip.")
 	elif not rented:
 		place.bram.say("And whose horse is pulling that? Eightpence the day.")
 	else:
 		tied = true
 		place.bram.say("That’s a good hitch. Now mind those lads.")
-		var g: Node3D = place.great
-		var y := g.basis.y.normalized()
-		log_ends.assign([g.position - y * 4.18, g.position + y * 4.18])
 
 func shout(words: String) -> void:
 	var heard := func(f: Node3D) -> bool: return Vector2(f.position.x - pos.x, f.position.z - pos.z).length() < EARSHOT
@@ -407,13 +453,18 @@ func _pull(heard: Callable) -> void:
 func _haul(dt: float) -> void:
 	var h: Node3D = place.horse
 	var back := h.position + Vector3(sin(h.rotation.y), 0, cos(h.rotation.y)) * 1.1 + Vector3(0, 0.95, 0)
+	if tied and not pulled and not place.timber.has("great"):
+		tied = false               # you had it out yourself
+	if tied and not pulled and not pulling:
+		var g: Dictionary = place.jam.find("great")      # it lies wherever the jam has it
+		log_ends.assign([g.a, g.b])
 	if tied:
-		if log_ends[1].distance_to(back) > 3.2:
+		if (pulling or pulled) and log_ends[1].distance_to(back) > 3.2:
 			var r := 0.36
 			var was := log_ends[0]
 			log_ends[1] = back + (log_ends[1] - back).normalized() * 3.2
 			log_ends[1].y = maxf(land.height(log_ends[1].x, log_ends[1].z) + r, lerpf(log_ends[1].y, land.height(log_ends[1].x, log_ends[1].z) + r, dt * 1.5))
-			var tail := log_ends[1] + (was - log_ends[1]).normalized() * 8.36
+			var tail := log_ends[1] + (was - log_ends[1]).normalized() * 8.3
 			tail.y = maxf(tail.y, land.height(tail.x, tail.z) + r * 0.6)
 			log_ends[0] = tail
 			Shape.lay(place.great, log_ends[0], log_ends[1])
@@ -428,16 +479,39 @@ func _haul(dt: float) -> void:
 
 func _breach() -> void:
 	pulled = true
-	place.spill.append(place._spray(Vector3(0.4, -0.5, -0.8), 160, 2.6))
-	for s in place.spill:
-		s.initial_velocity_max *= 1.7
-	var tw := create_tween()
-	tw.tween_method(func(t: float) -> void: land.set_levels(lerpf(-0.22, -0.85, t), -1.3 + 0.5 * sin(t * PI) + 0.12 * t), 0.0, 1.0, 14.0)
-	var tv := create_tween()
-	tv.tween_property(sound.rush, "volume_db", -5.0, 1.0)
-	tv.tween_property(sound.rush, "volume_db", -20.0, 13.0)
-	tv.tween_callback(func() -> void: place.spill[-1].emitting = false)
-	get_tree().create_timer(2.6).timeout.connect(func() -> void: place.tomas.say("The ditches! She’s running high! Go easy up there!", 5.0))
+	_follow(place.take("great", true))
+
+## The water follows the rules: down as the jam gives, and up below when it goes in a rush.
+func _water(dt: float) -> void:
+	var j: RefCounted = place.jam
+	for i in 2:
+		var lad: Node3D = place.lads[i]
+		if lad.wade and not lad.moving():
+			lad_prod += dt
+	if lad_prod > 9.0:
+		lad_prod = 0.0
+		j.prod()
+	j.pass_time(dt)
+	if not opened and j.open():
+		opened = true
+		place.tomas.say("She’s running! She’s running!", 6.0)
+	var was := shown
+	shown = lerpf(shown, j.level, 1.0 - exp(-dt * 0.5))
+	var rush := clampf(j.load / j.DITCHES + (was - shown) / maxf(dt, 0.001) * 2.0, 0.0, 1.0)
+	land.set_levels(shown, -1.3 + rush * 0.55)
+	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(rush)), 1.0 - exp(-dt * 2.0))
+	for s: CPUParticles3D in place.spill.slice(0, 5):
+		s.position.y = minf(-0.62, shown - 0.15)
+		s.emitting = not opened
+	if j.load > j.DITCHES * 0.65 and not warned:
+		warned = true
+		place.tomas.say("The ditches! She’s running high! Go easy up there!", 5.0)
+	elif j.load < 0.1:
+		warned = false
+	if lost > 0.0:             # the rest of the day goes while you shore up a bank
+		var go := minf(lost, dt * 1.2)
+		lost -= go
+		hour += go
 
 # ---- every frame ----
 
@@ -506,7 +580,8 @@ func _process(dt: float) -> void:
 	ink.set_shader_parameter("strength", move_toward(ink.get_shader_parameter("strength") if ink.get_shader_parameter("strength") != null else 1.0, (1.0 - 0.6 * clampf(sun.light_energy, 0.0, 1.0)) if mode == "" else 0.3, dt * 3.0))
 	hands.step(dt, clampf(speed / 2.5, 0.0, 1.5))
 	_haul(dt)
-	place.mill_wheel.rotation.x += dt * (0.55 if pulled else 0.0)
+	_water(dt)
+	place.mill_wheel.rotation.x += dt * (0.55 if opened else 0.0)
 	var was := int(hour)
 	hour += dt / HOUR
 	if hour >= 20.4:

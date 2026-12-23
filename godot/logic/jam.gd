@@ -1,0 +1,280 @@
+extends RefCounted
+## The rules of one jam. No scene, no clock, no drawing: main.gd shows whatever this says.
+##
+## Every log is a real length of timber lying on whatever is under it. Take one out and each log that
+## rested on it is laid again, lower. So you can see what holds what, and nothing is scripted.
+## Lengths are metres, time is seconds, y = 0 is the top of the bank.
+
+const HALF := 4.4            # half the width of the water at the jam
+const COLUMNS := 17          # upright strips the face is measured in
+const GAP := 0.4             # leaves and silt stop a hole up to this tall
+const FULL := -0.22          # how high the stream will fill the pool
+const EMPTY := -1.15         # below this the stream runs free
+const SEEP_IN := 0.0025      # the stream refills the pool, metres a second
+const LEAK_EACH := 0.0012    # each good prod at the base opens a lasting leak
+const LEAK_MOST := 0.009
+const LEAK_TO := -0.8        # prodding draws the pool down this far; the rest needs timber out
+const FIRST := 30            # the first jam's layout, picked with tests/jam.gd
+const DITCHES := 0.45        # how much sudden water the ditches will carry
+const DITCHES_CLEAR := 0.012 # and how fast it runs off, a second
+const SWEPT := 0.03          # each log washed down adds this
+const FALL := 0.16           # a log that drops this far has come loose
+const HANDS := 11.0          # the most you can shift by hand; a lever doubles it
+
+var ground: Callable         # ground(x, z) -> height
+var x0 := 0.0                # middle of the stream
+var z0 := 0.0
+var logs: Array[Dictionary] = []   # id, x, z, turn, long, r, a, b (ends), on (what it rests on), brush, heaved
+var level := FULL
+var leak := 0.0
+var load := 0.0              # sudden water still on its way through the ditches
+var floods := 0
+
+func setup(ground_: Callable, x: float, z: float) -> void:
+	ground = ground_
+	x0 = x
+	z0 = z
+
+# ---- laying timber ----
+
+## Where along a log something underneath could touch it: [how far along, height there, what].
+func _contacts(p: Dictionary, under: Array) -> Array:
+	var out := []
+	var dir := Vector2(cos(p.turn), sin(p.turn)) * float(p.long)
+	var from := Vector2(p.x, p.z) - dir * 0.5
+	for k in 7:
+		var t := k / 6.0
+		var q := from + dir * t
+		out.append([t, float(ground.call(q.x, q.y)) + p.r, "ground"])
+	for o: Dictionary in under:
+		var oa := Vector2(o.a.x, o.a.z)
+		var od := Vector2(o.b.x, o.b.z) - oa
+		var reach: float = p.r + o.r
+		var cross := dir.cross(od)
+		if absf(cross) > 0.001:
+			var t := (oa - from).cross(od) / cross
+			var u := (oa - from).cross(dir) / cross
+			if t >= 0.0 and t <= 1.0 and u >= 0.0 and u <= 1.0:
+				out.append([t, lerpf(o.a.y, o.b.y, u) + reach, o.id])
+				continue
+		var first: Array = []       # side by side: they touch along a stretch, so keep both ends of it
+		var last: Array = []
+		for k in 9:
+			var t := k / 8.0
+			var q := from + dir * t
+			var u := clampf((q - oa).dot(od) / od.length_squared(), 0.0, 1.0)
+			var away := q.distance_to(oa + od * u)
+			if away < reach * 0.85:
+				last = [t, lerpf(o.a.y, o.b.y, u) + sqrt(reach * reach - away * away), o.id]
+				if first.is_empty():
+					first = last
+		if not first.is_empty():
+			out.append(first)
+			if last[0] != first[0]:
+				out.append(last)
+	return out
+
+## A log comes to rest at the lowest place that clears everything under it, held at two points
+## either side of its middle and well enough apart not to tip.
+func _lay(p: Dictionary, under: Array) -> void:
+	var c := _contacts(p, under)
+	var best := INF
+	var slope := 0.0
+	var l: Array
+	var h: Array
+	for a: Array in c:
+		if a[0] > 0.5:
+			continue
+		for b: Array in c:
+			if b[0] < 0.5 or b[0] - a[0] < 0.25:
+				continue
+			var s: float = (b[1] - a[1]) / (b[0] - a[0])
+			var lift := 0.0
+			var y: float = a[1] + s * (0.5 - a[0])
+			for o: Array in c:
+				lift = maxf(lift, o[1] - y - s * (o[0] - 0.5))
+				if y + lift * 1.5 >= best:
+					break
+			if y + lift * 1.5 < best:
+				best = y + lift * 1.5       # needing to be propped up higher counts against a resting place
+				slope = s
+				l = a
+				h = b
+	var mid := -INF
+	for o: Array in c:
+		mid = maxf(mid, o[1] - slope * (o[0] - 0.5))
+	var dir := Vector2(cos(p.turn), sin(p.turn)) * float(p.long) * 0.5
+	p.a = Vector3(p.x - dir.x, mid - slope * 0.5, p.z - dir.y)
+	p.b = Vector3(p.x + dir.x, mid + slope * 0.5, p.z + dir.y)
+	p.on = []
+	for o: Array in c:         # everything it truly touches
+		if mid + slope * (o[0] - 0.5) - o[1] < 0.02 and o[2] not in p.on:
+			p.on.append(o[2])
+	for o: Array in [l, h]:
+		if o[2] not in p.on and p.on.size() < 2:
+			p.on.append(o[2])
+
+func add(id: String, x: float, z: float, turn: float, long: float, r: float) -> Dictionary:
+	var p := {id = id, x = x, z = z, turn = turn, long = long, r = r, brush = false, heaved = 0.0}
+	_lay(p, logs)
+	logs.append(p)
+	return p
+
+## The jam as the floods left it: cross timbers, with some driven in end first, and one great trunk.
+func build(seed_: int) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	logs.clear()
+	level = FULL
+	leak = 0.0
+	load = 0.0
+	floods = 0
+	for i in 30:
+		var best := {}
+		for tries in 9:          # flood timber finds the low places
+			var p := {}
+			if i == 17:
+				p = {id = "great", x = x0 + 1.8 + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = 8.3, r = 0.37}
+			elif i % 4 == 3:
+				p = {id = "d%d" % i, x = x0 + r.randf_range(-3.4, 3.4), z = z0 + r.randf_range(-0.5, 0.6), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.4, 3.8), r = r.randf_range(0.1, 0.16)}
+			else:
+				p = {id = "c%d" % i, x = x0 + r.randf_range(-3.0, 3.0), z = z0 + r.randf_range(-0.8, 0.8), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.4, 6.2), r = r.randf_range(0.14, 0.25)}
+			p.merge({brush = false, heaved = 0.0})
+			_lay(p, logs)
+			var y: float = (p.a.y + p.b.y) * 0.5 + 0.8 * absf(p.a.y - p.b.y) / p.long * 2.0
+			if best.is_empty() or y < best.y:
+				best = p
+				best.y = y
+		best.erase("y")
+		logs.append(best)
+	var n := 0
+	for i in logs.size():       # brush caught in the upper timbers
+		var p: Dictionary = logs[i]
+		if p.id == "great" or (i > 9 and r.randf() < 0.5 and n < 8):
+			p.brush = true
+			n += 1
+
+# ---- reading it ----
+
+func find(id: String) -> Dictionary:
+	for p in logs:
+		if p.id == id:
+			return p
+	return {}
+
+## The logs lying directly on this one. They stir when you try it.
+func above(id: String) -> Array:
+	return logs.filter(func(p: Dictionary) -> bool: return id in p.on)
+
+func weight(p: Dictionary) -> float:
+	return PI * p.r * p.r * p.long * 3.0
+
+## What bears down on a log: its share of everything resting on it.
+func burden(p: Dictionary) -> float:
+	var t := 0.0
+	for q: Dictionary in above(p.id):
+		t += (weight(q) + burden(q)) / q.on.size()
+	return t
+
+## How hard it is to draw out: its own weight, what lies on it, and the water leaning on it.
+func effort(p: Dictionary) -> float:
+	var wet := clampf((level - (p.a.y + p.b.y) * 0.5) / 0.8, 0.0, 1.0)
+	return weight(p) * 0.6 + burden(p) + wet * 1.6
+
+func crests() -> Array:
+	var out := []
+	for k in COLUMNS:
+		var x := x0 + lerpf(-HALF, HALF, k / (COLUMNS - 1.0))
+		var spans := []
+		for p in logs:
+			var d: float = p.b.x - p.a.x
+			if absf(d) < 0.01:
+				if absf(p.x - x) < 0.3:
+					spans.append(Vector2(minf(p.a.y, p.b.y) - p.r, maxf(p.a.y, p.b.y) + p.r))
+				continue
+			var t: float = (x - p.a.x) / d
+			var over := 0.3 / absf(d)       # a log blocks a little to each side of its line
+			if t > -over and t < 1.0 + over:
+				var y0 := lerpf(p.a.y, p.b.y, clampf(t - over, 0.0, 1.0))
+				var y1 := lerpf(p.a.y, p.b.y, clampf(t + over, 0.0, 1.0))
+				spans.append(Vector2(minf(y0, y1) - p.r, maxf(y0, y1) + p.r))
+		spans.sort()
+		var h := float(ground.call(x, z0))
+		for s: Vector2 in spans:
+			if s.x > h + GAP:
+				break
+			h = maxf(h, s.y)
+		out.append(h)
+	return out
+
+## The pool can stand no higher than the lowest place in the jam.
+func brim() -> float:
+	return clampf(crests().min(), EMPTY - 0.1, FULL)
+
+func open() -> bool:
+	return level <= EMPTY
+
+# ---- working on it ----
+
+func cut(id: String) -> void:
+	find(id).brush = false
+
+## A prod at the base. Slow water, no harm to anyone.
+func prod() -> void:
+	leak = minf(leak + LEAK_EACH, LEAK_MOST)
+
+## One heave. "brush", "stuck", "stirs" or "free".
+func heave(id: String, strength := 1.0) -> String:
+	var p := find(id)
+	if p.brush:
+		return "brush"
+	var need := effort(p)
+	if need > HANDS * strength:
+		return "stuck"
+	p.heaved += strength
+	return "free" if p.heaved >= need else "stirs"
+
+func heaves(p: Dictionary, strength := 1.0) -> int:
+	return 999 if effort(p) > HANDS * strength else ceili(effort(p) / strength)
+
+## Take a log right out. Says what else moved, what washed away and what the water did.
+func take(id: String) -> Dictionary:
+	var before := {}
+	for p in logs:
+		before[p.id] = (p.a.y + p.b.y) * 0.5
+	logs.erase(find(id))
+	var under: Array = []
+	var fell := []
+	var swept := []
+	for p in logs.duplicate():
+		_lay(p, under)
+		var y: float = (p.a.y + p.b.y) * 0.5
+		if before[p.id] - y > FALL:
+			fell.append(p.id)
+			p.heaved = 0.0
+			if y < level - 0.15 and p.id != "great":      # loose, and the water has it
+				swept.append(p.id)
+				logs.erase(p)
+				continue
+		under.append(p)
+	var was := level
+	level = minf(level, brim())
+	load += was - level + swept.size() * SWEPT
+	var flood := load > DITCHES
+	if flood:
+		floods += 1
+	return {fell = fell, swept = swept, drop = was - level, flood = flood, load = load}
+
+func copy() -> RefCounted:
+	var j: RefCounted = get_script().new()
+	j.setup(ground, x0, z0)
+	j.logs.assign(logs.map(func(p: Dictionary) -> Dictionary: return p.duplicate(true)))
+	j.level = level
+	j.leak = leak
+	j.load = load
+	return j
+
+func pass_time(dt: float) -> void:
+	var was := level
+	level = minf(maxf(level - leak * dt, minf(level, LEAK_TO)) + SEEP_IN * dt, brim()) if leak > 0.0 else minf(level + SEEP_IN * dt, brim())
+	load = maxf(0.0, load + maxf(0.0, was - level) - DITCHES_CLEAR * dt)

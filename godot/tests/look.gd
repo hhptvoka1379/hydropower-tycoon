@@ -15,6 +15,8 @@ const VIEWS := {   # hour, x, z, look at, tool, mode
 	"stall": [11.0, 11.6, 11.8, Vector3(15, 1.5, 13.2), "billhook", ""],
 	"horse": [14.0, 8.6, 5.5, Vector3(10.3, 1.3, -1.5), "rope", ""],
 	"mill": [9.6, 3.4, 22.0, Vector3(-6, 2.4, 35), "rod", ""],
+	"jam": [11.0, 0.8, 4.2, Vector3(0.2, -0.3, -2), "lever", ""],
+	"rash": [11.0, 0.8, 4.2, Vector3(0.2, -0.5, -2), "lever", ""],
 	"log": [10.0, 6.3, 1.6, Vector3(3.5, 0.3, -1.2), "billhook", ""],
 }
 
@@ -47,6 +49,18 @@ func _go() -> void:
 		if name_ == "map":
 			for p in [[14, 5], [18, -8], [24, -8], [16, 20], [6, 28], [6, -20], [7, 4]]:
 				m.paper.walk(Vector3(p[0], 0, p[1]))
+		if name_ == "rash":     # keep tearing out the lowest log you can shift until it goes
+			for pulls in 8:
+				if m.place.jam.floods > 0:
+					break
+				var can: Array = m.place.jam.logs.filter(func(p: Dictionary) -> bool: return m.place.jam.effort(p) < 22.0)
+				var low: Dictionary = can.reduce(func(p: Dictionary, q: Dictionary) -> Dictionary: return q if q.a.y + q.b.y < p.a.y + p.b.y else p)
+				var out: Dictionary = m.place.take(low.id)
+				m._follow(out)
+				print("rash: pull ", pulls + 1, "  fell ", out.fell.size(), "  swept ", out.swept.size(), "  water %.2f" % out.drop, "  flood ", out.flood, "  hours lost ", m.lost)
+			for i in 45:
+				await get_tree().process_frame
+				m._process(0.03)
 		for i in 26:           # settle without waiting on the slow drawing
 			m._process(0.06)
 			m.hour = v[0]

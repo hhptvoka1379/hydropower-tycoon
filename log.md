@@ -88,3 +88,11 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - **11:36** Committed and pushed the scene, `decisions.md` and this log to `claude/practical-pascal-udkcgt`.
 - **11:38** The push was turned down because the branch had newer work from another session: the 1670s history check, the change from grain to hay meadows, and four tone samples for the opening. Merged with nothing lost.
 - **11:40** Changed Tomas's line in the scene from barley to hay. Still to change in the scene: the field beside the stream is drawn as grain, and the names are the old placeholders.
+
+### Core logic: the jam
+- You said to slow down: core logic first, one step at a time. Nothing else was started. The agent you asked for (hands, people, bags) carries on.
+- Wrote the rules of a real 3D tangle in `godot/logic/jam.gd`, separate from anything drawn. The first two tries at how a log settles were wrong (logs stood on end, then piled too high) and were replaced.
+- Compared four ways of working on the first jam, in seconds of plain effort without walking about: tear at the base 145 with a flood; top down without draining 213 with a flood; drain then top down 105, 25 pulls, no flood; drain then find the log that holds the rest 80, 15 pulls, no flood.
+- Found and closed a cheat: prodding alone could empty the pool.
+- 11 rule checks pass (`godot/tests/jam.gd`), including that any order of pulls gets there with bare hands.
+- Put the rules into the scene. The scripted playthrough now also clears the whole jam by hand with real clicks; all 27 checks pass.
