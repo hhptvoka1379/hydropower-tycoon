@@ -1,159 +1,150 @@
 extends SceneTree
-## Close pictures of people, hands, tools and the satchel, in the real scene.
-## Run: godot --path godot --windowed --resolution 960x600 -s res://tests/look_people.gd -- <folder> [name ...]
+## Your hands, the spade, the lever, a log's end and the satchel, in the real scene.
+## Without a window it checks the rules of them: bash godot/tests/run.sh look_people
+## With one it takes close pictures. Arguments: a folder, then any of: spade lever carry bag stall
 
-const Folk := preload("res://scripts/folk.gd")
-const AT := Vector2(9.6, 9.5)        # where they stand
-
+const Pockets := preload("res://scripts/pockets.gd")
 var m: Node3D
-var cam: Camera3D
 var out := ""
-var cast: Array[Node3D] = []
+var bad := 0
 
-func _initialize() -> void:
+func check(what: String, ok: bool) -> void:
+	print(("ok   " if ok else "FAIL ") + what)
+	bad += 0 if ok else 1
+
+func _init() -> void:
 	_go.call_deferred()
 
 func _go() -> void:
 	var a := OS.get_cmdline_user_args()
-	out = a[0]
-	var only := a.slice(1)
+	var blind := DisplayServer.get_name() == "headless"
 	m = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	m.set_physics_process(false)
-	await wait(3)
-	m.swap("")
-	for p: String in ["bram", "tomas", "pike", "horse"]:
-		m.place.get(p).visible = false
-	for l: Node3D in m.place.lads:
-		l.visible = false
-	var who := [
-		[Color(0.5, 0.45, 0.38), Color(0.55, 0.2, 0.15), Color(0.28, 0.21, 0.16), 1.63, {kind = "woman"}],
-		[Color(0.14, 0.13, 0.15), Color(0.17, 0.15, 0.15), Color(0.1, 0.09, 0.09), 1.76, {kind = "steward"}],
-		[Color(0.45, 0.29, 0.19), Color(0.33, 0.27, 0.2), Color(0.25, 0.2, 0.15), 1.68, {kind = "old"}],
-		[Color(0.55, 0.45, 0.31), Color(0.35, 0.33, 0.27), Color(0.66, 0.56, 0.35), 1.74, {}],
-		[Color(0.43, 0.3, 0.2), Color(0.31, 0.29, 0.25), Color(0.23, 0.18, 0.14), 1.78, {}],
-		[Color(0.42, 0.44, 0.42), Color(0.4, 0.35, 0.27), Color(0.42, 0.34, 0.22), 1.52, {}],
-	]
-	for i in who.size():
-		var w: Array = who[i]
-		var f := Folk.at(m.land, AT.x + (i - 2.5) * 0.85, AT.y)
-		f.person(w[0], w[1], w[2], w[3], w[4])
-		f.facing = PI
-		f.rotation.y = PI
-		cast.append(f)
-	cam = Camera3D.new()
-	cam.near = 0.03
-	m.add_child(cam)
-	cam.current = true
-	m.hour = 12.0
-	m.weather.show_hour(12.0)
-	for v: String in ["row", "row_back", "walk_side", "walk_front", "faces", "dusk", "spade", "carry"]:
-		if only.is_empty() or v in only:
+	m.swap("")                    # fold the sheet away
+	await wait(40)
+	m.set_process(false)          # it takes up the tool again every frame
+	if blind:
+		checks()
+		m.queue_free()
+		await wait(2)
+		quit(bad)
+		return
+	out = a[0]
+	DirAccess.make_dir_recursive_absolute(out)
+	for v: String in ["spade", "lever", "carry", "bag", "stall"]:
+		if a.size() == 1 or v in a:
 			await call(v)
 	quit()
+
+func checks() -> void:
+	var h: Node3D = m.hands
+	var seen := []
+	for i in 5:
+		seen.append(h.next_tool())
+	check("no spade until it is lent", "spade" not in seen and h.kit().size() == 4)
+	h.take_back("spade")
+	h.lend("scythe")
+	check("nothing lent, nothing to take back, and no strange tools", h.lent.is_empty())
+	h.lend("spade")
+	check("lent, it comes into your hands", h.current() == "spade")
+	h.use()
+	check("the click that took it does not dig", h.swing == 0.0)
+	settle()
+	check("only the spade is seen", h.tools.keys().filter(func(t: String) -> bool: return h.tools[t].visible) == ["spade"])
+	h.lend("spade")
+	check("lent twice is still one spade", h.kit().count("spade") == 1)
+	h.use()
+	var off := 0.0
+	var deep := INF
+	var load_ := 0
+	var strokes := 0.0
+	while h.swing > 0.0:
+		h.hold()              # as main does, every frame
+		h.step(1.0 / 60.0, 0.0)
+		strokes += 1.0 / 60.0
+		var s: Transform3D = h.tools.spade.transform
+		for g: Array in [["r", 0.0], ["l", 0.42]]:       # the middle of each fist against the shaft
+			off = maxf(off, (h.hand[g[0]].transform * Vector3(0, -0.032, -0.084)).distance_to(s * Vector3(0, -g[1], 0)))
+		deep = minf(deep, (Basis(Vector3.RIGHT, deg_to_rad(-33)) * (s * Vector3(0, -1.155, 0))).y)
+		load_ += int(h.clod.visible)
+	check("both hands stay on it (%.0f mm)" % (off * 1000.0), off < 0.03)
+	check("it goes into the ground, eyes down (%.2f m below them)" % -deep, deep < -1.62 and deep > -1.9)
+	check("earth comes up and is thrown", load_ > 15 and not h.clod.visible)
+	check("a spadeful in under a second (%.2f)" % strokes, strokes < 1.05)
+	check("it is remembered over the hill", m.tale.kept.lent == ["spade"])
+	h.empty([Vector3.ZERO, Vector3.ZERO, 0.5], [Vector3.ZERO, Vector3.ZERO, 0.5])
+	h.take_back("spade")
+	check("taken back with your hands full", h.hidden_tool and h.current() == "rod" and m.tale.kept.lent.is_empty())
+	h.hold()
+	h.next_tool()
+	h.lend("spade")
+	h.next_tool()
+	h.next_tool()
+	h.take_back("spade")
+	check("taken back while you hold another, you keep that one", h.current() == "billhook")
+	h.next_tool()
+	settle()
+	h.use()
+	var jump := 0.0
+	var fist: Vector3 = h.hand.l.position
+	var was: Vector3 = h.transform * fist
+	while h.swing > 0.0:
+		h.step(1.0 / 60.0, 0.0)
+		jump = maxf(jump, (h.transform * fist).distance_to(was))
+		was = h.transform * fist
+	check("the lever's stroke has no jump in it (%.0f mm a frame)" % (jump * 1000.0), jump < 0.03 and h.position.length() < 0.001)
+	check("the purse is spoken in shillings when it is fat", Pockets.spoken(0) == "no pence" and Pockets.spoken(16) == "sixteen pence" and Pockets.spoken(23) == "twenty-three pence"
+		and Pockets.spoken(24) == "two shillings" and Pockets.spoken(43) == "three shillings and seven pence" and Pockets.spoken(500) == "forty-one shillings and eight pence")
 
 func wait(n: int) -> void:
 	for i in n:
 		await process_frame
 
-func shot(name_: String, from: Vector3, at: Vector3, fov := 50.0) -> void:
-	cam.fov = fov
-	cam.position = from
-	cam.look_at(at)
-	await wait(4)
+func shot(name_: String) -> void:
+	await wait(3)
 	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_jpg(out.path_join(name_ + ".jpg"), 0.9)
+	var im := root.get_texture().get_image()
+	im.resize(1100, 1100 * im.get_height() / im.get_width(), Image.INTERPOLATE_LANCZOS)
+	im.save_jpg(out.path_join(name_ + ".jpg"), 0.85)
 
 func ground(x: float, z: float, y: float) -> Vector3:
 	return Vector3(x, m.land.height(x, z) + y, z)
 
-func row() -> void:
-	await shot("row", ground(AT.x, AT.y + 4.6, 1.5), ground(AT.x, AT.y, 0.9), 52.0)
+func stand(from: Vector3, at: Vector3, hour := 11.0) -> void:
+	m.weather.show_hour(hour)
+	m.cam.position = from
+	m.cam.look_at(at)
 
-func row_back() -> void:
-	for f in cast:
-		f.facing = 0.0
-		f.rotation.y = 0.0
-	await shot("row_back", ground(AT.x, AT.y + 4.6, 1.5), ground(AT.x, AT.y, 0.9), 52.0)
-	for f in cast:
-		f.facing = PI
-		f.rotation.y = PI
+func settle() -> void:
+	for i in 40:
+		m.hands.step(0.05, 0.0)
 
-func _stride(way: float, phase: float) -> void:
-	for f in cast:
-		f.set_process(false)
-		f.facing = way
-		f.rotation.y = way
-		f.gait = 1.0
-		f.stride = phase
-		f._stand(0.0)
-
-func _halt() -> void:
-	for f in cast:
-		f.gait = 0.0
-		f.facing = PI
-		f.rotation.y = PI
-		f.set_process(true)
-
-func walk_side() -> void:
-	for i in cast.size():
-		cast[i].position.x = AT.x + (i - 2.5) * 1.1
-	for k in 2:
-		_stride(PI * 0.5, 0.4 + k * 1.6)
-		await shot("walk_side%d" % k, ground(AT.x, AT.y + 5.0, 1.2), ground(AT.x, AT.y, 0.8), 58.0)
-	for i in cast.size():
-		cast[i].position.x = AT.x + (i - 2.5) * 0.85
-	_halt()
-
-func walk_front() -> void:
-	_stride(PI - 0.6, 1.0)
-	await shot("walk_front", ground(AT.x, AT.y + 4.6, 1.5), ground(AT.x, AT.y, 0.8), 52.0)
-	_halt()
-
-func faces() -> void:
-	for i in cast.size():
-		var f := cast[i]
-		var y: float = f.tall * 0.92
-		await shot("face%d" % i, Vector3(f.position.x + 0.12, f.position.y + y, AT.y + 0.85), f.position + Vector3(0, y - 0.04, 0), 36.0)
-
-func dusk() -> void:
-	m.hour = 19.8
-	m.weather.show_hour(19.8)
-	await shot("dusk", ground(AT.x - 1.3, AT.y + 2.2, 1.55), ground(AT.x - 1.3, AT.y, 1.35), 45.0)
-
-## Through your own eyes: the hands node is in the game's camera, so look with that one.
-func _own(at: Vector3) -> void:
-	for f in cast:
-		f.visible = false
-	m.cam.current = true
-	m.hour = 11.0
-	m.weather.show_hour(11.0)
-	m.pos = ground(10.5, 9.5, 0.0)
-	var d: Vector3 = at - (m.pos + Vector3(0, m.player.eye, 0))
-	m.cam.position = m.pos + Vector3(0, m.player.eye, 0)
-	m.cam.rotation = Vector3(atan2(d.y, Vector2(d.x, d.z).length()), atan2(-d.x, -d.z), 0)
-
-func _snap(name_: String, frames: int, dt := 0.0) -> void:
-	for i in frames:
-		m.hands.step(dt if dt > 0.0 else 0.05, 0.0)
-		await process_frame
-	await RenderingServer.frame_post_draw
-	root.get_texture().get_image().save_jpg(out.path_join(name_ + ".jpg"), 0.9)
+## Click, and stop the stroke at each of these shares of it.
+func stroke(name_: String, at: Array) -> void:
+	await shot(name_)
+	m.hands.use()
+	for u: float in at:
+		while 1.0 - m.hands.swing < u:
+			m.hands.step(0.01, 0.0)
+		await shot("%s_%02d" % [name_, roundi(u * 100)])
 
 func spade() -> void:
-	_own(ground(16.0, 9.5, 0.6))
+	stand(ground(10.5, 9.5, 1.6), ground(12.8, 9.5, 0.0))
 	m.hands.lend("spade")
-	await _snap("spade", 30)
-	m.hands.use()
-	var done := 0.0
-	for u: float in [0.14, 0.34, 0.56, 0.76]:
-		while 1.0 - m.hands.swing < u:
-			m.hands.step(0.02, 0.0)
-		await _snap("spade_%02d" % roundi(u * 100), 2, 0.0001)
+	settle()
+	await stroke("spade", [0.16, 0.36, 0.56, 0.76, 0.88])
 	m.hands.take_back("spade")
 
+func lever() -> void:
+	stand(ground(10.5, 9.5, 1.6), ground(14.0, 9.5, 0.4))
+	while m.hands.current() != "lever":
+		m.hands.next_tool()
+	settle()
+	await stroke("lever", [0.3, 0.5, 0.8])
+
 func carry() -> void:
-	_own(ground(16.0, 9.5, 0.6))
+	stand(ground(10.5, 9.5, 1.6), ground(16.0, 9.5, 0.6))
 	var log_ := MeshInstance3D.new()
 	var mesh := CylinderMesh.new()
 	mesh.height = 1.6
@@ -162,13 +153,35 @@ func carry() -> void:
 	bark.albedo_color = Color(0.3, 0.22, 0.15)
 	log_.material_override = bark
 	m.cam.add_child(log_)
-	for heavy in [false, true]:
-		var r := 0.16 if heavy else 0.08
-		var at := Vector3(0.12, -0.3, -0.62)
-		mesh.top_radius = r
-		mesh.bottom_radius = r
-		log_.position = at + Vector3(0, 0, -0.78)
-		log_.rotation.x = PI * 0.5
-		m.hands.carry(at, r, heavy)
-		await _snap("carry_heavy" if heavy else "carry_light", 30)
+	log_.rotation.x = PI * 0.5
+	for it: Array in [["light", 0.08, false], ["heavy", 0.18, true]]:
+		var at := Vector3(0.12, -0.34, -0.6)
+		mesh.top_radius = it[1]
+		mesh.bottom_radius = it[1]
+		log_.position = at + Vector3(0, 0, -0.75)
+		m.hands.carry(at, it[1], it[2])
+		settle()
+		await shot("carry_" + it[0])
 	log_.queue_free()
+	m.hands.hold()
+
+func bag() -> void:
+	stand(ground(10.5, 9.5, 1.6), ground(16.0, 9.5, 0.6))
+	m.pockets.open = true
+	m.pockets.satchel = true
+	m.hands.empty([Vector3(-0.348, -0.142, -0.436), Vector3(25, -8, 92), 0.36], [Vector3(0.348, -0.142, -0.436), Vector3(25, 8, -92), 0.36], true)
+	settle()
+	for i in 40:
+		m.pockets.step(0.05)
+	await shot("bag")
+	m.pockets.open = false
+	for i in 40:
+		m.pockets.step(0.05)
+	m.hands.hold()
+
+func stall() -> void:
+	m.hands.visible = false
+	var s: Node3D = m.place.satchel
+	for v: Array in [["stall_near", Vector3(0.25, 0.25, 0.95), 11.0], ["stall", Vector3(-0.9, 0.35, 2.4), 11.0], ["stall_dusk", Vector3(0.4, 0.3, 1.4), 19.6]]:
+		stand(s.to_global(v[1]), s.global_position, v[2])
+		await shot(v[0])
