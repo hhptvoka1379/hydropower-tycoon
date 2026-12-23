@@ -108,3 +108,16 @@ page, since `dist/` is not committed.
 - Next: the user judges whether the jam is fun, and the UI is brainstormed.
 - `master` was cleared on purpose; the old tree is on `archive/hydropower-tycoon`. Do not merge this branch
   into `master` as it stands: git would drop every file that is unchanged since the clearing.
+
+## Changes since the plan (these win over anything above)
+Decided by the user:
+- A 3D game, first person, so your hands and the work are in view. Being moved to a Mac game; engine
+  not chosen yet. Assets will come from Blender later.
+- No clock on screen.
+- P, O, I and U are action keys. I opens what you carry (pockets; a satchel must be bought at the shop).
+  One key shouts and brings up a message wheel. There is a map.
+- No generic typeface and no cookie-cutter UI. The UI is settled before more is built, and judged in a
+  3D scene, not in HTML.
+
+Not decided: engine, what the other keys do, how the wheel, map and pockets look.
+The flat jam page is only a rules test. A 3D jam needs its rules reworked for a real tangle.
