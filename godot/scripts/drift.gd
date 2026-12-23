@@ -4,8 +4,12 @@ extends Node3D
 
 const Shape := preload("res://scripts/shape.gd")
 const Haul := preload("res://logic/haul.gd")
+const Timber := preload("res://scripts/timber.gd")
 const ARM := 0.25            # you take a log this far from its end
 const TORN := 2.6            # and lose it if it gets this far from your hands once you have it
+const FIRM := 2              # the layer that jams, piles and people are on
+const FASTEST := 7.0         # a little quicker than the worst rush of water; nothing is thrown harder than that
+const WARN := ["Mind that log!", "Whoa! That’s loose!", "Oi! Hold on to your timber!"]
 
 signal struck(push: Vector3)
 
@@ -15,6 +19,9 @@ var level: Callable
 var player: CharacterBody3D
 var loose: Array[RigidBody3D] = []
 var grips: Array[Dictionary] = []      # body, at (on the body), to() -> where it is wanted, reach (slack in the rope)
+var aside := {}              # who has stepped out of the way of a log: [seconds more, where they were or were going, where to]
+var _touch := PhysicsShapeQueryParameters3D.new()
+var _warned := 0
 
 ## `logs` is [[id, node, one end, the other, thickness], ...]
 func add(logs: Array, bound := false) -> RigidBody3D:
@@ -45,7 +52,22 @@ func add(logs: Array, bound := false) -> RigidBody3D:
 		c.shape.height = maxf(long, l[4] * 2.1)
 		body.add_child(c)
 		c.transform = Transform3D(l[1].transform.basis.orthonormalized(), l[1].transform.origin)
-		parts.append({id = l[0], look = l[1], long = long, r = l[4], solid = c})
+		var core := CapsuleShape3D.new()
+		core.radius = l[4] * 0.7
+		core.height = maxf(long - l[4], l[4] * 1.5)
+		parts.append({id = l[0], look = l[1], long = long, r = l[4], solid = c, core = core})
+		if bound:
+			Timber.trim(l[1])
+		for b: Array in l[1].get_meta("bumps", []):
+			var k := CollisionShape3D.new()
+			k.shape = CylinderShape3D.new()
+			k.shape.radius = b[2]
+			k.shape.height = b[0].distance_to(b[1])
+			k.disabled = true
+			k.set_meta("bump", true)
+			body.add_child(k)
+			var xf := Transform3D(Basis(Quaternion(Vector3.UP, (b[1] - b[0]).normalized())), (b[0] + b[1]) * 0.5)
+			k.transform = c.transform * xf
 		kg += Haul.heft(long, l[4])
 		half = maxf(half, long * 0.5)
 		r = maxf(r, l[4])
@@ -56,7 +78,11 @@ func add(logs: Array, bound := false) -> RigidBody3D:
 	loose.append(body)
 	return body
 
+## This body is no more. If its logs live on somewhere else, in a bunch or on the pile, they go there trimmed.
 func drop(body: RigidBody3D) -> void:
+	for p: Dictionary in body.get_meta("parts"):
+		if p.look.get_parent() != body:
+			Timber.trim(p.look)
 	let_go(body)
 	wake(body)
 	loose.erase(body)
@@ -94,6 +120,9 @@ func hold(body: RigidBody3D, by: Vector3, to: Callable, reach := 0.0) -> Diction
 	return g
 
 func let_go(body: RigidBody3D) -> void:
+	for g in grips:
+		if g.body == body:
+			body.set_meta("led", 0.9 * signf(g.at.y))      # the end it was brought by
 	grips = grips.filter(func(g: Dictionary) -> bool: return g.body != body)
 
 func gripped(body: RigidBody3D) -> bool:
@@ -123,7 +152,9 @@ func wake(body: RigidBody3D) -> void:
 			b.set_meta("still", 0.0)
 
 func _physics_process(dt: float) -> void:
+	_people(dt)
 	for body: RigidBody3D in loose:
+		_firm(body)
 		var half: float = body.get_meta("half")
 		var r: float = body.get_meta("r")
 		var y := body.global_basis.y
@@ -154,8 +185,89 @@ func _physics_process(dt: float) -> void:
 			var on := Geometry3D.get_closest_point_to_segment(chest, body.global_position - y * half, body.global_position + y * half)
 			if on.distance_to(chest) < r + 0.5 and body.linear_velocity.length() > 1.4 and (body.linear_velocity - player.velocity).length() > 1.6:
 				struck.emit(body.linear_velocity * 0.7)
+		if body.linear_velocity.length() > FASTEST:
+			body.linear_velocity = body.linear_velocity.limit_length(FASTEST)
 	for g in grips:
 		_drag(g)
+
+## Jams, piles and people stop a loose log, unless it lies in them already: one just drawn out of the face, or that
+## the jam has settled on, slides clear first. So nothing is wedged for good, and nothing is thrown. What the horse
+## or a lad draws is their business. Roots and stubs catch on things only on dry ground, or no log would float far.
+func _firm(body: RigidBody3D) -> void:
+	if body.freeze:
+		return
+	var mine := true
+	for g in grips:
+		if g.body == body:
+			mine = g.to.get_object() == get_parent()
+	var clear := mine
+	if clear:
+		_touch.collision_mask = FIRM
+		for p: Dictionary in body.get_meta("parts"):
+			_touch.shape = p.core
+			_touch.transform = p.solid.global_transform
+			if clear and get_world_3d().direct_space_state.intersect_shape(_touch, 1):
+				clear = false
+	body.collision_mask = 1 | 4 | (FIRM if clear else 0)
+	var wet := afloat(body)
+	var smooth := not clear or gripped(body) or wet > 0.5
+	if smooth or wet < 0.3:
+		for c in body.get_children():
+			if c.has_meta("bump") and c.disabled != smooth:
+				c.disabled = smooth
+
+## Whoever a log is coming at steps out of its way, says so, and goes back to what they were doing.
+func _people(dt: float) -> void:
+	var m := get_parent()
+	for f: Node3D in aside.keys():
+		var a: Array = aside[f]
+		a[0] -= dt
+		if a[0] > 0.0:
+			continue
+		if f.moving() or Vector2(f.position.x - a[2].x, f.position.z - a[2].z).length() > 0.4:      # someone has sent them elsewhere since
+			aside.erase(f)
+		elif loose.any(func(b: RigidBody3D) -> bool: return not b.freeze and _off(b, a[1]) < 1.2):
+			a[0] = 1.0             # not until it has gone by
+		else:
+			aside.erase(f)
+			f.go(a[1].x, a[1].z)
+	var folk: Array = [m.place.tomas, m.place.pike] + ([] if m.crew.tied else [m.place.bram, m.place.horse])
+	for i in m.place.lads.size():
+		if m.crew.lads[i].job != "home":
+			folk.append(m.place.lads[i])
+	for body in loose:
+		if body.freeze or afloat(body) < 0.4 and body.linear_velocity.length() + body.angular_velocity.length() < 0.6:
+			continue
+		var y: Vector3 = body.global_basis.y * float(body.get_meta("half"))
+		for f: Node3D in folk:
+			if f.position.distance_to(body.global_position) > float(body.get_meta("half")) + 6.0:
+				continue
+			var on := Geometry3D.get_closest_point_to_segment(f.position + Vector3(0, 0.4, 0), body.global_position - y, body.global_position + y)
+			var off := (f.position - on) * Vector3(1, 0, 1)
+			var by := (body.linear_velocity + body.angular_velocity.cross(on - body.global_position)).dot(off.normalized())
+			var gap := off.length() - float(body.get_meta("r"))
+			if absf(on.y - f.position.y) < 1.6 and (by > 0.5 and gap < 0.5 + by * 0.8 or gap < 0.4 and afloat(body) > 0.4):      # or it floats and leans on them
+				_step_back(f, off.normalized(), by > 0.5)
+
+## How far this place is from the side of a log, on the flat.
+func _off(body: RigidBody3D, p: Vector3) -> float:
+	var y: Vector3 = body.global_basis.y * float(body.get_meta("half"))
+	var on := Geometry3D.get_closest_point_to_segment(p, body.global_position - y, body.global_position + y)
+	return Vector2(p.x - on.x, p.z - on.z).length() - float(body.get_meta("r"))
+
+func _step_back(f: Node3D, away: Vector3, startled: bool) -> void:
+	if not aside.has(f):
+		aside[f] = [0.0, f.goal if f.moving() else f.position, f.position]
+		if startled and not f.is_horse and f.talk <= 0.0:
+			_warned += 1
+			f.say(WARN[_warned % WARN.size()])
+	var side := f.position.x - float(land.cx(f.position.z))
+	if absf(side) < 7.0:            # out of the stream by the nearer bank
+		away = (away * 0.6 + Vector3(signf(side), 0, 0)).normalized()
+	var to := f.position + away * 1.6
+	aside[f][0] = 2.5
+	aside[f][2] = to
+	f.go(to.x, to.z)
 
 ## Timber that has come to rest on the ground stays there until something moves it.
 func _rest(body: RigidBody3D, wet: float, held: bool, dt: float) -> void:

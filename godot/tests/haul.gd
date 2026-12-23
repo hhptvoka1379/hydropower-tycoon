@@ -49,7 +49,7 @@ func _run() -> void:
 	var only := a[a.find("only") + 1] if "only" in a else ""
 	if only in ["", "rules"]:
 		_rules()
-	for part: String in ["small", "bunch", "mill", "hand", "horse"]:
+	for part: String in ["small", "bunch", "people", "mill", "beside", "upper", "hand", "horse"]:
 		if only in ["", part]:
 			print("-- ", part)
 			var g: Node3D = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -145,25 +145,137 @@ func _bunch(w: Node) -> void:
 	await w.by_horse(b[1])
 	check("but it slips apart when it is pulled", m.place.pile.pile.size() == 3 and not w.drift.loose.any(func(q: RigidBody3D) -> bool: return q.get_meta("bound")) and not m.crew.tied)
 
-func _mill(w: Node) -> void:
-	await w.click()
+## Let the stream run at this jam, taking the easiest low logs, and leave all of them loose. How many there are.
+func _let_run(w: Node, s: Node3D) -> int:
 	var m: Node3D = w.m
-	await w.stand(9.6, 8.5)
+	var from: Vector2 = s.at + Vector2(9.6, 10.5)
+	await w.stand(from.x, from.y)
 	for i in 30:
-		if m.opened:
+		if s.opened:
 			break
-		var can: Array = m.place.jam.logs.filter(func(p: Dictionary) -> bool: return m.place.jam.effort(p) < 28.0)
+		var can: Array = s.jam.logs.filter(func(p: Dictionary) -> bool: return s.jam.effort(p) < 28.0)
+		if can.is_empty():
+			can = s.jam.logs
 		var low: Dictionary = can.reduce(func(p: Dictionary, q: Dictionary) -> Dictionary: return q if q.a.y + q.b.y < p.a.y + p.b.y else p)
 		m._follow(m.place.take(low.id))
 		await w.wait(1.5)
-	var many: int = w.drift.loose.size()
+	return w.drift.loose.size()
+
+func _where(w: Node) -> void:
+	for b: RigidBody3D in w.drift.loose:
+		var p := b.global_position
+		print("   %.0f kg at %s, %.1f from the middle, %.2f over the bed, v %.2f, wet %.1f, frozen %s" % [w.drift.kg(b), p.snappedf(0.1), p.x - w.m.land.cx(p.z), p.y - w.m.land.height(p.x, p.z), b.linear_velocity.length(), w.drift.afloat(b), b.freeze])
+
+func _at_mill(w: Node) -> int:
+	var z: float = w.m.land.layout.mill[1]
+	return w.drift.loose.filter(func(b: RigidBody3D) -> bool: return absf(b.global_position.z - z) < 6.0).size()
+
+func _mill(w: Node) -> void:
+	await w.click()
+	var m: Node3D = w.m
+	var many: int = await _let_run(w, m.place.sites[0])
 	await w.wait(360.0)
-	var z: float = m.land.layout.mill[1]
-	var there: int = w.drift.loose.filter(func(b: RigidBody3D) -> bool: return absf(b.global_position.z - z) < 6.0).size()
+	var there := _at_mill(w)
 	check("loose timber reaches the mill (%d of %d)" % [there, many], there == many)
 	check("and lodges there, and the wheel stands", m.opened and m.turning == 0.0 and not m.when.has("finished"))
 	if there < many:
-		print(w.drift.loose.map(func(b: RigidBody3D) -> String: return "%.0f kg %s v %.1f" % [w.drift.kg(b), b.global_position.snappedf(0.1), b.linear_velocity.length()]))
+		_where(w)
+
+## The same with you walking down the bank beside it, on either side in turn.
+func _beside(w: Node) -> void:
+	await w.click()
+	var m: Node3D = w.m
+	var many: int = await _let_run(w, m.place.sites[0])
+	for i in 420:
+		var on: Array = w.drift.loose.filter(func(b: RigidBody3D) -> bool: return b.global_position.z < m.land.layout.mill[1] - 6.0)
+		if on.is_empty():
+			break
+		var z: float = on.map(func(b: RigidBody3D) -> float: return b.global_position.z).min()
+		if i % 40 < 20:        # and now and then with whatever is ahead, not with the last
+			z = on.map(func(b: RigidBody3D) -> float: return b.global_position.z).max()
+		m.pos = Vector3(m.land.cx(z) + 10.0, m.land.height(m.land.cx(z) + 10.0, z) + 0.05, z)
+		await w.wait(1.0)
+	var there := _at_mill(w)
+	check("it does when you walk beside it too (%d of %d)" % [there, many], there == many)
+	if there < many:
+		_where(w)
+
+## Timber let go at the jams further up gathers by the bank below its own jam, where it can be got at.
+func _upper(w: Node) -> void:
+	await w.click()
+	var m: Node3D = w.m
+	for s: Node3D in m.place.sites.slice(1):
+		for b: RigidBody3D in w.drift.loose.duplicate():
+			w.drift.drop(b)
+		var many: int = await _let_run(w, s)
+		await w.wait(120.0)
+		var z: float = s.at.y + s.how.catch
+		var there: int = w.drift.loose.filter(func(b: RigidBody3D) -> bool: return absf(b.global_position.z - z) < 9.0).size()
+		check("timber from jam %d gathers below it (%d of %d)" % [s.i + 1, there, many], many > 0 and there == many)
+		if there < many:
+			_where(w)
+
+## Put a loose log down here, lying across the way it is to go, and push it.
+func _send(w: Node, b: RigidBody3D, at: Vector3, by: Vector3) -> void:
+	b.remove_meta("shove")
+	b.freeze = false
+	var way := by.normalized().cross(Vector3.UP)
+	b.global_transform = Transform3D(Basis(way.cross(Vector3.UP), way, Vector3.UP), at)
+	b.angular_velocity = Vector3.ZERO
+	b.linear_velocity = by
+	w.drift.shove(b, by * 2.0, by.length())
+
+## A log stops at the jam and at people, who step back. Then the jam goes, and what lodged against it is free.
+func _people(w: Node) -> void:
+	await w.click()
+	var m: Node3D = w.m
+	var b := _give(w, _jam_log(w, 200.0, 400.0))
+	await w.wait(1.0)
+	_send(w, b, Vector3(m.land.cx(-7.0), 0.0, -7.0), Vector3(0, 0, 1.4))
+	var most := -INF
+	for i in 40:
+		await w.wait(0.5)
+		most = maxf(most, b.global_position.z)
+	check("a log coming down the pool lodges against the jam (got to %.1f)" % most, most < m.place.jam.z0 + 0.5 and most > m.place.jam.z0 - 4.0)
+	for who: Node3D in [m.place.bram, m.place.lads[0]]:
+		var stood := who.position
+		var side := Vector3(0, 0, 1)
+		var c := _give(w, _jam_log(w, 200.0, 400.0))
+		await w.wait(0.2)
+		var from: Vector3 = who.position + side * 2.6
+		from.y = m.land.height(from.x, from.z) + 0.4
+		_send(w, c, from, side * -1.5)
+		var far := 0.0
+		var near := INF
+		var said := ""
+		for i in 60:
+			await w.wait(0.05)
+			if not is_instance_valid(c):      # it rolled on to the pile
+				break
+			far = maxf(far, who.position.distance_to(stood))
+			said = who.speech.text if who.speech and who.speech.text else said
+			var y: Vector3 = c.global_basis.y * float(c.get_meta("half"))
+			var chest: Vector3 = who.position + Vector3(0, 0.4, 0)
+			near = minf(near, Geometry3D.get_closest_point_to_segment(chest, c.global_position - y, c.global_position + y).distance_to(chest) - float(c.get_meta("r")))
+		check("someone steps back from a log (%.1f m, it came within %.2f) and says so: %s" % [far, near, said], far > 0.7 and near > 0.1 and said in w.drift.WARN)
+		await w.wait(5.0)
+		check("and goes back to where they were (%.1f m off)" % who.position.distance_to(stood), who.position.distance_to(stood) < 0.6)
+		if is_instance_valid(c):
+			w.drift.drop(c)
+	while not m.place.jam.logs.is_empty():
+		m._follow(m.place.take(m.place.jam.logs[-1].id))
+		for q: RigidBody3D in w.drift.loose.duplicate():
+			if q != b:
+				w.drift.drop(q)
+		await w.wait(0.3)
+	var fast := 0.0
+	for i in 600:
+		await w.wait(0.1)
+		for q: RigidBody3D in w.drift.loose:
+			fast = maxf(fast, q.linear_velocity.length())
+	check("once the jam is gone it floats on (now at %.1f), and nothing was thrown (%.1f m a second)" % [b.global_position.z, fast], b.global_position.z > most + 5.0 and fast < 7.5)
+	if b.global_position.z < most + 5.0:
+		_where(w)
 
 func _all(w: Node, hire: bool) -> void:
 	await w.whole(hire)

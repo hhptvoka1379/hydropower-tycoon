@@ -46,6 +46,7 @@ class Heap:
 	var u := PackedVector2Array()
 	var w := PackedVector2Array()
 	var ix := PackedInt32Array()
+	var bumps := []          # what sticks out far enough to catch on things: [from, to, how thick]
 
 	func corner(p: Vector3, out: Vector3, uv: Vector2, bare := 0.0, end := 0.0, mud := 0.0) -> void:
 		var top := out.dot(up)
@@ -153,8 +154,30 @@ static func log_between(a: Vector3, b: Vector3, r: float, seed_: int, kind := ""
 	h.up = node.basis.inverse() * Vector3.UP
 	h.green = 0.0 if g.randf() < 0.3 else g.randf_range(0.35, 1.0) * [1.0, 0.9, 0.9, 1.0, 0.6, 0.45][wood]
 	h.dirt = g.randf_range(0.1, 0.75)
-	_trunk(h, a.distance_to(b), form, g)
+	var long := a.distance_to(b)
+	node.set_meta("grown", [h.what, h.r, h.seed_, h.up, h.green, h.dirt, long, form, g.state])
+	_trunk(h, long, form, g)
+	node.set_meta("bumps", h.bumps)
 	return _made(h, node)
+
+## The same log with its roots sawn off and its stubs lopped, as it goes into a bunch or on to the pile.
+static func trim(node: Node3D) -> void:
+	if not node.has_meta("grown"):
+		return
+	var was: Array = node.get_meta("grown")
+	node.remove_meta("grown")
+	node.remove_meta("bumps")
+	var g := RandomNumberGenerator.new()
+	g.state = was[8]
+	var h := Heap.new()
+	h.what = was[0]
+	h.r = was[1]
+	h.seed_ = was[2]
+	h.up = was[3]
+	h.green = was[4]
+	h.dirt = was[5]
+	_trunk(h, was[6], was[7], g, true)
+	_made(h, node)
 
 ## How far short of the log's end each side of the trunk stops.
 static func _short(how: String, sides: int, r: float, g: RandomNumberGenerator) -> PackedFloat32Array:
@@ -172,7 +195,7 @@ static func _short(how: String, sides: int, r: float, g: RandomNumberGenerator) 
 			_: out.append(r * (0.55 + 0.45 * x + (g.randf_range(0.35, 0.95) if i % 2 else 0.3 * g.randf())))      # long teeth
 	return out
 
-static func _trunk(h: Heap, l: float, form: String, g: RandomNumberGenerator) -> void:
+static func _trunk(h: Heap, l: float, form: String, g: RandomNumberGenerator, lopped := false) -> void:
 	if not _noise:
 		_noise = FastNoiseLite.new()
 		_noise.frequency = 1.0
@@ -232,12 +255,15 @@ static func _trunk(h: Heap, l: float, form: String, g: RandomNumberGenerator) ->
 			var mud := 0.6 * exp(-(p.y + l * 0.5) / (r * 1.5)) if form == "root" else 0.0
 			h.corner(p, along.cross(across).normalized(), Vector2(float(i) / sides, p.y), minf(bare, 0.95), 0.0, mud)
 	h.skin(0, rows, sides)
-	_end(h, ends[0], pts.slice(0, sides), -l * 0.5, g)
+	_end(h, "cut" if lopped and form == "root" else ends[0], pts.slice(0, sides), -l * 0.5, g)
 	_end(h, ends[1], pts.slice(rows * sides), l * 0.5, g)
 	for k: Array in knots:
-		_stub(h, k, r, g)
+		_stub(h, k, r, g, lopped)
+	if lopped:
+		return
 	if form == "root":
 		_roots(h, l, g)
+		h.bumps.append([Vector3(0, -l * 0.5, 0), Vector3(0, -l * 0.5 + r * 0.5, 0), r * 1.9])
 	if form == "fork":
 		_fork(h, l, spin[_side(h, spin, g)], g)
 
@@ -250,12 +276,16 @@ static func _side(h: Heap, spin: Array[Vector3], g: RandomNumberGenerator) -> in
 		i = g.randi() % spin.size()
 	return i
 
-static func _stub(h: Heap, k: Array, r: float, g: RandomNumberGenerator) -> void:
+static func _stub(h: Heap, k: Array, r: float, g: RandomNumberGenerator, lopped := false) -> void:
 	var d: Vector3 = k[1]
 	var way := (d + Vector3(0, g.randf_range(0.25, 0.9), 0)).normalized()
 	var at := Vector3(0, k[0], 0) + d * r * 0.75
 	var thick: float = k[2] * g.randf_range(0.2, 0.32)
 	var far := g.randf_range(0.5, 1.1) * r if g.randf() < 0.5 else g.randf_range(1.5, 3.2) * r
+	if lopped:
+		far = r * 0.15
+	elif far > r:
+		h.bumps.append([at, at + way * far, thick])
 	var bend := Vector3(g.randf_range(-1, 1), g.randf_range(0, 1), g.randf_range(-1, 1)) * far * 0.22
 	h.limb([at, at + way * far * 0.55 + bend * 0.4, at + way * (far + r * 0.3) + bend], thick * 1.25, thick * 0.75, 7, 0.25, 0.0, 0.9)
 	_splinters(h, at + way * (far + r * 0.3) + bend, way, thick * 0.7, thick * 2.4, 4, g)
@@ -267,6 +297,7 @@ static func _fork(h: Heap, l: float, d: Vector3, g: RandomNumberGenerator) -> vo
 	var at := Vector3(0, l * 0.5 - far * g.randf_range(1.1, 1.5), 0)
 	var tip := at + d * far * 0.62 + Vector3(0, far * 0.85, 0)
 	h.limb([at, at + d * r * 0.9 + Vector3(0, r * 0.8, 0), at + d * far * 0.42 + Vector3(0, far * 0.5, 0), tip], r * 0.82, r * 0.5, 10, 0.15, 0.0, 0.9)
+	h.bumps.append([at, tip, r * 0.6])
 	_splinters(h, tip, (d * 0.6 + Vector3(0, 0.8, 0)).normalized(), r * 0.38, r * 1.1, 6, g)
 
 ## Long pale slivers standing up out of a break.
