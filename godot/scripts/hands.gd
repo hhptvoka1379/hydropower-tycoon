@@ -2,6 +2,7 @@ extends Node3D
 ## Your two hands and whatever is in them. Child of the camera.
 
 const Body := preload("res://scripts/body.gd")
+const Tale := preload("res://logic/tale.gd")
 const SKIN := Color(0.61, 0.45, 0.355)
 const NAIL := Color(0.71, 0.56, 0.47)
 const SHIRT := Color(0.6, 0.555, 0.47)
@@ -9,6 +10,10 @@ const WOOD := Color(0.45, 0.33, 0.21)
 const IRON := Color(0.33, 0.335, 0.34)
 const HEMP := Color(0.6, 0.5, 0.33)
 const TOOLS := ["rod", "billhook", "lever", "rope"]
+const LENT := ["spade"]      # only there once somebody has lent it
+# The stroke of the spade: how far through it, where your arms have got to, and how they are turned.
+const DIG := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.14, Vector3(0.0, 0.09, 0.08), Vector3(9, 0, 0)], [0.34, Vector3(-0.02, -0.14, -0.2), Vector3(-9, 0, 0)],
+	[0.56, Vector3(0.0, -0.08, -0.08), Vector3(15, 0, 0)], [0.76, Vector3(-0.17, 0.1, -0.08), Vector3(17, 14, 38)], [1.0, Vector3.ZERO, Vector3.ZERO]]
 
 # The right hand, palm down, fingers away from you, wrist crease at nought. The left is its mirror.
 # Each finger: knuckle, spread, the three bones, and how thick it is at each joint and the tip.
@@ -48,6 +53,8 @@ var swing := 0.0
 var bob := 0.0
 var drop := 1.0
 var hidden_tool := false
+var lent: Array = []
+var strain := false          # carrying more than is comfortable
 var skin: StandardMaterial3D     # the hands' own, so they can be kept in front of the world
 
 func _ready() -> void:
@@ -67,7 +74,9 @@ func _ready() -> void:
 		hand[s].transform = want[s]
 		curl[s] = 0.5
 		want_curl[s] = 0.5
-	for t in TOOLS:
+	if Tale.now:      # what was lent is still lent when the world is built again over the hill
+		lent = Tale.now.kept.get("lent", []).duplicate()
+	for t in TOOLS + LENT:
 		tools[t] = Node3D.new()
 		add_child(tools[t])
 	_make_tools()
@@ -392,6 +401,28 @@ func _make_tools() -> void:
 		clay.c[i] = HEMP.darkened([0.0, 0.1, 0.3][strand])
 	clay.node(tools.rope)
 
+	_spade()
+
+## A ditching spade: ash shaft with a crutch to lean on, a long narrow blade of wood, shod with iron.
+## Modelled with the shaft running down from the crutch at nought.
+func _spade() -> void:
+	var clay := Body.Clay.new()
+	_pole(clay, Vector3(0, 0.01, 0), Vector3(0, -0.72, 0), 0.018, 0.02, WOOD.lightened(0.16), 0.003)
+	_pole(clay, Vector3(-0.085, 0.012, 0), Vector3(0.085, 0.012, 0), 0.019, 0.019, WOOD.lightened(0.08), 0.004)
+	var wood := clay.v.size()
+	var rows := []
+	for q in [[-0.68, 0.022, 0.02], [-0.73, 0.04, 0.017], [-0.76, 0.076, 0.012], [-0.9, 0.072, 0.01], [-0.96, 0.07, 0.009]]:
+		rows.append([Vector3(0, q[0], 0), Vector3(q[1], q[2], q[2]), WOOD.darkened(0.04)])
+	clay.tube(rows, 14, Vector3.BACK, 1, Callable(), 4.0, 1)
+	clay.paint(wood, _grain(WOOD, 3.0))
+	rows = []
+	for q in [[-0.945, 0.075, 0.012], [-1.0, 0.071, 0.009], [-1.05, 0.062, 0.006], [-1.072, 0.048, 0.0015]]:
+		rows.append([Vector3(0, q[0], 0), Vector3(q[1], q[2], q[2]), IRON.lightened(0.12 if q[0] < -1.03 else 0.0)])
+	clay.tube(rows, 14, Vector3.BACK, 1, Callable(), 4.0, 3)
+	for side in [-1.0, 1.0]:      # the straps of the shoe, running up the sides
+		clay.tube([[Vector3(side * 0.072, -0.95, 0), Vector3(0.006, 0.014, 0.014), IRON], [Vector3(side * 0.074, -0.84, 0), Vector3(0.005, 0.012, 0.012), IRON]], 8, Vector3.BACK)
+	clay.node(tools.spade)
+
 ## The billhook's iron: thick at the back, ground to an edge down the hooked side.
 static func _blade(clay: Body.Clay) -> void:
 	var back := [Vector2(-0.015, 0.13), Vector2(-0.02, 0.21), Vector2(-0.024, 0.31), Vector2(-0.022, 0.385), Vector2(-0.008, 0.432), Vector2(0.026, 0.456), Vector2(0.066, 0.455), Vector2(0.097, 0.434), Vector2(0.112, 0.39)]
@@ -420,7 +451,9 @@ func hold() -> void:
 	skin.z_clip_scale = 1.0
 	skin.emission_energy_multiplier = 0.0
 	elbows.r = ELBOW
-	match TOOLS[tool]:
+	elbows.l = ELBOW
+	strain = false
+	match current():
 		"rod":
 			var d := Vector3(-0.4, 0.44, -3.25).normalized()
 			var a := Vector3(0.3, -0.42, 0.35)
@@ -442,20 +475,76 @@ func hold() -> void:
 			tools.rope.transform = Transform3D(Basis(along, Vector3.UP.slide(along).normalized(), along.cross(Vector3.UP).normalized()), at)
 			grip("r", at, along, Vector3(-0.1, 0.5, -0.75), 0.88)
 			pose("l", Vector3(-0.3, -0.33, -0.42), Vector3(25, -25, 30), 0.55)
+		"spade":
+			var top := Vector3(0.23, -0.2, -0.36)
+			var down := Vector3(-0.24, -0.4, -0.88).normalized()
+			var across := Vector3.RIGHT.slide(down).normalized()
+			tools.spade.transform = Transform3D(Basis(across, -down, across.cross(-down)), top)
+			grip("r", top, -across, Vector3(-0.15, -0.35, -0.9), 0.85)
+			grip("l", top + down * 0.42, down, Vector3(0.75, 0.3, -0.55), 0.88)
+			elbows.r = Vector3(0.45, -0.38, 0.12)
+
+## What you can take up, in the order O goes through them.
+func kit() -> Array:
+	return TOOLS + lent
 
 func next_tool() -> String:
-	tool = (tool + 1) % TOOLS.size()
+	tool = (tool + 1) % kit().size()
 	drop = 0.0
 	hold()
-	return TOOLS[tool]
+	return current()
 
 func current() -> String:
-	return TOOLS[tool]
+	return kit()[tool]
+
+## Somebody lends you a tool, and it comes into your hands unless they are full.
+func lend(what: String, take := true) -> void:
+	if what not in LENT or what in lent:
+		return
+	lent.append(what)
+	_remember()
+	if take and not hidden_tool:
+		tool = kit().find(what)
+		drop = 0.0
+		swing = 0.0
+		hold()
+
+func take_back(what: String) -> void:
+	if what not in lent:
+		return
+	var had := current()
+	lent.erase(what)
+	_remember()
+	tool = maxi(0, kit().find(had))
+	if had == what:
+		drop = 0.0
+		swing = 0.0
+		if not hidden_tool:
+			hold()
+
+func _remember() -> void:
+	if Tale.now:
+		Tale.now.kept["lent"] = lent.duplicate()
+
+## The end of a log in your hands: `at` is where it is before you, `r` how thick. A light one hangs from
+## one hand and rides on the other; a heavy one lies across both, palms up, elbows out, and you shake.
+func carry(at: Vector3, r: float, heavy: bool) -> void:
+	var wide := clampf(r + 0.02, 0.13, 0.22)
+	if heavy:
+		var low := Vector3(0, -minf(r, 0.2) - 0.035, 0.05)
+		empty([at + low + Vector3(-wide, 0, 0), Vector3(12, -28, 152), 0.55], [at + low + Vector3(wide, 0, 0), Vector3(12, 28, -152), 0.55])
+		elbows.l = Vector3(0.46, -0.46, 0.06)
+		elbows.r = elbows.l
+		strain = true
+	else:
+		empty([at + Vector3(-wide, -minf(r, 0.2) * 0.6 - 0.03, 0.02), Vector3(20, -35, 115), 0.6], [at + Vector3(0.03, minf(r, 0.2) * 0.7 + 0.025, 0.07), Vector3(-12, 22, -20), 0.74])
 
 ## Free hands: each is [position, degrees, curl]. `front` keeps them before everything, as the bags are.
 func empty(l: Array, r: Array, front := false) -> void:
 	hidden_tool = true
 	elbows.r = ELBOW
+	elbows.l = ELBOW
+	strain = false
 	skin.z_clip_scale = 0.3 if front else 1.0
 	# The bags carry their own light, so when the day is dim a little of it falls on the hands.
 	var air := get_viewport().world_3d.environment if front and is_inside_tree() else null
@@ -469,18 +558,38 @@ func use() -> void:
 func step(dt: float, walk: float) -> void:
 	bob += dt * walk * 7.5
 	drop = minf(1.0, drop + dt * 3.2)
-	swing = maxf(0.0, swing - dt * 2.4)
+	swing = maxf(0.0, swing - dt * (1.05 if current() == "spade" else 2.4))
 	for s in ["l", "r"]:
 		hand[s].transform = hand[s].transform.interpolate_with(want[s], 1.0 - exp(-dt * 11.0))
 		curl[s] = lerpf(curl[s], want_curl[s], 1.0 - exp(-dt * 11.0))
 		_bend(s, curl[s])
-	for t in TOOLS:
-		tools[t].visible = t == TOOLS[tool] and not hidden_tool
+	for t: String in tools:
+		tools[t].visible = t == current() and not hidden_tool
 	var push := sin(swing * PI)
 	position = Vector3(sin(bob * 0.5) * 0.008 * walk, -absf(sin(bob * 0.5)) * 0.012 * walk - (1.0 - drop) * 0.4, 0)
 	rotation = Vector3.ZERO
+	if strain:
+		position += Vector3(sin(bob * 2.3) * 0.003, -0.012 + sin(Time.get_ticks_msec() * 0.031) * 0.0022, 0)
 	if not hidden_tool:
-		match TOOLS[tool]:
+		match current():
 			"billhook": rotation.x = -push * 0.75
-			"lever": rotation.x = push * 0.22
+			"lever":          # put your weight on it: forward and down, then heave the end up
+				var lean := sin(minf(swing * 1.6, 1.0) * PI * 0.5)
+				position += Vector3(0, -0.07 * lean, -0.16 * lean)
+				rotation.x = push * 0.3 - 0.08 * lean
+			"spade":
+				if swing > 0.0:
+					_dig(1.0 - swing)
 			_: position.z -= push * 0.28
+
+## The whole of your arms and the spade moving as one, about the lower hand.
+func _dig(u: float) -> void:
+	var i := 0
+	while i < DIG.size() - 2 and u > DIG[i + 1][0]:
+		i += 1
+	var t := smoothstep(DIG[i][0], DIG[i + 1][0], u)
+	var move: Vector3 = (DIG[i][1] as Vector3).lerp(DIG[i + 1][1], t)
+	var by: Vector3 = (DIG[i][2] as Vector3).lerp(DIG[i + 1][2], t) * PI / 180.0
+	var about := Vector3(0.13, -0.37, -0.73)
+	var turn := Basis.from_euler(by)
+	transform = Transform3D(turn, about - turn * about + move + position)
