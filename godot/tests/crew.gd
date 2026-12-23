@@ -5,7 +5,8 @@ extends SceneTree
 const Worker := preload("res://tests/worker.gd")
 const Ways := preload("res://logic/ways.gd")
 const Folk := preload("res://scripts/folk.gd")
-const Site := preload("res://scripts/site.gd")
+const Tale := preload("res://logic/tale.gd")
+const Days := preload("res://logic/days.gd")
 const FAST := 4.0            # walks are long, and nothing here is about how they look
 
 var bad := 0
@@ -23,6 +24,7 @@ var slowest := 0
 ## Stands in for scripts/thicket.gd: as much of it in the way, and the same calls.
 class Overgrown extends Node3D:
 	var clumps := []
+	var bringing := false
 	var land: Node3D
 
 	func grow() -> void:
@@ -80,10 +82,11 @@ func _run() -> void:
 	var only := a[a.find("only") + 1] if "only" in a else ""
 	if only in ["", "ways"]:
 		_ways()
-	for part: String in ["round", "valley", "far", "home"]:
+	for part: String in ["round", "valley", "far", "home", "hay", "called"]:
 		if only in ["", part]:
 			print("-- ", part)
 			seed(7)
+			Tale.now = Tale.new()
 			m = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 			root.add_child(m)
 			w = Worker.new()
@@ -94,6 +97,8 @@ func _run() -> void:
 			m.queue_free()
 			await process_frame
 			await process_frame
+	if only in ["", "hill"]:
+		await _hill()
 	print("failures ", bad)
 	quit(1 if bad else 0)
 
@@ -370,3 +375,139 @@ func _home(_w: Node) -> void:
 	await w.wait(0.5)
 	check("next morning he is back to be asked", lad.visible and not crew.lads[0].gone and flat(lad.position).distance_to(place.sites[0].at) < 12.0)
 	dry_and_clear()
+
+func _next_morning() -> void:
+	m.hour = 20.399
+	while m.hour > 12.0:
+		await physics_frame
+	await w.wait(0.1)
+
+## Hay time finds the lads at the second jam. cottage.gd calls them to the meadow and lets them go again.
+func _hay(_w: Node) -> void:
+	await begin()
+	var cottage: Node = crew._part("Cottage")
+	if cottage == null:
+		print("     no cottage here")
+		return
+	var up: Node3D = place.sites[1]
+	await w.stand(up.pile_at.x - 3.0, up.pile_at.z + 5.0)
+	for i in 2:
+		crew.lads[i].paid = true
+		put(place.lads[i], crew._clear(1, i).x, crew._clear(1, i).y)
+		crew.lads[i].yard = 1
+	m.tale.day = Days.HAY_FIRST               # called away in the middle of a day: the longest walk there is
+	var ways: Array = [crew._line("pack"), crew._line("overgrown")]
+	var astray := [0.0]
+	var mows := func() -> bool: return place.lads.all(func(l: Node3D) -> bool: return cottage.mowing.has(l) and flat(l.position).distance_to(cottage.mowing[l].at) < 4.5)
+	await until(func() -> bool:
+		for l: Node3D in place.lads:
+			if l.position.z < -40.0 and flat(l.position).distance_to(up.at) > 30.0:
+				astray[0] = maxf(astray[0], minf(crew._off(ways[0], flat(l.position)), crew._off(ways[1], flat(l.position))))
+		return mows.call(), 300.0)
+	check("called from the second jam to the hay, they get there", mows.call())
+	check("by the ways, not over them (%.1f m off at most)" % astray[0], astray[0] < 6.0)
+	crew.patience = 5.0
+	await until(func() -> bool: return false, 20.0)
+	check("nobody goes home from the mowing", not crew.lads.any(func(c: Dictionary) -> bool: return c.gone or c.work) and mows.call())
+	await w.stand(place.sites[2].pile_at.x - 3.0, place.sites[2].pile_at.z + 5.0)
+	for day in range(Days.HAY_FIRST + 1, Days.HAY_LAST + 1):
+		await _next_morning()
+	check("in the morning they are still at it", mows.call())
+	crew.patience = crew.PATIENCE
+	await _next_morning()
+	await until(func() -> bool: return false, 3.0)
+	check("when the hay is in they are at the jam you are at, to be asked %s" % [place.lads.map(func(l: Node3D) -> Vector3: return l.position.snappedf(0.1))],
+		m.tale.day == Days.HAY_LAST + 1 and crew.lads.all(func(c: Dictionary) -> bool: return c.yard == 2 and not c.paid and c.who.visible and c.who.wade and flat(c.who.position).distance_to(place.sites[2].at) < 12.0))
+	m.tale.day = Days.HAY_FIRST
+	await w.wait(0.2)
+	m.tale.day = Days.HAY_LAST + 1            # and if it ends in the middle of a day, on foot
+	await until(func() -> bool: return place.lads.all(func(l: Node3D) -> bool: return not l.moving()), 200.0)
+	check("nor do they go and live anywhere else", place.lads.all(func(l: Node3D) -> bool: return flat(l.position).distance_to(place.sites[2].at) < 12.0))
+	dry_and_clear()
+
+## Others have Bram, or him and Juno, for a while: nobody here gives them orders.
+func _called(_w: Node) -> void:
+	await begin()
+	crew.rented = true
+	var t: Node3D = m.parts.back()
+	var still := func(f: Node3D, at: Vector3) -> bool: return flat(f.position).distance_to(flat(at)) < 0.2 and not f.moving()
+	with_bram(20.0, -60.0)
+	crew.settle = 100.0
+	crew.yard = 2
+	t.bringing = true
+	var her: Vector3 = place.horse.position
+	var him: Vector3 = place.bram.position
+	await until(func() -> bool: return false, 15.0)
+	check("while Bram brings Juno up his way they are let be", still.call(place.horse, her) and still.call(place.bram, him))
+	t.bringing = false
+	await until(func() -> bool: return crew.yard == 0 and crew.bound_for < 0, 120.0)
+	check("and afterwards she comes to you (%.1f m off)" % flat(place.horse.position).distance_to(crew._stand_at(0)), flat(place.horse.position).distance_to(crew._stand_at(0)) < 1.5)
+	var manor: Node = crew._part("Manor")
+	if manor == null:
+		return
+	manor._meet()
+	him = place.bram.position
+	check("he is called to the crossing", flat(him).distance_to(land.spot("crossing")) < 5.0 and flat(him).distance_to(flat(place.horse.position)) > 12.0)
+	await until(func() -> bool: return false, 20.0)
+	check("and stays there though Juno is elsewhere", still.call(place.bram, him))
+
+func _frames(n: int) -> void:
+	for i in n:
+		await process_frame
+
+## Over the hill and back, by far.gd's own means but without the walk.
+func _hill() -> void:
+	print("-- hill")
+	Tale.now = Tale.new()
+	Tale.now.tell("work")
+	m = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	root.add_child(m)
+	await _frames(30)
+	if m.crew._part("Far") == null:
+		print("     no far valley here")
+		m.queue_free()
+		await _frames(2)
+		return
+	var up: Vector2 = m.place.sites[2].at
+	m.pos = Vector3(up.x + 14.0, 3.0, up.y + 6.0)
+	await _frames(10)
+	m.crew.rented = true
+	m.crew.yard = 2
+	m.crew._put(m.place.horse, m.crew._stand_at(2))
+	m.crew._put(m.place.bram, m.crew._stand_at(2) + Vector2(1.4, -1.3))
+	m.crew.leave(0)
+	m.crew.lads[0].away = true
+	m.place.lads[0].visible = false
+	m.crew.lads[1].paid = true
+	m.crew.lads[1].yard = 2
+	await _cross()
+	check("she comes over the hill with you", m.land.beyond and m.crew.rented and m.place.horse.visible)
+	m.crew.patience = 1.0
+	m.shout("Come here!")
+	await _frames(300)
+	var away := func() -> bool: return m.place.lads.all(func(l: Node3D) -> bool: return l.position.length() > 1000.0)
+	check("the lads stay at home, whatever you shout", away.call() and not m.crew.lads.any(func(c: Dictionary) -> bool: return c.gone))
+	m.crew.day_over()
+	m.crew.rented = true
+	await _frames(60)
+	check("a night there brings nobody over, and she is still by you", away.call() and m.place.horse.position.length() < 100.0)
+	await _cross()
+	check("home the same day, the one who left is not back and the other still works where he did", not m.land.beyond and m.crew.lads[0].gone and not m.place.lads[0].visible and m.crew.lads[1].paid and m.crew.lads[1].yard == 2 and m.crew.yard == 2)
+	await _cross()
+	m.tale.day += 1
+	await _cross()
+	check("home a day later, both are back to be asked", m.crew.lads.all(func(c: Dictionary) -> bool: return not c.gone and not c.paid and c.who.visible and flat(c.who.position).distance_to(m.place.sites[c.yard].at) < 25.0))
+	Tale.now = Tale.new()
+	m.queue_free()
+	await _frames(2)
+
+func _cross() -> void:
+	var from := m
+	m.get_node("Far")._cross()
+	for i in 600:
+		await process_frame
+		var all: Array = root.get_children().filter(func(n: Node) -> bool: return "place" in n and "tale" in n and not n.is_queued_for_deletion())
+		if not all.is_empty() and all[-1] != from:
+			m = all[-1]
+			break
+	await _frames(5)

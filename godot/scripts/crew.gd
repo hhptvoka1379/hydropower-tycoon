@@ -8,6 +8,7 @@ const Shape := preload("res://scripts/shape.gd")
 const Folk := preload("res://scripts/folk.gd")
 const Haul := preload("res://logic/haul.gd")
 const Ways := preload("res://logic/ways.gd")
+const Days := preload("res://logic/days.gd")
 const HORSE_COST := 8
 const LAD_COST := 3
 const TRACE := 3.2           # the shortest rope between her and the load
@@ -18,6 +19,7 @@ const BANK := 0.5            # and the steepest bank she will take, one in two
 const WOOD := 1              # the jam that only Bram's old way leads to
 const SETTLE := 8.0          # she sets off once you have been at another jam this long, in seconds. Trial number
 const LOOK := 100            # how much ground anyone looks over in one frame, in cells
+const FAR := 45.0            # sent further than this, anyone goes by the ways, not straight over
 const CALL := 9.0            # how near Bram comes before he speaks
 
 var m: Node3D
@@ -44,7 +46,7 @@ var led_up := false          # the thicket's part had the two of them until just
 var grumbled := -1           # the jam Bram has said she cannot get to
 var lads: Array[Dictionary] = []
 var patience := PATIENCE
-var trod := {}               # everyone's way: instance id -> {queue, path, fed, stuck, balks, look, at, was, thin, t}
+var trod := {}               # everyone's way: instance id -> {queue, path, fed, held, want, stuck, balks, look, at, was, thin, t}
 
 func _ready() -> void:
 	m = get_parent()
@@ -57,10 +59,29 @@ func _ready() -> void:
 	rope.visible = false
 	for lad: Node3D in place.lads:
 		join(lad)
+	_recall.call_deferred()               # when far.gd has put everyone back where they stood
 
 ## Another pair of hands.
 func join(who: Node3D) -> void:
-	lads.append({who = who, paid = false, asked = false, work = false, job = "", on = null, busy = 0.0, yard = 0, gone = false, away = false, wait = 0.0, out = -1, cannot = []})
+	lads.append({who = who, paid = false, asked = false, work = false, job = "", on = null, busy = 0.0, yard = 0, gone = false, away = false, wait = 0.0, out = -1, cannot = [], mowed = false})
+
+## You are off over the hill: how things stand here, for when you come back. far.gd keeps the rest.
+func _exit_tree() -> void:
+	if m.tale.beyond != land.beyond:
+		m.tale.kept.get_or_add("crew", {})[land.source] = {day = m.tale.day, here = place.here, yard = yard,
+			lads = lads.map(func(c: Dictionary) -> Dictionary: return {gone = c.gone, away = c.away, wait = c.wait, yard = c.yard, out = c.out})}
+
+func _recall() -> void:
+	var k: Dictionary = m.tale.kept.get("crew", {}).get(land.source, {})
+	if k.is_empty() or land.beyond:
+		return
+	yard = k.yard
+	if k.day != m.tale.day:
+		_morning(k.here, m.tale.day)
+		return
+	for i in mini(lads.size(), k.lads.size()):
+		lads[i].merge(k.lads[i], true)
+		lads[i].who.visible = not lads[i].away
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
@@ -71,6 +92,8 @@ func _process(dt: float) -> void:
 			_way_of(f).was = f.position
 	_horse(dt)
 	_follow_you(dt)
+	if land.beyond:                           # the lads stay at home
+		return
 	for i in lads.size():
 		_waiting(i, dt)
 		if lads[i].work:
@@ -96,6 +119,11 @@ func day_over() -> void:
 		_put(place.bram, h + Vector2(_side(hers) * 1.3, 1.7))
 		_arrived(hers)
 	grumbled = -1
+	if not land.beyond:
+		_morning(at, m.tale.day + 1)
+
+func _morning(at: int, day: int) -> void:
+	var hay := Days.hay(day)              # they are wanted in the meadow by the first jam: cottage.gd sees to that
 	for i in lads.size():
 		var c := lads[i]
 		c.paid = false
@@ -104,11 +132,16 @@ func day_over() -> void:
 		c.gone = false
 		c.away = false
 		c.wait = 0.0
-		c.yard = at
+		c.yard = 0 if hay else at
 		c.out = -1
 		c.cannot = []
 		var lad: Node3D = c.who
 		lad.visible = true
+		if hay:
+			lad.wade = false
+			if not _mowing(lad):
+				_put(lad, _clear(0, i))
+			continue
 		lad.wade = not _running(at)
 		_put(lad, _stream_spot(at, i) if lad.wade else _clear(at, i))
 
@@ -154,11 +187,24 @@ func _stream_spot(i: int, lad: int) -> Vector2:
 func _running(i: int) -> bool:
 	return _site(i).opened or _site(i).jam.open()
 
-func _thicket() -> Node:
+func _part(name_: String) -> Node:
 	for p: Node in m.parts:
-		if p.name == "Thicket":
+		if p.name == name_:
 			return p
 	return null
+
+func _thicket() -> Node:
+	return _part("Thicket")
+
+## Cottage.gd has him in the hay.
+func _mowing(who: Node3D) -> bool:
+	var c := _part("Cottage")
+	return c != null and "mowing" in c and c.mowing.has(who)
+
+## The neighbours have him at their gathering.
+func _bram_called_away() -> bool:
+	var p := _part("Manor")
+	return p != null and "was_at" in p and p.was_at.has("bram")
 
 func _can_reach(i: int) -> bool:
 	var t := _thicket()
@@ -170,6 +216,9 @@ func _can_reach(i: int) -> bool:
 func _walk(f: Node3D, dt: float) -> void:
 	var w := _way_of(f)
 	var more: bool = not w.path.is_empty() or not w.queue.is_empty()
+	if f.goal != Vector3.INF and f.goal != w.fed and w.fed != Vector3.INF and _flat(f.goal).distance_to(w.want) < 0.5 \
+			and (more or w.look or _flat(f.position).distance_to(_flat(w.fed)) > 0.15):
+		f.goal = w.fed                    # told again to go where he is going already
 	if more and not w.look and w.fed != Vector3.INF and f.goal in [w.fed, Vector3.INF] and _flat(f.position).distance_to(_flat(w.fed)) < 0.15:
 		if w.path.is_empty():             # there: on to the next without stopping
 			_leg(f, w)
@@ -177,14 +226,29 @@ func _walk(f: Node3D, dt: float) -> void:
 			_feed(f, w)
 		return
 	if f.goal != w.fed:                   # sent somewhere new, or stopped
-		w.queue.clear()
-		w.path = PackedVector2Array()
 		w.look = null
+		if f.goal == Vector3.INF:             # stopped, but he may be told to go on
+			if not w.path.is_empty():
+				w.queue.push_front(w.path[-1])
+			w.path = PackedVector2Array()
+			w.held = w.fed
+			w.fed = Vector3.INF
+			return
+		w.path = PackedVector2Array()
 		w.fed = f.goal
-		if f.goal != Vector3.INF:
+		if f.goal == w.held:
+			w.queue.push_front(_flat(f.goal))
+			w.balks = 0
+			_leg(f, w)
+		else:
+			w.queue.clear()
+			w.want = _flat(f.goal)
 			if f.position.distance_to(w.was) < 0.3:
 				f.position = w.was            # the step he took before he had looked
-			w.queue.append(_flat(f.goal))
+			if _flat(f.position).distance_to(_flat(f.goal)) > FAR:
+				w.queue.assign(journey(_flat(f.position), _flat(f.goal), f.is_horse))
+			else:
+				w.queue.append(_flat(f.goal))
 			w.balks = 0
 			_leg(f, w)
 		return
@@ -207,13 +271,14 @@ func _way_of(f: Node3D) -> Dictionary:
 	var k := f.get_instance_id()
 	if not trod.has(k):
 		var none: Array[Vector2] = []
-		trod[k] = {queue = none, path = PackedVector2Array(), fed = Vector3.INF, stuck = [], balks = 0, look = null, at = Vector3.ZERO, was = f.position, thin = false, t = 0.0}
+		trod[k] = {queue = none, path = PackedVector2Array(), fed = Vector3.INF, held = Vector3.INF, want = Vector2.INF, stuck = [], balks = 0, look = null, at = Vector3.ZERO, was = f.position, thin = false, t = 0.0}
 	return trod[k]
 
 ## Send someone by way of these places.
 func _send(f: Node3D, by: Array[Vector2]) -> void:
 	var w := _way_of(f)
 	w.queue.assign(by)
+	w.want = by[-1]
 	w.path = PackedVector2Array()
 	w.stuck = []
 	w.balks = 0
@@ -387,7 +452,7 @@ func _old_way(horse_: bool) -> Array[Vector2]:
 ## The places to go by from one end of the valley to another: the pack path, and the old way into the wood.
 func journey(from: Vector2, to: Vector2, horse_ := false) -> Array[Vector2]:
 	var out: Array[Vector2] = []
-	if from.distance_to(to) > 25.0:
+	if from.distance_to(to) > 25.0 and not land.beyond:
 		var old := _old_way(horse_)
 		var pack := _line("pack")
 		var wood := _at(WOOD)
@@ -432,6 +497,11 @@ func _follow_you(dt: float) -> void:
 	if _led():
 		led_up = true
 		if bound_for >= 0:
+			_arrived(-1)
+		return
+	if _bram_called_away():                   # she waits where she is
+		if bound_for >= 0:
+			h.goal = Vector3.INF
 			_arrived(-1)
 		return
 	if led_up:                                # from where he left her, off the way and to her place
@@ -768,6 +838,18 @@ func _down_tools(i: int) -> void:
 func _waiting(i: int, dt: float) -> void:
 	var c := lads[i]
 	var lad: Node3D = c.who
+	if _mowing(lad):
+		if not c.mowed:
+			_down_tools(i)
+			c.merge({mowed = true, gone = false, away = false}, true)
+			lad.visible = true
+		return
+	if c.mowed:                           # the hay is in: to the jam in hand, not to where he stood four days ago
+		c.mowed = false
+		lad.speed = 2.1
+		lad.wade = not c.paid and not _running(c.yard)
+		var to := _stream_spot(c.yard, i) if lad.wade else _clear(c.yard, i)
+		_send(lad, journey(_flat(lad.position), to))
 	if c.gone:
 		_going_home(i)
 		return
