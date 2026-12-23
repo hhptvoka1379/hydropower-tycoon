@@ -181,6 +181,7 @@ func _bake() -> void:
 func _each_row(work: Callable) -> void:
 	_rows.clear()
 	_rows.resize(D)
+	work.call(0)      # untyped sums settle their types on first use, and Godot crashes if threads race to do it
 	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(work, D, -1, true))
 
 func _lie_row(j: int) -> void:
@@ -1238,7 +1239,7 @@ func _sow(key: Vector2i, level: int, box: Array) -> void:
 		if d < 5.5 or (d < 9.0 and y - fall(z) < -0.72):
 			continue
 		if (wet and d < 14.0 and n > -0.32 and not trodden) or (land_ in [BOG, WITHY] and luck < 0.42):
-			if absf(z - layout.jam[1]) < 4.0 and d < 9.0:
+			if absf(z - _site) < 4.0 and d < 9.0:
 				continue
 			kind = 2
 			size = (0.75 + tall * 0.95) * (0.62 if land_ == BOG else 1.0)
