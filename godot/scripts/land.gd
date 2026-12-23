@@ -200,16 +200,23 @@ static func _ring(points: Array) -> PackedVector2Array:
 		out.append(Vector2(p[0], p[1]))
 	return out
 
+## Woods, bogs and grass wander across their drawn edges by a few metres; fields and yards keep to theirs.
+func _stray(a: Dictionary, x: float, z: float) -> Vector2:
+	if a.kind in ["barley", "wheat", "fallow", "yard", "orchard"]:
+		return Vector2(x, z)
+	return Vector2(x + 14.0 * noise.get_noise_2d(x * 0.9, z * 0.9 + 900.0), z + 14.0 * noise.get_noise_2d(x * 0.9 + 900.0, z * 0.9))
+
 func _stamp_area(a: Dictionary) -> void:
 	var ring := _ring(a.points)
 	var kind: int = COVER[a.kind]
 	var box := Rect2(ring[0], Vector2.ZERO)
 	for p in ring:
 		box = box.expand(p)
+	box = box.grow(8.0)
 	var along := (ring[1] - ring[0]).normalized()
 	for z in range(int(box.position.y), int(box.end.y) + 1):
 		for x in range(int(box.position.x), int(box.end.x) + 1):
-			var p := Vector2(x, z)
+			var p := _stray(a, x, z)
 			if not Geometry2D.is_point_in_polygon(p, ring):
 				continue
 			var k := (z - Z0) * W + x - X0
@@ -356,6 +363,7 @@ func _paint_row(j: int) -> void:
 		match kind:
 			BOG, WITHY: mud = maxf(mud, 0.36 + n * 0.5 + (0.4 if y < -0.12 else 0.0))
 			DRY: mud = maxf(mud, 0.16 + n * 0.35 + (0.5 if y < -0.05 else 0.0))
+			MEADOW: mud = maxf(mud, 0.6 * smoothstep(0.0, -0.15, y))
 			WOOD: mud = maxf(mud, 0.24 + n * 0.5)
 			YARD: soil = 0.3 + n * 0.6
 			BARLEY: soil = 0.62 + n * 0.25
@@ -636,12 +644,13 @@ func _wood(a: Dictionary, r: RandomNumberGenerator) -> void:
 	var box := Rect2(ring[0], Vector2.ZERO)
 	for p in ring:
 		box = box.expand(p)
+	box = box.grow(8.0)
 	var gap: float = {oakwood = 6.6, deepwood = 5.6, alders = 5.0, withies = 2.5, orchard = 6.5}[a.kind]
 	var loose := 0.12 if a.kind in ["orchard", "withies"] else 0.42
 	for j in int(box.size.y / gap):
 		for i in int(box.size.x / gap):
 			var p := box.position + Vector2(i + 0.5 + r.randf_range(-loose, loose), j + 0.5 + r.randf_range(-loose, loose)) * gap
-			if not Geometry2D.is_point_in_polygon(p, ring) or absf(p.x - cx(p.y)) < 10.0 or not _free(p.x, p.y, 1.5 if gap > 3.0 else 0.8):
+			if not Geometry2D.is_point_in_polygon(_stray(a, p.x, p.y), ring) or absf(p.x - cx(p.y)) < 10.0 or not _free(p.x, p.y, 1.5 if gap > 3.0 else 0.8):
 				continue
 			var kind: String = {oakwood = _wild(["oak", "oak", "ash", "elm", "withy", "thorn"], r), deepwood = _wild(["oak", "elm", "ash", "alder", "withy", "withy", "thorn"], r), alders = _wild(["alder", "alder", "withy"], r), withies = "withy", orchard = "apple"}[a.kind]
 			_tree_at(kind, p.x, p.y, 0.8 if a.kind == "withies" else 1.0, r)
