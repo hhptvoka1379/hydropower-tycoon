@@ -322,7 +322,7 @@ func _loose(body: RigidBody3D) -> void:
 		hands.use()
 		sound.knock.pitch_scale = 0.7
 		sound.knock.play()
-		drift.shove(body, -Vector3(sin(yaw), 0, cos(yaw)) * Haul.pry(drift.kg(body), drift.afloat(body)), 0.8)
+		drift.shove(body, _across(body) * Haul.pry(drift.kg(body), drift.afloat(body)), 0.8)
 	elif heavy:                # it rocks and settles back
 		sound.knock.pitch_scale = 0.5
 		sound.knock.play()
@@ -333,6 +333,13 @@ func _loose(body: RigidBody3D) -> void:
 		held = drift.hold(body, hit_at, _hand_at)
 		player.add_collision_exception_with(body)
 		_drop_sight()
+
+## A lever rolls a log sideways, or slides it end on, whichever is nearer to the way you face.
+func _across(body: RigidBody3D) -> Vector3:
+	var face := -Vector3(sin(yaw), 0, cos(yaw))
+	var along := body.global_basis.y.slide(Vector3.UP).normalized()
+	var way := along if absf(along.dot(face)) > 0.7 else along.cross(Vector3.UP)
+	return way * signf(way.dot(face))
 
 ## You drag it at your right side, the rest trailing behind.
 func _hand_at() -> Vector3:

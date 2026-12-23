@@ -6,8 +6,9 @@ const Haul := preload("res://logic/haul.gd")
 const HORSE_COST := 8
 const LAD_COST := 3
 const TRACE := 3.2           # the shortest rope between her and the load
-const LANE := 11.0           # she works along the path, this far east of the stream
-const CLEAR := [Vector2(7.4, 8.8), Vector2(8.5, 9.6)]
+const LANE := -1.2           # she pulls straight up from the jam along this line, past the pile
+const PATH := 11.0           # and comes by the path from further down, this far east of the stream
+const CLEAR := [Vector2(9.2, 9.2), Vector2(9.8, 10.2)]
 
 var m: Node3D
 var place: Node3D
@@ -22,6 +23,7 @@ var grip := {}
 var pulling := false
 var reach := 0.0
 var route: Array[Vector2] = []
+var up_next := false         # still drawing it out of the stream, with the path to follow
 var hauled := 0
 var lads := [{}, {}]         # paid, asked, work, job, on, busy
 
@@ -93,11 +95,13 @@ func tie(id: String, body: RigidBody3D) -> void:
 		cargo = body
 		bram.say("That’s a good hitch. Now mind those lads.")
 		var p := _load_at()
-		var z := clampf(p.z, -1.5, 34.0)
-		if p.x > land.cx(p.z) + 7.0:          # on the bank already: she goes in front of it
-			z += _way() * 5.0
-		place.horse.go(land.cx(z) + LANE - 1.0, z)
-		bram.go(land.cx(z) + LANE + 0.8, z + 1.2)
+		var far := p.z > 12.0
+		var to := Vector2(11.4, LANE)
+		if far:
+			var z := clampf(p.z if p.x < land.cx(p.z) + 7.0 else p.z - 6.0, 16.0, 30.0)
+			to = Vector2(land.cx(z) + PATH, z)
+		place.horse.go(to.x, to.y)
+		bram.go(to.x + 1.4, to.y - 1.3)
 
 func _untie() -> void:
 	if grip:
@@ -107,11 +111,9 @@ func _untie() -> void:
 	pulling = false
 	in_jam = ""
 	cargo = null
+	reach = 0.0
+	up_next = false
 	route.clear()
-
-## Up the path or down it, to bring the load alongside the pile.
-func _way() -> float:
-	return 1.0 if _load_at().z <= place.pile_at.z else -1.0
 
 func _load_at() -> Vector3:
 	if in_jam:
@@ -167,12 +169,11 @@ func _horse(dt: float) -> void:
 			_set_out()
 		elif route.is_empty():
 			place.bram.say("That’s as far as she can fetch it.")
-			reach = 0.0
 			_untie()
 			return
 		var to: Vector2 = route.pop_front()
 		h.go(to.x, to.y)
-		place.bram.go(to.x - 1.3, to.y + 0.6)
+		place.bram.go(to.x + 1.4, to.y - 1.3)
 	elif not pulling:
 		reach = 0.0
 	if reach > 0.0:
@@ -190,6 +191,10 @@ func _horse(dt: float) -> void:
 			if ashore:
 				reach = move_toward(reach, TRACE, dt * 0.7)
 			grip.reach = reach
+			if ashore and up_next:
+				up_next = false
+				h.goal = Vector3.INF
+				_up_the_path()
 			if drift.slips(cargo):
 				var was := cargo
 				_untie()
@@ -198,7 +203,7 @@ func _horse(dt: float) -> void:
 				h.goal = Vector3.INF
 				place.bram.say("There it goes! All anyhow, that was. Lay them side by side, ends even.")
 				return
-			if ashore and place.by_pile(cargo):
+			if ashore and place.by_pile(cargo, 2.4):
 				var was := cargo
 				_untie()
 				hauled += 1
@@ -210,12 +215,23 @@ func _horse(dt: float) -> void:
 
 func _set_out() -> void:
 	reach = maxf(TRACE, _knot().distance_to(back()))
-	var s := _way()
-	var z: float = place.horse.position.z
-	var last: float = place.pile_at.z + s * 16.0
-	while (last - z) * s > 0.0:
-		z += s * 4.0
-		route.append(Vector2(land.cx(z) + LANE, z))
+	var p := _load_at()
+	if p.z <= 12.0:
+		route.assign([Vector2(32.0, LANE)])
+	elif p.x < land.cx(p.z) + 7.0:
+		up_next = true
+		route.assign([Vector2(place.horse.position.x + 18.0, place.horse.position.z)])
+	else:
+		_up_the_path()
+
+func _up_the_path() -> void:
+	route.clear()
+	var z: float = place.horse.position.z - 3.0
+	while z > LANE + 2.0:
+		route.append(Vector2(land.cx(z) + PATH, z))
+		z -= 4.0
+	route.append(Vector2(11.4, LANE))
+	route.append(Vector2(32.0, LANE))
 
 # ---- the lads ----
 
@@ -313,14 +329,14 @@ func _labour(i: int, dt: float) -> void:
 				drift.hold(c.on, end, func() -> Vector3: return lad.position + Vector3(0, 0.75, 0) - Vector3(sin(lad.rotation.y), 0, cos(lad.rotation.y)) * 0.1 + Vector3(cos(lad.rotation.y), 0, -sin(lad.rotation.y)) * 0.35)
 				c.job = "home"
 				lad.speed = 1.4
-				lad.go(place.pile_at.x - 1.9, place.pile_at.z)
+				lad.go(place.pile_at.x - 2.6, place.pile_at.z - 2.4)
 			elif c.busy > 0.7 or not lad.moving():
 				c.busy = 0.0
 				lad.go(end.x, end.z)
 		"home":
-			if place.by_pile(c.on) or not lad.moving():
+			if place.by_pile(c.on, 2.4) or not lad.moving():
 				var was: RigidBody3D = c.on
 				drift.let_go(was)
 				c.on = null
-				if place.by_pile(was):
+				if place.by_pile(was, 2.4):
 					m.bring_in(was, "hand")

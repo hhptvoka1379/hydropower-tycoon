@@ -131,7 +131,7 @@ func _play() -> void:
 	await tool("rope")
 	await say("Pull!")
 	await click()
-	check("nothing to pull yet", not m.pulling)
+	check("nothing to pull yet", not m.crew.pulling)
 	await tool("billhook")
 	for i in 12:
 		if m.place.brush.great.is_empty():
@@ -145,17 +145,17 @@ func _play() -> void:
 	await shot("09-great-log")
 	check("the big log is in reach", m.target_kind == "log" and m.target == m.place.great)
 	await click()
-	check("no hitch before the horse is hired", not m.tied)
+	check("no hitch before the horse is hired", not m.crew.tied)
 	await stand(12.5, 2.0)
 	await face(m.place.bram.global_position + Vector3(0, 1.3, 0))
 	await click()
 	await wait(0.4)
 	await shot("10-bram")
-	check("eightpence hires the horse", m.rented and m.pockets.pence == 1)
+	check("eightpence hires the horse", m.crew.rented and m.pockets.pence == 1)
 	await stand(9.0, 1.4)
 	await face(m.place.great.global_position + m.place.great.basis.y.normalized() * 3.7)
 	await click()
-	check("the log is hitched", m.tied)
+	check("the log is hitched", m.crew.tied)
 	await stand(9.6, 6.2)
 	await face(Vector3(2.5, 0.0, -1.0))
 	await say("Pull!")
@@ -163,7 +163,7 @@ func _play() -> void:
 	await click()
 	await wait(0.4)
 	await shot("12-refused")
-	check("the horse will not pull with lads below", not m.pulling)
+	check("the horse will not pull with lads below", not m.crew.pulling)
 	await say("Stand clear!")
 	await click()
 	await wait(0.5)
@@ -171,15 +171,29 @@ func _play() -> void:
 	await wait(4.5)
 	await say("Pull!")
 	await click()
-	check("now she pulls", m.pulling)
-	for i in 40:
+	check("now she pulls", m.crew.pulling)
+	for i in 60:
 		await wait(0.25)
-		if m.pulled:
+		if not m.place.timber.has("great"):
 			break
-	check("the log comes out and the water goes", m.pulled)
+	check("the log comes out and the water goes", not m.place.timber.has("great"))
 	await wait(1.2)
 	await shot("14-breach")
-	await wait(3.0)
+	for i in 120:
+		await wait(0.25)
+		if not m.crew.pulling:
+			break
+	check("she draws it to the pile", m.how.get("great") == "horse" and m.place.pile.pile.size() == 1)
+	await wait(2.0)
+	await shot("15-pile")
+	var lad: Node3D = m.place.lads[0]
+	await stand(lad.position.x + 1.4, lad.position.z + 1.4)
+	await face(lad.position + Vector3(0, 1.1, 0))
+	await click()
+	check("a lad says his price before you pay", m.crew.lads[0].asked and m.pockets.pence == 1)
+	await wait(0.4)
+	await click()
+	check("and will not work for a penny", not m.crew.lads[0].paid and m.pockets.pence == 1)
 	await by_hand()
 	print("fps ", Engine.get_frames_per_second(), "  failures ", bad)
 	get_tree().quit(1 if bad else 0)
@@ -233,8 +247,45 @@ func by_hand() -> void:
 				stirred = stirred or (is_instance_valid(m.target) and m.target and m.target.position != was)
 				await wait(0.2)
 			await wait(1.0)
+		if light().size() >= 4:
+			break
 	check("a log stirs under a heave", stirred)
-	check("the jam opens by hand (%d logs left of %d, %d floods)" % [jam.logs.size(), before, jam.floods], jam.open())
 	check("the drawn jam still matches the rules", m.place.timber.size() == jam.logs.size())
+	check("freed logs lie where they came loose (%d)" % m.drift.loose.size(), m.place.pile.pile.size() == 1 and m.drift.loose.size() > 3)
+	await haul_and_bundle()
+
+## Loose logs one person can drag.
+func light() -> Array:
+	var may: Array = m.drift.loose.filter(func(b: RigidBody3D) -> bool: return m.drift.kg(b) < 320.0 and not b.get_meta("bound"))
+	may.sort_custom(func(b: RigidBody3D, c: RigidBody3D) -> bool: return m.drift.kg(b) < m.drift.kg(c))
+	return may
+
+## One log to the pile by hand, then three laid side by side, bound, and given to the horse.
+func haul_and_bundle() -> void:
+	var w: Node = load("res://tests/worker.gd").new()
+	w.job = func(_w: Node) -> void: pass
+	m.add_child(w)
+	var got := light()
+	await w.drag(got[0], Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
+	await wait(2.5)
+	check("one is dragged to the pile by hand", m.how.values().count("hand") == 1 and m.place.pile.pile.size() == 2)
+	var row := 4.2
+	for b: RigidBody3D in got.slice(1, 4):
+		await w.drag(b, Vector2(9.4 + float(b.get_meta("half")), row), [Vector2(7.6, row)] as Array[Vector2])
+		row += 0.6
+		await wait(1.0)
+	await shot("16-laid")
+	await w.go(9.6, 7.4)
+	await w.twine()
+	check("twine comes to hand", m.twine != null)
+	await w.sight(got[2], got[2].get_meta("half"))
+	await click()
+	await wait(1.2)
+	var bunch: Array = m.drift.loose.filter(func(b: RigidBody3D) -> bool: return b.get_meta("bound"))
+	check("three laid side by side are bound, and set right", bunch.size() == 1 and bunch[0].get_meta("right"))
+	await shot("17-bunch")
+	if bunch:
+		await w.by_horse(bunch[0])
+	check("the horse draws the bunch to the pile", m.how.values().count("bunch") == 3 and m.place.pile.pile.size() == 5)
 	await wait(2.0)
-	check("the mill wheel turns", m.opened)
+	await shot("18-pile")

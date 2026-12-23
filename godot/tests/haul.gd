@@ -105,7 +105,7 @@ func _small(w: Node) -> void:
 	await w.wait(4.0)
 	var t: float = m.played
 	var kg: float = light.get_meta("kg")
-	ok = await w.drag(light, Vector2(m.place.pile_at.x - 2.2, m.place.pile_at.z - 1.0))
+	ok = await w.drag(light, Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
 	await w.wait(2.5)
 	check("one you can drag goes to the pile (%.0f kg in %.0f s)" % [kg, m.played - t], ok and m.place.pile.pile.size() == 1)
 
@@ -118,11 +118,11 @@ func _bound(w: Node, turns: Array) -> Array:
 		b.remove_meta("shove")
 		b.linear_velocity = Vector3.ZERO
 		var way := Vector3(cos(turns[i]), 0, sin(turns[i]))
-		var at := Vector3(m.land.cx(4.0) + 8.8, 0.5, 3.4 + i * 0.5)
+		var at := Vector3(9.6, 0.5, 4.6 + i * 0.5)
 		b.global_transform = Transform3D(Basis(way.cross(Vector3.UP), way, Vector3.UP), at)
 		logs.append(b)
 	await w.wait(2.5)
-	await w.go(9.6, 6.6)
+	await w.go(9.6, 8.0)
 	await w.twine()
 	var out: bool = m.twine != null
 	await w.sight(logs[1], 1.0)

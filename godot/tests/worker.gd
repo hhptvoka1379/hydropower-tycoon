@@ -1,6 +1,7 @@
 extends "res://tests/tour.gd"
 ## A pair of hands for the checks: walks, looks, clicks and shouts with real keys, at a person's speed.
 
+const LANE := 0.2
 const BEAT := 0.9            # between one heave and the next
 const LOOK := 0.5            # to turn and find what you want
 
@@ -135,8 +136,8 @@ func work_free(p: Dictionary) -> RigidBody3D:
 		await wait(1.5)         # watch what it does
 	return got
 
-## Take hold of the end nearer the bank and bring it to `to`.
-func drag(body: RigidBody3D, to: Vector2) -> bool:
+## Take hold of the end nearer the bank and bring it to `to`, by way of `via`.
+func drag(body: RigidBody3D, to: Vector2, via: Array[Vector2] = []) -> bool:
 	var from: float = m.played
 	for i in 3:
 		if not is_instance_valid(body):
@@ -152,7 +153,11 @@ func drag(body: RigidBody3D, to: Vector2) -> bool:
 			await click()
 		tell("drag %.0f kg, held %s, at %s, me %s, target %s" % [drift.kg(body), not m.held.is_empty(), body.global_position.snappedf(0.1), m.pos.snappedf(0.1), m.target_kind])
 		if m.held and m.held.body == body:
-			await go(to.x, to.y, 0.7)
+			for v in via:
+				await go(v.x, v.y, 0.7)
+			if to.x > 10.0 and m.pos.z < 8.0 and not via:
+				await go(8.6, LANE, 0.7)          # up the bank by the way the horse goes
+			await go(to.x, to.y, 0.3 if via else 0.7)
 			var ok: bool = m.held and m.held.body == body
 			tell("brought to %s, still held %s" % [body.global_position.snappedf(0.1) if is_instance_valid(body) else Vector3.ZERO, ok])
 			if m.held:
@@ -170,7 +175,7 @@ func pry(body: RigidBody3D) -> bool:
 	while is_instance_valid(body) and drift.in_stream(body, m.RUNNING) and heaves < 150:
 		var p := body.global_position
 		var side := 1.0 if p.x > m.land.cx(p.z) - 1.0 else -1.0
-		await go(p.x - side * 1.4, p.z, 0.6)
+		await go(p.x - side * 1.4, p.z, 0.3)
 		await have("lever")
 		var last := heaves
 		for i in 14:
@@ -178,8 +183,8 @@ func pry(body: RigidBody3D) -> bool:
 				break
 			if m.target != body and not await sight(body, body.get_meta("half")):
 				break
-			m.yaw = -side * PI * 0.5 + clampf(wrapf(m.yaw + side * PI * 0.5, -PI, PI), -0.5, 0.5)
-			await get_tree().physics_frame
+			if Haul.pace(drift.kg(body), drift.afloat(body)) > 0.0:
+				return false
 			await click()
 			heaves += 1
 			await wait(BEAT)
@@ -228,7 +233,10 @@ func by_horse(body: RigidBody3D) -> bool:
 	await go(7.5, clampf(m.pos.z, 4.0, 12.0), 0.8)
 	if place.lads.any(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) < -0.3):
 		await shout_out("Stand clear!")
-		await wait(4.0)
+		for i in 20:
+			if place.lads.all(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) > -0.3):
+				break
+			await wait(0.5)
 	await shout_out("Pull!")
 	var t := 0.0
 	while m.crew.pulling and t < 90.0:
@@ -241,13 +249,18 @@ func by_horse(body: RigidBody3D) -> bool:
 ## See to one loose log the way a sensible person would.
 func deal(body: RigidBody3D) -> void:
 	if Haul.pace(drift.kg(body)) > 0.0:
-		if not await drag(body, Vector2(place.pile_at.x - 2.4, place.pile_at.z - 1.0)):
+		if not await drag(body, Vector2(place.pile_at.x - 1.8, place.pile_at.z - 2.4)):
 			tell("lost hold of %.0f kg" % (drift.kg(body) if is_instance_valid(body) else 0.0))
 	elif m.crew.rented:
 		await by_horse(body)
+	elif Haul.pace(drift.kg(body), drift.afloat(body)) > 0.0:      # tow it to the nearer bank while it floats
+		var p := body.global_position
+		var c: float = m.land.cx(p.z)
+		var z := minf(p.z, 29.0) if p.x < c else p.z
+		await drag(body, Vector2(m.land.cx(z) + (9.6 if p.x > c else -9.6), z))
 	else:
 		await pry(body)
-	tell("dealt with one: %d on the pile, %d loose in the stream, %d in the jam" % [place.pile.pile.size(), loose_in_stream().size(), place.jam.logs.size()])
+	tell("dealt with one: %d on the pile, %d in the jam, loose in the stream %s" % [place.pile.pile.size(), place.jam.logs.size(), loose_in_stream().map(func(b: RigidBody3D) -> String: return "%.0f kg %s afloat %.1f" % [drift.kg(b), b.global_position.snappedf(0.1), drift.afloat(b)])])
 
 ## The whole job: drain it first, then from the top down, clearing each log before the next.
 func whole(hire: bool) -> void:

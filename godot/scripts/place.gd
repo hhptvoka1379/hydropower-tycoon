@@ -195,31 +195,32 @@ func _settle(n: Node3D, was: Array, p: Dictionary) -> void:
 		var t := clampf((c.position - was[0]).dot(was[1] - was[0]) / (was[1] - was[0]).length_squared(), 0.0, 1.0)
 		create_tween().tween_property(c, "position", a.lerp(b, t) + Vector3(0, p.r * 0.8, 0.12), 0.4)
 
-## Two poles on the bank show where the timber is to lie, and keep it off the wet.
+## Two poles on the bank show where the timber is to lie, and keep it off the wet. The logs point at the
+## stream, so whatever is drawn straight up from the jam comes in alongside.
 func _bearers() -> void:
-	pile_at = Vector3(land.cx(5.2) + 14.3, 0, 5.2)
-	for z: float in [-BEARER, BEARER]:
+	pile_at = Vector3(16.0, 0, 2.6)
+	for x: float in [-BEARER, BEARER]:
 		var ends := []
-		for x: float in [-pile.wide, pile.wide]:
+		for z: float in [-pile.wide, pile.wide]:
 			ends.append(Vector3(pile_at.x + x, land.height(pile_at.x + x, pile_at.z + z) + 0.05, pile_at.z + z))
-		_log(ends[0], ends[1], 0.1, "stack", 90 + int(z))
+		_log(ends[0], ends[1], 0.1, "stack", 90 + int(x))
 
 ## Where a log comes to lie on the pile: across the two poles, on whatever is there already.
 func _berth(long: float, r: float, nudge: float) -> Array:
 	var at := pile.stack(r)
 	var ends := []
-	for z: float in [nudge - long * 0.5, nudge + long * 0.5]:
+	for x: float in [nudge - long * 0.5, nudge + long * 0.5]:
 		var y := []
 		for q: float in [-BEARER, BEARER]:
-			y.append(lerpf(land.height(pile_at.x - pile.wide, pile_at.z + q), land.height(pile_at.x + pile.wide, pile_at.z + q), inverse_lerp(-pile.wide, pile.wide, at.x)) + 0.15)
-		ends.append(Vector3(pile_at.x + at.x, lerpf(y[0], y[1], inverse_lerp(-BEARER, BEARER, z)) + at.y, pile_at.z + z))
+			y.append(lerpf(land.height(pile_at.x + q, pile_at.z - pile.wide), land.height(pile_at.x + q, pile_at.z + pile.wide), inverse_lerp(-pile.wide, pile.wide, at.x)) + 0.15)
+		ends.append(Vector3(pile_at.x + x, lerpf(y[0], y[1], inverse_lerp(-BEARER, BEARER, x)) + at.y, pile_at.z + at.x))
 	return ends
 
 ## Either end or the middle near enough to the pile to be rolled on to it.
-func by_pile(body: RigidBody3D) -> bool:
+func by_pile(body: RigidBody3D, slack := 1.6) -> bool:
 	return [-0.9, 0.0, 0.9].any(func(t: float) -> bool:
 		var p: Vector3 = body.position + body.basis.y * float(body.get_meta("half")) * t
-		return absf(p.x - pile_at.x) < pile.wide + 1.6 and absf(p.z - pile_at.z) < 4.2)
+		return absf(p.z - pile_at.z) < pile.wide + slack and absf(p.x - pile_at.x) < 3.6)
 
 ## Your timber is rolled on to the pile, one log at a time.
 func lay_up(body: RigidBody3D) -> void:
@@ -233,7 +234,7 @@ func _stack(n: Node3D, was: Array, wait: float) -> void:
 	var long: float = was[0].distance_to(was[1])
 	var to := _berth(long, was[2], randf_range(-0.25, 0.25))
 	n.reparent(self)
-	if was[1].z < was[0].z:
+	if was[1].x < was[0].x:
 		to.reverse()
 	var tw := n.create_tween()
 	tw.tween_interval(wait)
