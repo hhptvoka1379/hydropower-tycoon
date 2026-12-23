@@ -5,6 +5,8 @@ extends Node3D
 ## village is a handful of draw calls. solid.gd makes the same meshes solid.
 
 const Shape := preload("res://scripts/shape.gd")
+const Timber := preload("res://scripts/timber.gd")
+const Pockets := preload("res://scripts/pockets.gd")
 const STONE := Color(0.62, 0.58, 0.49)
 const THATCH := Color(0.62, 0.51, 0.33)
 const LIME := Color(0.87, 0.82, 0.7)
@@ -15,6 +17,7 @@ const DARK := Color(0.07, 0.06, 0.055)
 
 var land: Node3D
 var satchel: Node3D        # the one hanging on the stall
+var litter: Node3D         # what fell in at the cottage; cottage.gd clears it once the roof is whole
 var mill_wheel: Node3D     # main.gd turns it once the stream runs
 
 ## Gathers faces by what they are made of, then hands back one mesh.
@@ -187,6 +190,18 @@ class Kit:
 		return m
 
 func _ready() -> void:
+	if land.beyond:       # over the hill there is no mill, cottage or stall: far.gd builds what stands there instead
+		mill_wheel = Node3D.new()
+		mill_wheel.position.y = -50.0
+		add_child(mill_wheel)
+		satchel = Node3D.new()
+		add_child(satchel)
+		_church(land.spot("church"))
+		_village()
+		_barn(land.spot("barn"))
+		_fold(land.spot("sheepfold"))
+		_small_things()
+		return
 	_mill()
 	_cottage()
 	_church(land.spot("church"))
@@ -194,6 +209,9 @@ func _ready() -> void:
 	_barn(land.spot("barn"))
 	_fold(land.spot("sheepfold"))
 	_small_things()
+	_wayside()
+	for f: Array in land.layout.get("fallen", []):
+		_fallen(Vector2(f[0], f[1]), Vector2(f[2], f[3]))
 	_stall(land.spot("stall"))
 
 func _raise(k: Kit) -> void:
@@ -483,9 +501,13 @@ func _cottage() -> void:
 	_house(k, 5.2, 7.4, 2.45, "timber", 2.65, 1.9, [[-1, 1], [-1, 2], [1, 2]], true)
 	for i in 5:           # what is left of the rafters, and what fell
 		k.beam(OAK, Vector3(-2.95, 2.5, -3.0 + i * 0.62), Vector3(0, 5.5, -3.0 + i * 0.62), 0.09, 0.09)
-	k.beam(OAK, Vector3(-2.2, 0.1, -2.4), Vector3(0.6, 1.5, -1.2), 0.1, 0.1)
-	k.beam(OAK, Vector3(-1.0, 0.1, -0.6), Vector3(1.6, 0.35, -2.6), 0.1, 0.1)
-	k.box("thatch", THATCH.darkened(0.35), Vector3(1.7, 0.4, 1.5), Vector3(-0.8, 0.2, -1.9), Vector3(8, 25, 12))
+	var fell := _kit(8)
+	_stand(fell, p, -0.5, 0.05)
+	fell.beam(OAK, Vector3(-2.2, 0.1, -2.4), Vector3(0.6, 1.5, -1.2), 0.1, 0.1)
+	fell.beam(OAK, Vector3(-1.0, 0.1, -0.6), Vector3(1.6, 0.35, -2.6), 0.1, 0.1)
+	fell.box("thatch", THATCH.darkened(0.35), Vector3(1.7, 0.4, 1.5), Vector3(-0.8, 0.2, -1.9), Vector3(8, 25, 12))
+	_raise(fell)
+	litter = get_child(-1)
 	k.box("stone", STONE.darkened(0.45), Vector3(1.3, 0.12, 0.7), Vector3(0, 0.12, 3.2))
 	k.box("wood", GREY, Vector3(1.3, 0.06, 0.7), Vector3(1.3, 0.72, 0.6), Vector3(0, 12, 0))
 	for q: Vector2 in [Vector2(0.8, 0.4), Vector2(1.85, 0.25), Vector2(0.8, 0.9), Vector2(1.85, 0.9)]:
@@ -626,10 +648,10 @@ func _village() -> void:
 	k.beam(THATCH, g + Vector3(0.1, 1.3, 0), g + Vector3(0.1, 0.75, 0), 0.03, 0.03)
 	k.drum("wood", GREY, g + Vector3(0.1, 0.5, 0), g + Vector3(0.1, 0.78, 0), 0.13, 0.17, 8)
 	k.drum("lime", DARK, g + Vector3(0, 0.5, 0), g + Vector3(0, 0.52, 0), 0.6, 0.6, 8)
-	for q: Vector2 in [Vector2(146, 200), Vector2(151, 205), Vector2(240, 208)]:
-		_rick(k, _ground(q.x, q.y))
-	var bench := _ground(191, 218)
-	_bench(k, bench, Vector3.RIGHT)
+	if not land.beyond:
+		for q: Vector2 in [Vector2(146, 200), Vector2(151, 205), Vector2(240, 208)]:
+			_rick(k, _ground(q.x, q.y))
+		_bench(k, _ground(191, 218), Vector3.RIGHT)
 	_raise(k)
 
 ## Came down some winter past. Two of its frames still stand.
@@ -713,19 +735,168 @@ func _small_things() -> void:
 		k.drum("wood", GREY, a + Vector3(0, 0.2, 0), e + Vector3(0, 0.2, 0), 0.25, 0.22, 9)
 	# the road over the hill, shut at the parish bound
 	var g_: Vector2 = land.spot("gate")
-	var out := Vector2(23, -6).normalized()            # which way the road runs there
-	var over := Vector2(-out.y, out.x)
-	k.at = Transform3D(Basis(Vector3.UP, atan2(-over.y, over.x)), _ground(g_.x, g_.y))
-	for x in [-2.0, 2.0]:
-		k.beam(OAK, Vector3(x, -0.5, 0), Vector3(x, 1.65, 0), 0.24, 0.24)
-	for y in [0.3, 0.55, 0.8, 1.05, 1.3]:
-		k.beam(GREY, Vector3(-1.95, y, 0), Vector3(1.95, y, 0), 0.05, 0.11)
-	k.beam(GREY, Vector3(-1.9, 0.3, 0.05), Vector3(1.9, 1.3, 0.05), 0.04, 0.1)
-	k.beam(GREY, Vector3(1.9, 0.25, 0), Vector3(1.9, 1.4, 0), 0.08, 0.1)
-	k.at = Transform3D.IDENTITY
+	var way: Array = land.layout.get("gate_way", [23, -6])
+	var out := Vector2(way[0], way[1]).normalized()    # which way the road runs there
+	var over := Vector2(-out.y, out.x)                 # the gate itself is far.gd's, so that it can open
 	for s_ in [-1.0, 1.0]:
 		_fence(k, [g_ + over * s_ * 2.2, g_ + over * s_ * 9.0 + out * 0.8, g_ + over * s_ * 17.0], "wall")
 	_raise(k)
+
+## A tree the storm laid from bank to bank, roots first. You climb over it at the bank and timber floats under,
+## but there is no way past it for a horse.
+func _fallen(a: Vector2, b: Vector2) -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = int(a.y)
+	var foot := _ground(a.x, a.y) + Vector3(0, 0.35, 0)
+	var tip := _ground(b.x, b.y) + Vector3(0, 0.25, 0)
+	add_child(Timber.log_between(foot, tip, 0.33, int(-a.y), "alder root"))
+	var dir := (tip - foot).normalized()
+	for i in 9:                # what is left of its boughs, none of them hanging in the stream
+		var t := r.randf_range(0.42, 0.97)
+		var from := foot.lerp(tip, t)
+		var out := (dir * r.randf_range(0.5, 1.2) + dir.cross(Vector3.UP).normalized() * r.randf_range(0.3, 1.1) * (1.0 if i % 2 else -1.0) + Vector3(0, r.randf_range(0.25, 1.1), 0)).normalized()
+		add_child(Timber.log_between(from, from + out * r.randf_range(1.3, 3.4) * (1.2 - t * 0.5), r.randf_range(0.05, 0.1), i + int(-a.y), "alder snapped"))
+
+## Three things to stop for on the long bends. Nobody says anything about them.
+func _wayside() -> void:
+	var at: Dictionary = land.layout.get("wayside", {})
+	if at.is_empty():
+		return
+	# a dead tree by the bog, and a heron that thinks it is his
+	var p := _ground(at.heron[0], at.heron[1])
+	var boughs := []
+	var i := MeshInstance3D.new()
+	i.mesh = land.dead_tree(6.5, 0.3, 4, boughs)
+	i.material_override = land.plain()
+	i.position = p
+	add_child(i)
+	# he has the end of a low bough, well out from the rest
+	var out := func(q: Vector3) -> float: return Vector2(q.x, q.z).length() - q.x * 0.4 - absf(q.y - 4.0) * 0.6
+	var perch: Vector3 = boughs.reduce(func(a: Vector3, b: Vector3) -> Vector3: return b if out.call(b) > out.call(a) else a)
+	add_child(Timber.log_between(_ground(p.x + 1.9, p.z + 1.6) + Vector3(0, 0.08, 0), _ground(p.x + 4.4, p.z + 0.2) + Vector3(0, 0.1, 0), 0.12, 13, "drift snapped"))
+	var bird := Heron.new()
+	bird.perches = [p + perch + Vector3(0, 0.02, 0), _ground(p.x + 24.0, p.z + 6.0), _ground(p.x + 34.0, p.z - 15.0)]
+	add_child(bird)
+	# the stone at the parish bound, with the mark they cut in it, and what somebody small has left on top
+	var k := _kit(61)
+	var grey := STONE.darkened(0.12)
+	_stand(k, Vector2(at.bound[0], at.bound[1]), 0.35)
+	k.at *= Transform3D(Basis.from_euler(Vector3(0.06, 0, 0.08)), Vector3.ZERO)
+	var ring := func(y: float, x: float, z: float, lift: float) -> Array:
+		return [Vector3(-x, y, -z), Vector3(x, y - lift * 0.4, -z * 0.94), Vector3(x * 0.9, y + lift * 0.5, z), Vector3(-x * 1.05, y + lift, z * 0.95)]
+	var rings := [ring.call(-0.4, 0.2, 0.37, 0.0), ring.call(0.45, 0.185, 0.35, 0.05), ring.call(0.98, 0.15, 0.31, 0.12), ring.call(1.12, 0.1, 0.22, 0.09)]
+	for j in 3:
+		for q in 4:
+			var a: Vector3 = rings[j][q]
+			var b: Vector3 = rings[j][(q + 1) % 4]
+			k.face("lime", grey.darkened(0.05 * ((j + q) % 3)), [a, b, rings[j + 1][(q + 1) % 4], rings[j + 1][q]], Vector3(a.x + b.x, 0.15, a.z + b.z))
+	k.face("lime", grey.lerp(Color(0.36, 0.44, 0.22), 0.55), rings[3], Vector3.UP)
+	k.box("lime", grey.darkened(0.42), Vector3(0.03, 0.22, 0.03), Vector3(-0.179, 0.64, 0.0), Vector3(0, 0, -4))
+	k.box("lime", grey.darkened(0.42), Vector3(0.03, 0.03, 0.22), Vector3(-0.179, 0.64, 0.0), Vector3(0, 0, -4))
+	for j in 4:
+		var q := Vector3(-0.02 + j % 2 * 0.045, 1.155, -0.09 + j * 0.05)
+		k.drum("wood", Color(0.62, 0.4, 0.2).darkened(j * 0.05), q, q + Vector3(0, 0.028, 0), 0.014, 0.006, 6)
+	for q: Array in [[0.5, 0.45, 0.5], [-0.35, -0.6, 0.4], [-0.55, 0.35, 0.3]]:
+		var g := _ground(at.bound[0] + q[0], at.bound[1] + q[1])
+		Shape.put(self, Shape.blob(0.2, 1), grey, g, Vector3(0, q[1] * 200.0, 0), Vector3(1.2, 0.6, 0.9) * q[2])
+	# hurdles from some spring's lambing, and the wool still on them
+	var h := Vector2(at.hurdles[0], at.hurdles[1])
+	for t: Array in [[Vector2(0, 0), 0.5, -14.0, 9], [Vector2(1.75, -0.95), 0.62, 20.0, 7], [Vector2(-1.7, 1.5), 1.1, -86.0, 5]]:
+		_stand(k, h + t[0], t[1])
+		k.at *= Transform3D(Basis(Vector3.RIGHT, deg_to_rad(t[2])), Vector3(0, 0.05, 0))
+		_hurdle(k, t[3])
+	_stand(k, h + Vector2(0.95, -0.35), 0.0)
+	k.beam(OAK, Vector3(0, -0.3, 0), Vector3(0.12, 1.35, 0.05), 0.07, 0.07)
+	_raise(k)
+
+## Split ash, about as long as a man. `whole` of its ten rails are still there.
+func _hurdle(k: Kit, whole: int) -> void:
+	for x in [-0.92, 0.92]:
+		k.beam(GREY, Vector3(x, -0.12, 0), Vector3(x, 1.12, 0), 0.05, 0.07)
+	for i in 5:
+		var y := 0.16 + i * 0.2
+		if i * 2 < whole:
+			k.beam(GREY.lightened(k.r.randf() * 0.12), Vector3(-0.96, y, 0.02), Vector3(0.96, y + k.r.randf_range(-0.03, 0.03), 0.02), 0.035, 0.06)
+		else:                  # broken short
+			k.beam(GREY.lightened(k.r.randf() * 0.12), Vector3(-0.96, y, 0.02), Vector3(k.r.randf_range(-0.5, 0.1), y - k.r.randf_range(0.05, 0.2), 0.04), 0.035, 0.06)
+	k.beam(GREY, Vector3(-0.9, 0.12, -0.03), Vector3(0.0, 1.0, -0.03), 0.03, 0.05)
+	for i in 4:
+		var q := Vector3(k.r.randf_range(-0.8, 0.5), 0.2 + (k.r.randi() % 3) * 0.2, 0.05)
+		k.box("lime", Color(0.93, 0.91, 0.84), Vector3(0.07, 0.025, 0.025) * k.r.randf_range(0.6, 1.3), q, Vector3(0, 0, k.r.randf_range(-40, 40)))
+
+## Stands and looks. Come too near and he goes, slowly, to the bog; once you are well away he is back on his tree.
+class Heron extends Node3D:
+	const SHY := 11.0
+	const AIR := Color(0.55, 0.6, 0.64)
+	var perches: Array[Vector3] = []
+	var on := 0
+	var from := Vector3.ZERO
+	var flown := 1.0           # how much of the way is done
+	var wings: Array[Node3D] = []
+	var legs := Node3D.new()
+	var neck := Node3D.new()
+	var clock := 0.0
+
+	func _ready() -> void:
+		position = perches[0]
+		rotation.y = 0.9
+		legs.position.y = 0.48         # they swing from the body
+		add_child(legs)
+		add_child(neck)
+		for s: float in [-1.0, 1.0]:
+			Shape.rod(legs, Vector3(s * 0.04, -0.48, 0.02), Vector3(s * 0.05, 0.0, 0), 0.007, 0.011, Color(0.5, 0.46, 0.3), 5)
+		Shape.put(self, Shape.blob(0.05), AIR, Vector3(0, 0.58, 0.05), Vector3(24, 0, 0), Vector3(0.17, 0.19, 0.46))
+		Shape.put(self, Shape.blob(0.05), AIR.darkened(0.5), Vector3(0, 0.5, 0.27), Vector3(32, 0, 0), Vector3(0.1, 0.07, 0.26))
+		neck.position = Vector3(0, 0.64, -0.13)
+		var bend := [Vector3.ZERO, Vector3(0, 0.1, -0.1), Vector3(0, 0.22, -0.06), Vector3(0, 0.36, -0.08)]
+		for i in 3:
+			Shape.rod(neck, bend[i], bend[i + 1], 0.036 - i * 0.006, 0.03 - i * 0.004, Color(0.8, 0.81, 0.79), 6)
+		Shape.put(neck, Shape.blob(0.05), Color(0.86, 0.86, 0.84), bend[3] + Vector3(0, 0.01, -0.03), Vector3.ZERO, Vector3(0.055, 0.055, 0.12))
+		Shape.rod(neck, bend[3] + Vector3(0, 0.02, -0.02), bend[3] + Vector3(0, -0.02, 0.17), 0.013, 0.003, Color(0.13, 0.13, 0.16), 4)
+		Shape.rod(neck, bend[3] + Vector3(0, 0.005, -0.08), bend[3] + Vector3(0, -0.02, -0.25), 0.014, 0.002, Color(0.74, 0.6, 0.27), 5)
+		for s: float in [-1.0, 1.0]:
+			var w := Node3D.new()
+			w.position = Vector3(s * 0.06, 0.63, 0.0)
+			add_child(w)
+			Shape.box(w, Vector3(0.42, 0.02, 0.22), AIR, Vector3(s * 0.21, 0, 0.04), Vector3(0, s * -8.0, 0))
+			Shape.box(w, Vector3(0.36, 0.015, 0.14), AIR.darkened(0.62), Vector3(s * 0.57, 0, 0.09), Vector3(0, s * -20.0, 0))
+			w.visible = false
+			wings.append(w)
+
+	func _process(dt: float) -> void:
+		var cam := get_viewport().get_camera_3d()
+		if cam == null:
+			return
+		clock += dt
+		if flown >= 1.0:
+			neck.rotation.y = 0.7 * sin(clock * 0.23) * absf(sin(clock * 0.11))        # nothing gets by him
+			var off := cam.global_position.distance_to(global_position)
+			if off < SHY:
+				_go(on % (perches.size() - 1) + 1)
+			elif on != 0 and off > 45.0 and cam.global_position.distance_to(perches[0]) > 45.0:
+				_go(0)
+			return
+		var to := perches[on]
+		flown = minf(1.0, flown + dt * 5.5 / maxf(from.distance_to(to), 8.0))
+		position = from.lerp(to, flown * flown * (3.0 - 2.0 * flown)) + Vector3(0, sin(flown * PI) * 5.0, 0)
+		var beat := sin(clock * 6.5) * 0.55
+		wings[0].rotation.z = -beat
+		wings[1].rotation.z = beat
+		legs.rotation.x = lerpf(0.0, -1.4, smoothstep(0.0, 0.12, flown) * (1.0 - smoothstep(0.9, 1.0, flown)))
+		if flown >= 1.0:
+			for w in wings:
+				w.visible = false
+			legs.rotation.x = 0.0
+
+	func _go(where: int) -> void:
+		from = position
+		on = where
+		flown = 0.0
+		var way := perches[on] - from
+		rotation.y = atan2(-way.x, -way.z)
+		neck.rotation.y = 0.0
+		for w in wings:
+			w.visible = true
 
 func _stall(p: Vector2) -> void:
 	var n := Node3D.new()
@@ -747,8 +918,7 @@ func _stall(p: Vector2) -> void:
 	satchel.position = Vector3(0.85, 1.28, 0.62)
 	n.add_child(satchel)
 	make_satchel(satchel)
-	Shape.rod(n, Vector3(0.85, 1.94, 0.5), Vector3(0.73, 1.4, 0.62), 0.012, 0.012, Color(0.35, 0.21, 0.12), 4)
-	Shape.rod(n, Vector3(0.85, 1.94, 0.5), Vector3(0.97, 1.4, 0.62), 0.012, 0.012, Color(0.35, 0.21, 0.12), 4)
+	Shape.rod(n, Vector3(0.85, 1.93, 0.5), Vector3(0.85, 2.33, 0.5), 0.008, 0.008, Color(0.2, 0.2, 0.21), 5)      # the hook
 	var tag := Shape.box(n, Vector3(0.2, 0.13, 0.008), Color(0.88, 0.82, 0.68), Vector3(0.85, 1.05, 0.79), Vector3(0, 0, 4))
 	tag.name = "tag"
 	Shape.words(n, "vi d.", 0.11, Color(0.14, 0.1, 0.08), Vector3(0.85, 1.05, 0.797))
@@ -760,7 +930,4 @@ func _stall(p: Vector2) -> void:
 	_body(n, "stall", b, Transform3D(Basis(), Vector3(0, 0.5, 0.35)))
 
 static func make_satchel(n: Node3D) -> void:
-	var hide := Color(0.44, 0.27, 0.15)
-	Shape.box(n, Vector3(0.34, 0.27, 0.1), hide)
-	Shape.box(n, Vector3(0.355, 0.17, 0.03), hide.darkened(0.15), Vector3(0, 0.055, 0.06), Vector3(-4, 0, 0))
-	Shape.box(n, Vector3(0.05, 0.05, 0.02), Color(0.67, 0.55, 0.3), Vector3(0, -0.04, 0.075))
+	Pockets.hang(n)

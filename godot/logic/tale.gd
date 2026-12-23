@@ -11,7 +11,8 @@ extends RefCounted
 ##   met      {who}             you have spoken to them
 ##   paid     {pence, why}      money came to you
 ##   helped   {who}             you did what they needed (bram: his way is cut; thomas: his channels are dug)
-##   given    {what}            something is yours: cottage, news (of the second river)
+##   fined    {pence, why}      money went from you
+##   given    {what}            something is yours: cottage, news (of the second river), roof, meal, cheese, candle, ale, loaf
 ##   work     {}                the first gathering is over and the work is yours
 
 signal told(what: String, about: Dictionary)
