@@ -44,6 +44,7 @@ class Make:
 	var reach := 1.6                           # how much longer a step may be made
 	var face := Vector3.BACK
 	var gaze: Array = [Vector3.BACK, Vector3.BACK]         # and where each eye looks
+	var hinge := {}                            # the way each arm and leg folds
 	var hand: Array = [Basis(), Basis()]       # at rest: thumb, fingers, palm
 
 var folk: Node3D
@@ -64,6 +65,9 @@ var step_ := [1.0, 1.0]      # a foot shifted while standing: how far along it i
 var from_ := [Vector3.ZERO, Vector3.ZERO]
 var from_yaw := [0.0, 0.0]
 var down := [true, true]
+var mend := [0.0, 0.0]       # a foot left far from where it should be, being fetched
+var lost := [Vector3.ZERO, Vector3.ZERO]
+var knuckles := [Vector3.ZERO, Vector3.ZERO]
 var last := Vector3.INF
 var walked := false
 var gripping := [0.0, 0.0]
@@ -142,6 +146,12 @@ func _learn(player: AnimationPlayer) -> Make:
 			k.clips[c] = _clip(player.get_animation(c))
 	if k.bone.has("upperarm_L"):
 		k.tall = (k.at[k.bone.upperarm_L].y + k.at[k.bone.upperarm_R].y) * 0.5 / 1.372 * 1.7
+		for s: String in ["L", "R"]:
+			for it: Array in [["upperarm_", "forearm_", "hand_", 1.0], ["thigh_", "shin_", "foot_", -1.0]]:
+				var a: int = k.bone[it[0] + s]
+				var u: Vector3 = (k.at[k.bone[it[1] + s]] - k.at[a]).normalized()
+				var h := u.cross((k.at[k.bone[it[2] + s]] - k.at[k.bone[it[1] + s]]).normalized())
+				k.hinge[a] = h + u.cross(Vector3(0, 0, it[3])) * maxf(0.0, 0.12 - h.length())       # or nearly straight
 		var across: Vector3 = k.at[k.bone.eye_L] - k.at[k.bone.eye_R]
 		k.face = across.cross(Vector3.UP).normalized()
 		for i in 2:
@@ -431,25 +441,23 @@ func _bend(dt: float, g: float, longer: float, away: float, eyes: Vector3) -> vo
 		var a: int = k["thigh_" + s]
 		var knee := go[k["shin_" + s]] - go[a]
 		var pole := knee.slide((go[k["foot_" + s]] - go[a]).normalized()) * 3.0 + gq[hips] * make.whole[hips].inverse() * Vector3(0.1 if i == 0 else -0.1, 0, 0.4)
-		_limb(a, k["shin_" + s], k["foot_" + s], feet[i].origin, pole, -1.0)
+		_limb(a, k["shin_" + s], k["foot_" + s], feet[i].origin, pole)
 		gq[k["foot_" + s]] = feet[i].basis.get_rotation_quaternion()
 	_hands(dt, here)
 	_look(lean)
 
-## Two bones reach for `to`, bending towards `pole`. `way` is 1 for an elbow and -1 for a knee: how they fold.
-func _limb(a: int, b: int, c: int, to: Vector3, pole: Vector3, way: float) -> void:
-	var u := go[b] - go[a]
-	var l := go[c] - go[b]
-	var hinge := u.normalized().cross(l.normalized())
-	hinge += u.normalized().cross(Vector3(0, 0, way)) * maxf(0.0, 0.12 - hinge.length())      # an arm that hangs straight
+## Two bones reach for `to`, bending towards `pole`; `much` of the way there from how the clips have them.
+func _limb(a: int, b: int, c: int, to: Vector3, pole: Vector3, much := 1.0) -> void:
+	var u := make.at[b] - make.at[a]
+	var l := make.at[c] - make.at[b]
 	var joint := Body.elbow(go[a], to, u.length(), l.length(), pole)
 	var u1 := joint - go[a]
-	var l1 := (to - joint).normalized() * l.length()
-	var hinge1 := u1.cross(to - go[a])
-	gq[a] = Quaternion(Body.turn(u, hinge, u1, hinge1)) * gq[a]
-	gq[b] = Quaternion(Body.turn(l, hinge, l1, hinge1)) * gq[b]
-	go[b] = joint
-	go[c] = joint + l1
+	var l1 := to - joint
+	var hinge := u1.cross(to - go[a])
+	gq[a] = gq[a].slerp(Quaternion(Body.turn(u, make.hinge[a], u1, hinge)) * make.whole[a], much)
+	gq[b] = gq[b].slerp(Quaternion(Body.turn(l, make.hinge[a], l1, hinge)) * make.whole[b], much)
+	go[b] = go[a] + gq[a] * make.arm[b]
+	go[c] = go[b] + gq[b] * make.arm[c]
 
 # ---- feet ----
 
@@ -485,16 +493,33 @@ func _feet(dt: float, longer: float, wading: float) -> Array[Transform3D]:
 			var stands: bool = since < plant.y
 			var ideal := there * goal
 			var astray: bool = held[i] == Vector3.INF or Vector2(held[i].x - ideal.x, held[i].z - ideal.z).length() > 0.5 * longer
-			if stands:
-				if not down[i] or astray:       # it has just come down
+			if astray and mend[i] == 0.0:
+				mend[i] = 1.0
+				lost[i] = Vector3.ZERO if held[i] == Vector3.INF else held[i] - ideal
+				from_yaw[i] = held_yaw[i]
+			if mend[i] > 0.0:
+				mend[i] = maxf(0.0, mend[i] - dt / 0.25)
+				var t := smoothstep(0.0, 1.0, mend[i])
+				held[i] = ideal + lost[i] * t
+				held_yaw[i] = lerp_angle(_yaw(), from_yaw[i], t)
+				lift = maxf(lift, 0.06 * sin(PI * mend[i]))
+				down[i] = stands and mend[i] == 0.0
+				if not stands:
+					from_[i] = Vector3.ZERO
+					step_[i] = 0.0
+				else:
+					step_[i] = 1.0
+			elif stands:
+				step_[i] = 1.0
+				if not down[i]:            # it has just come down
 					held[i] = ideal
 					held_yaw[i] = _yaw()
 				down[i] = true
 			else:
 				var u1 := (since - plant.y) / (1.0 - plant.y)
-				if down[i] or astray:           # it has just been lifted: whatever it is out by goes as it swings
-					from_[i] = Vector3.ZERO if astray else held[i] - ideal
-					from_yaw[i] = _yaw() if astray else held_yaw[i]
+				if down[i]:                # it has just been lifted: whatever it is out by goes as it swings
+					from_[i] = held[i] - ideal
+					from_yaw[i] = held_yaw[i]
 					step_[i] = u1
 				down[i] = false
 				lift = (lift + 0.09 * wading * sin(PI * u1)) * minf(1.0, folk.gait * 1.5)
@@ -502,6 +527,7 @@ func _feet(dt: float, longer: float, wading: float) -> Array[Transform3D]:
 				held[i] = ideal + from_[i] * (1.0 - t)
 				held_yaw[i] = lerp_angle(from_yaw[i], _yaw(), t)
 		else:
+			mend[i] = 0.0
 			var ideal := there * goal
 			if not down[i]:            # stopped with this foot in the air: it goes on to where he stands
 				step_[i] = 0.5
@@ -541,6 +567,7 @@ func _hands(dt: float, here: Transform3D) -> void:
 		gripping[i] = move_toward(gripping[i], 1.0 if want else 0.0, dt * 3.5)
 		if gripping[i] == 0.0 or grips[i].is_empty() or not is_instance_valid(grips[i][0]):
 			gripping[i] = 0.0
+			knuckles[i] = Vector3.ZERO
 			continue
 		var much := smoothstep(0.0, 1.0, gripping[i])
 		var s: String = "LR"[i]
@@ -560,6 +587,9 @@ func _hands(dt: float, here: Transform3D) -> void:
 		else:
 			var joint := Body.elbow(go[a], at, (go[b] - go[a]).length(), (go[c] - go[b]).length(), pole)
 			fingers = (at - joint).slide(thumb).normalized()
+			if knuckles[i] != Vector3.ZERO:
+				fingers = (knuckles[i] as Vector3).lerp(fingers, 1.0 - exp(-dt * 8.0)).slide(thumb).normalized()
+			knuckles[i] = fingers
 		var frame := _hand(thumb, fingers, i)
 		var wrist := at - fingers * make.arm[make.bone["fingers_" + s]].length() * 0.95 - frame.z * (thick + 0.012)
 		# Short in the arm: slide the hand along what it holds until it comes within reach.
@@ -570,16 +600,14 @@ func _hands(dt: float, here: Transform3D) -> void:
 			wrist += thumb * (signf(along) * sqrt(span * span - off * off) - along)
 		var hand := Quaternion(frame * (make.hand[i] as Basis).transposed()) * make.whole[c]
 		var was := gq[c]
-		var loose := go[c]
-		var bend := (go[b] - (go[a] + go[c]) * 0.5).normalized()
-		_limb(a, b, c, loose.lerp(wrist, much), bend.lerp(pole.normalized(), much), 1.0)
+		_limb(a, b, c, wrist, pole, much)
 		hand = was.slerp(hand, much)
 		# Half of the turn of the wrist is made by the forearm.
 		var axis := (go[c] - go[b]).normalized()
 		var over := hand * make.whole[c].inverse() * (gq[b] * make.whole[b].inverse()).inverse()
 		var d := Vector3(over.x, over.y, over.z).dot(axis)
 		var roll := wrapf(2.0 * atan2(d, over.w), -PI, PI)
-		gq[b] = Quaternion(axis, clampf(roll * 0.5, -1.0, 1.0)) * gq[b]
+		gq[b] = Quaternion(axis, roll * 0.5 * smoothstep(PI, 2.0, absf(roll))) * gq[b]
 		gq[c] = hand
 		var f: int = make.bone["fingers_" + s]
 		_on(f)

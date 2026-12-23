@@ -29,6 +29,9 @@ func _go() -> void:
 	root.add_child(cam)
 	cam.look_at_from_position(Vector3(0, 1.6, -6), Vector3(0, 1, 0))
 	await process_frame
+	var t0 := Time.get_ticks_usec()
+	load("res://models/joan.glb")
+	print("     reading Joan from the disk: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	var names: Array = Folk.WHO.keys()
 	var made := names.filter(func(n: String) -> bool: return Figure.has(n))
 	check("Joan is there", "joan" in made)
@@ -38,9 +41,11 @@ func _go() -> void:
 		_shape(n)
 		_walks(n)
 		_turns(n)
+		_smooth(n)
 		_looks(n)
 		_holds(n)
 		_coat(n)
+	_season()
 	_crowd(made)
 	quit(bad)
 
@@ -181,6 +186,39 @@ func _turns(who: String) -> void:
 	check("%s turns by stepping (%d steps, %.1f cm slid)" % [who, r[2], r[0] * 100.0], ok and r[0] < 0.03 and r[2] >= 3)
 	f.free()
 
+## Nothing jumps from one frame to the next, whatever is asked of them in whatever order.
+func _smooth(who: String) -> void:
+	var f := one(who)
+	var sk: Skeleton3D = f.figure.bones
+	var was: Array[Transform3D] = []
+	var worst := [0.0, "", 0.0, ""]
+	var doing := [""]
+	var each := func() -> void:
+		cam.position = f.position + Vector3(0.5, 1.6, -3)
+		for b in sk.get_bone_count():
+			var t := sk.global_transform * sk.get_bone_global_pose(b)
+			if was.size() == sk.get_bone_count():
+				var far := (t.origin - was[b].origin).length() / DT
+				var round_ := rad_to_deg(t.basis.orthonormalized().get_rotation_quaternion().angle_to(was[b].basis.orthonormalized().get_rotation_quaternion()))
+				if far > worst[0]:
+					worst[0] = far
+					worst[1] = doing[0] + " " + sk.get_bone_name(b)
+				if round_ > worst[2] and not sk.get_bone_name(b).begins_with("eye"):
+					worst[2] = round_
+					worst[3] = doing[0] + " " + sk.get_bone_name(b)
+				was[b] = t
+			else:
+				was.append(t)
+	f.speed = 1.6
+	for it: Array in [["standing", func() -> void: pass, 1.0], ["setting off", func() -> void: f.go(3, -3), 1.1], ["stopping", func() -> void: f.goal = Vector3.INF, 1.0],
+			["turning", func() -> void: f.facing += 2.5, 2.0], ["talking", func() -> void: f.say("Mind yourself."), 1.0], ["off again", func() -> void: f.go(f.position.x - 3, f.position.z), 1.3], ["round", func() -> void: f.go(f.position.x, f.position.z + 3), 2.5],
+			["rod", func() -> void: f.give_rod(), 1.0], ["wading", func() -> void: f.wade = true, 2.0], ["with the rod", func() -> void: f.go(f.position.x + 2, f.position.z), 2.0], ["rod away", func() -> void: f.rod = null, 1.5], ["leaning", func() -> void: f.lean = 1.0, 1.0]]:
+		doing[0] = it[0]
+		it[1].call()
+		run(f, it[2], each)
+	check("%s moves without a jerk (at most %.1f m/s, %s; %.0f degrees a frame, %s)" % ([who] + worst), worst[0] < 9.0 and worst[2] < 28.0)
+	f.free()
+
 func _looks(who: String) -> void:
 	for x: float in [-1.8, 0.0, 1.8]:
 		var f := one(who)
@@ -224,6 +262,45 @@ func _coat(who: String) -> void:
 		f.coat(true)
 		check("%s takes the coat off and puts it on" % who, coats.size() == 3 and off and coats.all(func(c: Node3D) -> bool: return c.visible))
 	f.free()
+
+class Tale:
+	var day := 1
+class Game extends Node3D:
+	var tale := Tale.new()
+	var weather: Node3D
+
+## The coat comes off as it grows warm, but not before your eyes.
+func _season() -> void:
+	var game := Game.new()
+	root.add_child(game)
+	var ground := Slope.new()
+	game.add_child(ground)
+	var worn := func(f: Node3D) -> bool: return f.figure.coated()
+	var all := []
+	for n: String in ["joan", "thomas", "perry", "edgar", "bram"]:      # Joan in five names, with a spare of her for a coat
+		var f := Folk.at(ground, 0, 0)
+		f.be("joan")
+		f.who = n
+		f.figure.coats.append(f.figure.near_mesh.duplicate())
+		f.figure.near_mesh.add_sibling(f.figure.coats[0])
+		f.set_process(false)
+		all.append(f)
+	var log_ := []
+	var before := Vector3(0, 1.6, -6)
+	for day in range(1, 10):
+		game.tale.day = day
+		cam.look_at_from_position(before, Vector3(0, 1, 0))
+		var was := all.map(worn)
+		for f: Node3D in all:
+			run(f, 1.0)
+		if day > 1 and all.map(worn) != was:
+			log_.append("seen")
+		cam.look_at_from_position(before, before + Vector3.FORWARD)
+		for f: Node3D in all:
+			run(f, 1.0)
+		log_.append(all.map(worn).count(true))
+	check("coats on at first, off by hay time, not all on one day, never while you look %s" % [log_], log_[0] == 5 and log_[5] == 0 and log_.count(5) < 4 and not "seen" in log_ and log_.slice(1, 5).any(func(c: int) -> bool: return c > 0 and c < 5))
+	game.free()
 
 ## Fourteen at once, all before you, then all behind you.
 func _crowd(made: Array) -> void:

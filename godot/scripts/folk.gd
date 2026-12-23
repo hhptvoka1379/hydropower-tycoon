@@ -56,6 +56,7 @@ var look := 0.0            # which way the head is turned
 var figure: Node3D         # the modelled body, or nothing for the old one
 var who := ""
 var lean := 0.0            # 0 to 1: putting the back into something
+var dressed := false       # for the season, once at least
 var _load := []            # what each hand holds, when it is not the rod: see grip()
 var _wait := 0.0
 var _late := 0.0
@@ -89,6 +90,19 @@ func be(name_: String) -> void:
 	else:
 		var w: Array = WHO[name_]
 		person(w[0], w[1], w[2], w[3])
+
+## Coats come off as the days grow warm, each on a day of his own, and never while you are looking.
+func _dress(seen: bool) -> void:
+	var m := land.get_parent()
+	if figure.coats.is_empty() or (seen and dressed) or m == null or not "tale" in m or m.tale == null:
+		return
+	dressed = true
+	var warm: float = m.weather.warmth() if m.weather and m.weather.has_method("warmth") else clampf((m.tale.day - 1) / 5.0, 0.0, 1.0)
+	var enough := 0.3 + 0.6 * float(WHO.keys().find(who) * 5 % 12) / 11.0          # for him
+	if figure.coated() and warm >= enough:
+		coat(false)
+	elif not figure.coated() and warm < enough - 0.3:
+		coat(true)
 
 ## Coat or shawl on or off. Nothing happens to those who have none.
 func coat(on: bool) -> void:
@@ -574,6 +588,8 @@ func _live(dt: float) -> void:
 	if cam:
 		var seen := away < 3.0 or cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0)) or cam.is_position_in_frustum(global_position + Vector3(0, 0.1, 0)) or cam.is_position_in_frustum(global_position + Vector3(0, 1.8, 0))
 		_wait = (0.0 if away < 20.0 else 0.03 if away < 40.0 else 0.09 if away < 90.0 else 0.4) if seen else 0.15 if away < 25.0 else 0.5
+		if figure:
+			_dress(seen and away < 120.0)
 	var t := minf(_late, 0.5)
 	_late = 0.0
 	if figure:

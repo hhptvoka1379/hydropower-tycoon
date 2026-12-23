@@ -1,6 +1,7 @@
 extends SceneTree
 ## Pictures of the modelled people. Arguments: a folder, then
 ##   stage <name> [any of: stand look talk walk rod carry lean]     by themselves on bare ground, quick
+##   crowd                                                         fourteen of them, and what they cost to draw
 ##   <name>                                                         in the game, from 1 to 30 m, at morning, noon and dusk
 
 const Folk := preload("res://scripts/folk.gd")
@@ -29,6 +30,8 @@ func _go() -> void:
 	DirAccess.make_dir_recursive_absolute(out)
 	if a[1] == "stage":
 		await _stage(a[2], a.slice(3))
+	elif a[1] == "crowd":
+		await _crowd()
 	else:
 		await _game(a[1])
 	quit()
@@ -127,3 +130,26 @@ func _game(who: String) -> void:
 				f._process(1.0 / 60.0)
 			await wait(4)
 			await shot("%s_%02d_%02d" % [who, int(hour), int(far)])
+
+func _drawn() -> Array:
+	await wait(3)
+	return [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)]
+
+func _crowd() -> void:
+	await _stage("joan", ["none"])
+	var land: Node3D = root.get_children().filter(func(n: Node) -> bool: return n is Bare)[0]
+	_from(Vector3(0, 1.7, -6), Vector3(0, 1, 0))
+	var bare: Array = await _drawn()
+	var names: Array = Folk.WHO.keys().filter(func(n: String) -> bool: return Folk.Figure.has(n))
+	var all := []
+	for i in 14:
+		var f := Folk.at(land, i % 5 * 1.3 - 2.6, i / 5 * 2.0)
+		f.be(names[i % names.size()])
+		all.append(f)
+	await wait(20)
+	var full: Array = await _drawn()
+	await shot("crowd")
+	print("ok   fourteen at 6 m: %d draw calls and %d triangles more" % [full[0] - bare[0], full[1] - bare[1]])
+	_from(Vector3(0, 1.7, -20), Vector3(0, 1, 0))
+	full = await _drawn()
+	print("ok   and at 20 m: %d and %d" % [full[0] - bare[0], full[1] - bare[1]])
