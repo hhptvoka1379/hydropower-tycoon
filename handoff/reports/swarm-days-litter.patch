@@ -1,0 +1,42 @@
+diff --git a/godot/scripts/buildings.gd b/godot/scripts/buildings.gd
+index 9278dd8..6e7462f 100644
+--- a/godot/scripts/buildings.gd
++++ b/godot/scripts/buildings.gd
+@@ -15,6 +15,7 @@ const DARK := Color(0.07, 0.06, 0.055)
+ 
+ var land: Node3D
+ var satchel: Node3D        # the one hanging on the stall
++var litter: Node3D         # what fell in at the cottage; cottage.gd clears it once the roof is whole
+ var mill_wheel: Node3D     # main.gd turns it once the stream runs
+ 
+ ## Gathers faces by what they are made of, then hands back one mesh.
+@@ -483,9 +484,13 @@ func _cottage() -> void:
+ 	_house(k, 5.2, 7.4, 2.45, "timber", 2.65, 1.9, [[-1, 1], [-1, 2], [1, 2]], true)
+ 	for i in 5:           # what is left of the rafters, and what fell
+ 		k.beam(OAK, Vector3(-2.95, 2.5, -3.0 + i * 0.62), Vector3(0, 5.5, -3.0 + i * 0.62), 0.09, 0.09)
+-	k.beam(OAK, Vector3(-2.2, 0.1, -2.4), Vector3(0.6, 1.5, -1.2), 0.1, 0.1)
+-	k.beam(OAK, Vector3(-1.0, 0.1, -0.6), Vector3(1.6, 0.35, -2.6), 0.1, 0.1)
+-	k.box("thatch", THATCH.darkened(0.35), Vector3(1.7, 0.4, 1.5), Vector3(-0.8, 0.2, -1.9), Vector3(8, 25, 12))
++	var fell := _kit(8)
++	_stand(fell, p, -0.5, 0.05)
++	fell.beam(OAK, Vector3(-2.2, 0.1, -2.4), Vector3(0.6, 1.5, -1.2), 0.1, 0.1)
++	fell.beam(OAK, Vector3(-1.0, 0.1, -0.6), Vector3(1.6, 0.35, -2.6), 0.1, 0.1)
++	fell.box("thatch", THATCH.darkened(0.35), Vector3(1.7, 0.4, 1.5), Vector3(-0.8, 0.2, -1.9), Vector3(8, 25, 12))
++	_raise(fell)
++	litter = get_child(-1)
+ 	k.box("stone", STONE.darkened(0.45), Vector3(1.3, 0.12, 0.7), Vector3(0, 0.12, 3.2))
+ 	k.box("wood", GREY, Vector3(1.3, 0.06, 0.7), Vector3(1.3, 0.72, 0.6), Vector3(0, 12, 0))
+ 	for q: Vector2 in [Vector2(0.8, 0.4), Vector2(1.85, 0.25), Vector2(0.8, 0.9), Vector2(1.85, 0.9)]:
+diff --git a/godot/scripts/main.gd b/godot/scripts/main.gd
+index e0ac065..2da3af0 100644
+--- a/godot/scripts/main.gd
++++ b/godot/scripts/main.gd
+@@ -101,7 +101,7 @@ func _ready() -> void:
+ 	solid = Solid.new()
+ 	solid.land = land
+ 	add_child(solid)
+-	solid.wall(place.buildings, [place.satchel, place.mill_wheel])
++	solid.wall(place.buildings, [place.satchel, place.mill_wheel, place.buildings.litter])
+ 	solid.bed(place.mill_wheel.position)
+ 	solid.beds(place.sites)
+ 	player = Player.new()

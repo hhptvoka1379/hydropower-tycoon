@@ -15,6 +15,7 @@ const DARK := Color(0.07, 0.06, 0.055)
 
 var land: Node3D
 var satchel: Node3D        # the one hanging on the stall
+var litter: Node3D         # what fell in at the cottage; cottage.gd clears it once the roof is whole
 var mill_wheel: Node3D     # main.gd turns it once the stream runs
 
 ## Gathers faces by what they are made of, then hands back one mesh.
@@ -187,6 +188,18 @@ class Kit:
 		return m
 
 func _ready() -> void:
+	if land.beyond:       # over the hill there is no mill, cottage or stall: far.gd builds what stands there instead
+		mill_wheel = Node3D.new()
+		mill_wheel.position.y = -50.0
+		add_child(mill_wheel)
+		satchel = Node3D.new()
+		add_child(satchel)
+		_church(land.spot("church"))
+		_village()
+		_barn(land.spot("barn"))
+		_fold(land.spot("sheepfold"))
+		_small_things()
+		return
 	_mill()
 	_cottage()
 	_church(land.spot("church"))
@@ -483,9 +496,13 @@ func _cottage() -> void:
 	_house(k, 5.2, 7.4, 2.45, "timber", 2.65, 1.9, [[-1, 1], [-1, 2], [1, 2]], true)
 	for i in 5:           # what is left of the rafters, and what fell
 		k.beam(OAK, Vector3(-2.95, 2.5, -3.0 + i * 0.62), Vector3(0, 5.5, -3.0 + i * 0.62), 0.09, 0.09)
-	k.beam(OAK, Vector3(-2.2, 0.1, -2.4), Vector3(0.6, 1.5, -1.2), 0.1, 0.1)
-	k.beam(OAK, Vector3(-1.0, 0.1, -0.6), Vector3(1.6, 0.35, -2.6), 0.1, 0.1)
-	k.box("thatch", THATCH.darkened(0.35), Vector3(1.7, 0.4, 1.5), Vector3(-0.8, 0.2, -1.9), Vector3(8, 25, 12))
+	var fell := _kit(8)
+	_stand(fell, p, -0.5, 0.05)
+	fell.beam(OAK, Vector3(-2.2, 0.1, -2.4), Vector3(0.6, 1.5, -1.2), 0.1, 0.1)
+	fell.beam(OAK, Vector3(-1.0, 0.1, -0.6), Vector3(1.6, 0.35, -2.6), 0.1, 0.1)
+	fell.box("thatch", THATCH.darkened(0.35), Vector3(1.7, 0.4, 1.5), Vector3(-0.8, 0.2, -1.9), Vector3(8, 25, 12))
+	_raise(fell)
+	litter = get_child(-1)
 	k.box("stone", STONE.darkened(0.45), Vector3(1.3, 0.12, 0.7), Vector3(0, 0.12, 3.2))
 	k.box("wood", GREY, Vector3(1.3, 0.06, 0.7), Vector3(1.3, 0.72, 0.6), Vector3(0, 12, 0))
 	for q: Vector2 in [Vector2(0.8, 0.4), Vector2(1.85, 0.25), Vector2(0.8, 0.9), Vector2(1.85, 0.9)]:
@@ -626,10 +643,10 @@ func _village() -> void:
 	k.beam(THATCH, g + Vector3(0.1, 1.3, 0), g + Vector3(0.1, 0.75, 0), 0.03, 0.03)
 	k.drum("wood", GREY, g + Vector3(0.1, 0.5, 0), g + Vector3(0.1, 0.78, 0), 0.13, 0.17, 8)
 	k.drum("lime", DARK, g + Vector3(0, 0.5, 0), g + Vector3(0, 0.52, 0), 0.6, 0.6, 8)
-	for q: Vector2 in [Vector2(146, 200), Vector2(151, 205), Vector2(240, 208)]:
-		_rick(k, _ground(q.x, q.y))
-	var bench := _ground(191, 218)
-	_bench(k, bench, Vector3.RIGHT)
+	if not land.beyond:
+		for q: Vector2 in [Vector2(146, 200), Vector2(151, 205), Vector2(240, 208)]:
+			_rick(k, _ground(q.x, q.y))
+		_bench(k, _ground(191, 218), Vector3.RIGHT)
 	_raise(k)
 
 ## Came down some winter past. Two of its frames still stand.
@@ -713,16 +730,9 @@ func _small_things() -> void:
 		k.drum("wood", GREY, a + Vector3(0, 0.2, 0), e + Vector3(0, 0.2, 0), 0.25, 0.22, 9)
 	# the road over the hill, shut at the parish bound
 	var g_: Vector2 = land.spot("gate")
-	var out := Vector2(23, -6).normalized()            # which way the road runs there
-	var over := Vector2(-out.y, out.x)
-	k.at = Transform3D(Basis(Vector3.UP, atan2(-over.y, over.x)), _ground(g_.x, g_.y))
-	for x in [-2.0, 2.0]:
-		k.beam(OAK, Vector3(x, -0.5, 0), Vector3(x, 1.65, 0), 0.24, 0.24)
-	for y in [0.3, 0.55, 0.8, 1.05, 1.3]:
-		k.beam(GREY, Vector3(-1.95, y, 0), Vector3(1.95, y, 0), 0.05, 0.11)
-	k.beam(GREY, Vector3(-1.9, 0.3, 0.05), Vector3(1.9, 1.3, 0.05), 0.04, 0.1)
-	k.beam(GREY, Vector3(1.9, 0.25, 0), Vector3(1.9, 1.4, 0), 0.08, 0.1)
-	k.at = Transform3D.IDENTITY
+	var way: Array = land.layout.get("gate_way", [23, -6])
+	var out := Vector2(way[0], way[1]).normalized()    # which way the road runs there
+	var over := Vector2(-out.y, out.x)                 # the gate itself is far.gd's, so that it can open
 	for s_ in [-1.0, 1.0]:
 		_fence(k, [g_ + over * s_ * 2.2, g_ + over * s_ * 9.0 + out * 0.8, g_ + over * s_ * 17.0], "wall")
 	_raise(k)
