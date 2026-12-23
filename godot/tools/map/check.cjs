@@ -1,5 +1,5 @@
 // Works the page as a person would: draw, reload, save, open, export. Run: node godot/tools/map/check.cjs [chromium|webkit|firefox] [folder for pictures]
-const pw = require('playwright'), assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os');
+const pw = require('playwright'), assert = require('assert'), fs = require('fs'), path = require('path'), os = require('os'), { toLayout } = require('./to-layout.cjs');
 const [, , which = 'chromium', shots] = process.argv, tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'map-'));
 
 (async () => {
@@ -17,9 +17,12 @@ const [, , which = 'chromium', shots] = process.argv, tmp = fs.mkdtempSync(path.
   const get = async sel => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(sel)]); const f = path.join(tmp, d.suggestedFilename()); await d.saveAs(f); return f; };
   const done = s => console.log('ok   ' + s);
 
+  // The sheet starts the size of the valley. What follows was drawn for a narrower one.
+  let s = await see(); assert.equal(s.w, 900); assert.equal(s.h, 930); await p.fill('#w', '450'); await p.press('#w', 'Tab'); await p.fill('#h', '900'); await p.press('#h', 'Tab'); await p.evaluate(() => document.activeElement.blur()); done('a new sheet is 900 by 930 metres, and can be changed');
+
   // Drawing: two strokes of stream carry on into one, and the hand's own points are kept.
   await draw('stream', [[250, 0], [215, 120], [262, 250], [205, 380], [235, 470]]); await draw(null, [[237, 476], [190, 600], [245, 740], [215, 900]]);
-  let s = await see(); assert.equal(s.n, 2); assert.equal(s.map.lines.length, 1); assert(s.map.ink[0].points.length > 40 && s.map.lines[0].points.length < s.map.ink[0].points.length + s.map.ink[1].points.length);
+  s = await see(); assert.equal(s.n, 2); assert.equal(s.map.lines.length, 1); assert(s.map.ink[0].points.length > 40 && s.map.lines[0].points.length < s.map.ink[0].points.length + s.map.ink[1].points.length);
   assert.equal(s.map.lines[0].width, 14); done('a stream drawn in two strokes is one line of 14 metres, with the raw strokes beside it');
 
   // Click, move, click: no button held.
@@ -32,11 +35,11 @@ const [, , which = 'chromium', shots] = process.argv, tmp = fs.mkdtempSync(path.
   s = await see(); assert.equal(s.map.areas.length, 5); assert.equal(s.map.lines.filter(l => l.kind === 'lane').length, 2); done('lanes, footpaths, hedges, ditches, meadows, grain, woods; a fork stays two lines');
 
   // Dragging things on, every one of them.
-  const spots = { jam1: [236, 470], jam2: [222, 330], jam3: [250, 215], jam4: [228, 95], mill: [165, 700], cottage: [415, 180], church: [395, 420], stall: [350, 445], crossing: [305, 462], ford: [205, 590], bridge: [232, 415], lookout: [70, 190], pools: [255, 760], horse: [285, 500], tomas: [90, 560], bog: [100, 340], barn: [400, 560], sheepfold: [400, 280], tree: [345, 330] };
+  const spots = { jam1: [236, 470], jam2: [222, 330], jam3: [250, 215], jam4: [228, 95], mill: [165, 700], cottage: [415, 180], church: [395, 420], stall: [350, 445], crossing: [305, 462], ford: [205, 590], bridge: [232, 415], lookout: [70, 190], pools: [255, 760], horse: [285, 500], tomas: [90, 560], bog: [100, 340], barn: [400, 560], sheepfold: [400, 280], tree: [345, 330], gate: [430, 620], spring: [90, 300], well: [360, 400], stile: [100, 420] };
   for (const [id, xz] of Object.entries(spots)) await drag(id, ...xz);
-  s = await see(); assert.equal(s.map.places.length, 19); const j = s.map.places.find(o => o.id === 'jam1'); assert(j.x === 0 && j.z === 0 && j.turn === 0);
+  s = await see(); assert.equal(s.map.places.length, 23); const j = s.map.places.find(o => o.id === 'jam1'); assert(j.x === 0 && j.z === 0 && j.turn === 0);
   assert(s.map.places.find(o => o.id === 'church').x > 0 && s.map.places.find(o => o.id === 'mill').z > 0 && s.map.places.find(o => o.id === 'jam4').z < 0);
-  assert(Math.abs(s.map.size.x0 + 236) < 1.5 && Math.abs(s.map.size.z0 + 470) < 1.5); done('all nineteen things dragged on; the first jam is the origin, x east, z south');
+  assert(Math.abs(s.map.size.x0 + 236) < 1.5 && Math.abs(s.map.size.z0 + 470) < 1.5); done('all twenty-three things dragged on; the first jam is the origin, x east, z south');
 
   await p.click('[data-id=tree]'); await p.mouse.click(...await at(60, 660)); await drag('mill', 160, 705); s = await see();
   assert(s.map.places.some(o => o.id === 'tree2')); assert.equal(s.map.places.filter(o => o.id === 'mill').length, 1); done('click picks up, click sets down; a second tree is tree2, the mill only moves');
@@ -78,6 +81,24 @@ const [, , which = 'chromium', shots] = process.argv, tmp = fs.mkdtempSync(path.
 
   await p.evaluate(() => { notice = ''; }); const two = await ctx.newPage(); watch(two); await two.goto(url); await two.click('[data-tool=hand]'); await two.focus('[data-id=bridge]'); await two.keyboard.press('Enter'); await p.evaluate(() => dispatchEvent(new Event('focus'))); assert(await p.evaluate(() => now.places.some(o => o.id === 'bridge2'))); done('set down from the keyboard; a second window keeps in step'); await two.close();
   const slow = await p.evaluate(() => { const one = now.ink[0], many = []; for (let i = 0; i < 1500; i++) many.push({ kind: 'pen', width: 1.5, points: one.points.map(q => [q[0] * .5 + i % 40 * 5, q[1] * .1 + i * .5]) }); now = { ...now, ink: [...now.ink, ...many] }; dirty = true; render(); const t0 = performance.now(); for (let i = 0; i < 10; i++) { dirty = true; render(); } g.getImageData(0, 0, 1, 1); return [(performance.now() - t0) / 10, JSON.stringify(now).length]; }); console.log(`     with 1500 more scribbles a redraw takes ${slow[0].toFixed(1)} ms; ${(slow[1] / 1e6).toFixed(1)} MB kept`);
+
+  // The valley as it is: picked as a file, laid faintly under, its things set down where the game has them.
+  const game = path.join(__dirname, '../../layout.json'), layout = JSON.parse(fs.readFileSync(game, 'utf8'));
+  await p.evaluate(() => localStorage.clear()); await p.reload(); await p.evaluate(() => { window.showSaveFilePicker = undefined; });
+  await p.setInputFiles('#layout', game); await p.waitForFunction(() => now.valley); s = await see(); const by = id => s.map.places.find(o => o.id === id);
+  assert.equal(s.map.size.w, layout.map.w); assert.equal(s.map.size.h, layout.map.h); assert(['jam1', 'jam2', 'jam3', 'jam4', 'gate', 'crossing', 'lookout', 'spring', 'sheepfold', 'well', 'ford'].every(by));
+  assert.deepEqual([by('well').x + layout.jam[0], by('well').z + layout.jam[1]], layout.well); assert.equal(s.map.ink.length, 0); await shot('valley');
+  let out = toLayout(s.map, layout); assert.deepEqual([out.put, out.left, out.look], [[], [], []]); done('the valley opens under the sheet, and unchanged it puts nothing back');
+  const faint = () => p.evaluate(() => { dirty = true; render(); const d = g.getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) if (d[k]) n++; return n; }), seen = await faint();
+  await p.click('#hide'); assert(await faint() < seen / 3); await p.click('#hide'); await p.reload(); await p.evaluate(() => { window.showSaveFilePicker = undefined; }); assert(await faint() > seen * .9); done('it hides, shows, and is still there after a reload');
+
+  const o = [-s.map.size.x0, -s.map.size.z0], sheet = (x, z) => [o[0] + x - layout.jam[0], o[1] + z - layout.jam[1]];
+  await drag('jam2', ...sheet(-42, -175)); await drag('well', ...sheet(150, 230)); await draw('footpath', [sheet(150, 40), sheet(190, 80)]); await draw('hedge', [sheet(175, 45), sheet(165, 80)]); await p.click('[data-id=stile]'); await p.mouse.click(...await at(...sheet(170, 60)));
+  const saved = await get('#save'); out = toLayout(JSON.parse(fs.readFileSync(saved, 'utf8')), layout);
+  assert(Math.abs(out.layout.jams[1][1] + 175) < 2 && Math.abs(out.layout.well[0] - 150) < 2); assert.equal(out.layout.lines.length, layout.lines.length + 2); assert.deepEqual(out.left, []); assert(out.put.some(t => /stile/.test(t)));
+  s = await see(); await p.setInputFiles('#file', saved); await p.waitForFunction(t => toFile(now) === t, fs.readFileSync(saved, 'utf8')); done('moved and drawn over the valley, it goes back into layout.json');
+
+  const test = toLayout(JSON.parse(before), layout); assert.equal(test.layout.jam[0], layout.jam[0]); assert(test.left.some(t => /stream/.test(t)) && test.left.some(t => /^bog/.test(t))); assert(test.put.length > 20); done(`the test map: ${test.put.length} things put in, ${test.left.length} listed as not placed`);
 
   assert.deepEqual(wrong, []); done('no console errors, nothing fetched'); await b.close(); console.log('PASS ' + which);
 })().catch(e => { console.error('FAIL', e); process.exit(1); });
