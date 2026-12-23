@@ -8,3 +8,5 @@ The person said yes to finishing all of them tonight, so that the story can be p
    three stages, each with a rest after it: the near side, the great trunks in the middle, the far side by the ferry. A crew to place: whoever you helped or who thinks well of you turns up (`tale.has("helped", ...)`, `Name.of(tale).to(who)`), at least the two lads for
    anyone, and calls to them work as at home. A mistake costs a rush of water and time, never the game. When it is clear: `finished {jam = 4}`, which the last gathering waits for.
 4. The scripted player opens each jam the good way and the hard way and prints the minutes.
+5. A jam is finished only when every last loose log is out of the stream (the person was asked, and chose that). So no log may end where nobody can reach it. The river stays as dangerous as it is: rushes, lost time, never a loss.
+6. Juno works all of the great jam; the talk agent has her die some days after it. The way without her must exist there too.

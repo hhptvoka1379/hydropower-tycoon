@@ -200,6 +200,14 @@ Quotes are your exact words. Started 2026-12-23.
 - **Heavy drawing is batched and run on your Mac, which has the graphics power.** You, 2026-12-23. "remember you can do batch work and then give me a command to run it on my local machine here that has more than enough GPU power"
 - **Several sessions work at once from your other setup, each delivering to its own branch.** You, 2026-12-23. "give me more work (several agents can run at once) to deliver onto the branches from my other setup" (Jobs are in `handoff/`: valley, air, timber, map tool.)
 - **The game must tell you what to do: how binding works, what the jobs are, where to go. A little gnome may pop up, name the key and run off.** You, 2026-12-23. "there's no onscreen prompt (maybe a little gnome appears and tells me which key to press before running away" and "quests aren't explained" and "also no waypoints". Replaces the earlier rule of no prompts at all.
+- **You play a woman.** You (chosen from options), 2026-12-23. "A woman"
+- **A jam is finished only when every last log is out, and the gnome shows you where the last ones are.** You (chosen from options), 2026-12-23. "Every last log"
+- **The river stays as dangerous as it is: it can sweep you away and cost you time, but you never lose.** You (chosen from options), 2026-12-23. "Keep it like this (Recommended)"
+- **The village and the church are full of people, some of them praying in the church.** You, 2026-12-23. "the village! and the church! people praying in the church would be nice!"
+- **Juno may die, late and quietly.** You (chosen from options), 2026-12-23. "Juno may die"
+- **The gnome comes when something is new or you are stuck, not more.** You (chosen from options), 2026-12-23.
+- **There is a real ending with names, and then you can play on.** You (chosen from options), 2026-12-23. "Both"
+- **Good-looking people, knowing what to do, and playable to the end matter equally.** You, 2026-12-23. "all three?"
 - **Faces must be right in the bones: more human, not jagged, no deformed skulls.** You, 2026-12-23. "more human, less jagged, less deformed skulls, they were wrong at the bone structure level tbf"
 - **Finish jams two, three and the great jam in the night of 23 December.** You (chosen from options), 2026-12-23. "Yes, all of them (Recommended)"
 - **The writer's stories stay: Perry's willow, Edgar's letters, Will the wheelwright, Ann born in your cottage.** You (chosen from options), 2026-12-23. "Keep them all (Recommended)"

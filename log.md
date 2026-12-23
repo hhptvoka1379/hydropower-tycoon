@@ -130,3 +130,4 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - You said yes to Hob the gnome, numbered jobs on the map and the pole with a red rag, and asked for Tab suggestions, the gnome at the binding and at the straw, and more jolly women. Passed on to the guide agent.
 - Work goes on overnight, as you said. Talk is on the main work branch after all its checks passed.
 - Before the night you answered three questions: finish all the jams, rebuild the faces from the skull up, keep the stories. The jams agent starts as soon as one of the five running agents is done.
+- You answered eight more questions before the night; they are in `decisions.md`. Waiting for a free place among the five: the jams agent, and a second round for the talk agent (you are a woman, Juno, the ending, plainer jobs, villagers).
