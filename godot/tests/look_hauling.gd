@@ -61,15 +61,19 @@ func bunch() -> void:
 	await wait(1.5)
 	await see("bunch", 8.6, 10.4, Vector3(10.0, 0.2, 7.2))
 	var b := give(60.0, 330.0)
-	put(b, Vector3(9.4, 0.5, 11.6), 0.0)
+	put(b, Vector3(10.0, 0.5, 14.0), 0.0)
 	await wait(1.5)
 	m.mode = ""
-	await stand(9.4 + float(b.get_meta("half")) + 0.8, 12.6)
+	await stand(10.0 + float(b.get_meta("half")) + 0.8, 14.0)
 	await face(b.global_position)
 	m.held = m.drift.hold(b, m.pos, m._hand_at)
 	m.player.add_collision_exception_with(b)
 	await wait(2.0)
-	await see("held", m.pos.x, m.pos.z, m.pos + Vector3(-3.0, 0.7, -1.5))
+	await face(m.pos + Vector3(-3.0, 0.5, -0.4))
+	await wait(1.5)
+	print("held end is %.2f m from the hand, %.2f m up" % [m.drift.strain(m.held), b.to_global(m.held.at).y - m.pos.y])
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_jpg(out.path_join("held.jpg"), 0.85)
 	m._let_go()
 
 func pull() -> void:

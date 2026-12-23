@@ -345,6 +345,16 @@ func _across(body: RigidBody3D) -> Vector3:
 func _hand_at() -> Vector3:
 	return player.position + Basis(Vector3.UP, yaw) * Vector3(0.24, 1.1, -0.85)
 
+## Your hands stay either side of the log's end wherever you look, as far as your arms reach.
+func _carry() -> void:
+	var body: RigidBody3D = held.body
+	var tip: Vector3 = cam.to_local(body.to_global(held.at + Vector3(0, signf(held.at.y) * 0.1, 0)))
+	var at := Vector3(0.24, -0.4, -0.57)
+	if tip.z < -0.25:
+		at = tip.limit_length(0.72)
+	var wide := clampf(float(body.get_meta("r")) + 0.04, 0.15, 0.24)
+	hands.empty([at + Vector3(-wide, -0.09, 0.03), Vector3(30, -40, 60), 0.7], [at + Vector3(wide, -0.09, 0.03), Vector3(30, 40, -60), 0.7])
+
 func _let_go() -> void:
 	if not held:
 		return
@@ -681,7 +691,7 @@ func _process(dt: float) -> void:
 				hands.empty([Vector3(-0.297, 0.054, -0.407), Vector3(38, -32, 58), 0.8], [Vector3(0.297, 0.054, -0.407), Vector3(38, 32, -58), 0.8], true)
 		_:
 			if held:
-				hands.empty([Vector3(0.05, -0.36, -0.6), Vector3(20, -20, -60), 0.6], [Vector3(0.42, -0.36, -0.58), Vector3(20, 20, 60), 0.6])
+				_carry()
 			elif twine:
 				hands.empty([Vector3(-0.2, -0.27, -0.45), Vector3(20, -25, 40), 0.55], [Vector3(0.2, -0.24, -0.44), Vector3(20, 25, -60), 0.75])
 			else:

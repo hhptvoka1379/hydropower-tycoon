@@ -173,6 +173,7 @@ func drag(body: RigidBody3D, to: Vector2, via: Array[Vector2] = []) -> bool:
 func pry(body: RigidBody3D) -> bool:
 	var from: float = m.played
 	var heaves := 0
+	var over := 0                # a few more once it is clear, so that the next does not knock it back
 	while is_instance_valid(body) and drift.in_stream(body, m.RUNNING) and heaves < 150:
 		var p := body.global_position
 		var side := 1.0 if p.x > m.land.cx(p.z) - 1.0 else -1.0
@@ -182,8 +183,12 @@ func pry(body: RigidBody3D) -> bool:
 		await have("lever")
 		var last := heaves
 		for i in 14:
-			if not is_instance_valid(body) or not drift.in_stream(body, m.RUNNING):
+			if not is_instance_valid(body):
 				break
+			if not drift.in_stream(body, m.RUNNING):
+				over += 1
+				if over > 4:
+					break
 			if m.target != body and not await sight(body, body.get_meta("half")):
 				break
 			if Haul.pace(drift.kg(body), drift.afloat(body)) > 0.0:
