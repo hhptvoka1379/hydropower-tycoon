@@ -3,11 +3,27 @@ extends RefCounted
 
 const AROUND := [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(1, -1), Vector2i(-1, 1), Vector2i(-1, -1)]
 
+const LIMIT := 1500      # cells to look at before making do with the nearest that was found
+
 var cell := 0.5
 var cost: Callable      # cost(p: Vector2) -> float: 1 is open ground, more is worth going round, INF cannot be
-var climb: Callable     # climb(a: Vector2, b: Vector2) -> bool: is the bank between them one you can take
+var rise: Callable      # rise(p: Vector2) -> float: how high the ground is
+var steep := 1.0        # the steepest bank to be taken: so much up or down for one along
 var known := {}         # cells already asked about
+var high := {}          # and how high they are
+var spots := {}         # the same for spots between them
 var heap := []          # [how promising, cell], best first
+
+# The search in hand.
+var a: Vector2
+var b: Vector2
+var start: Vector2i
+var came := {}
+var gone := {}
+var done := {}
+var best: Vector2i
+var best_left := 0.0
+var path := PackedVector2Array()
 
 func _cell(p: Vector2) -> Vector2i:
 	return Vector2i((p / cell).round())
@@ -19,35 +35,72 @@ func at(c: Vector2i) -> float:
 		known[c] = v
 	return v
 
+func _high(c: Vector2i) -> float:
+	var v: Variant = high.get(c)
+	if v == null:
+		v = rise.call(Vector2(c) * cell)
+		high[c] = v
+	return v
+
+## The very spot, near enough: the middle of a cell can be open and its corner not.
+func _spot(p: Vector2) -> float:
+	var c := Vector2i((p / cell * 4.0).round())
+	var v: Variant = spots.get(c)
+	if v == null:
+		v = cost.call(p)
+		spots[c] = v
+	return v
+
 ## Open ground all the way there.
-func straight(a: Vector2, b: Vector2) -> bool:
-	var n := maxi(1, ceili(a.distance_to(b) / (cell * 0.5)))
-	var last := a
-	var from := _cell(a)
+func straight(from: Vector2, to: Vector2) -> bool:
+	var n := maxi(1, ceili(from.distance_to(to) / (cell * 0.5)))
+	var step := from.distance_to(to) / n
+	var last: float = rise.call(from)
 	for i in range(1, n + 1):
-		var p := a.lerp(b, float(i) / n)
-		var c := _cell(p)
-		if (c != from and at(c) > 1.0) or not climb.call(last, p):
+		var p := from.lerp(to, float(i) / n)
+		if _spot(p) > 1.0 and (step * i > 0.3 or _spot(from) <= 1.0):      # you may be up against something, and leave it
 			return false
-		last = p
+		var y: float = rise.call(p)
+		if absf(y - last) > steep * step:
+			return false
+		last = y
 	return true
 
 ## The points to walk to, one after another, to get from a to b. If b cannot be had it ends as near as can be got;
 ## empty when there is nowhere nearer to go.
-func find(a: Vector2, b: Vector2, limit := 5000) -> PackedVector2Array:
-	if straight(a, b):
-		return PackedVector2Array([b])
-	var start := _cell(a)
+func find(a: Vector2, b: Vector2) -> PackedVector2Array:
+	begin(a, b)
+	while not look():
+		pass
+	return path
+
+func begin(a_: Vector2, b_: Vector2) -> void:
+	a = a_
+	b = b_
+	start = _cell(a)
+	came = {}
+	gone = {start: 0.0}
+	done = {}
+	best = start
+	best_left = a.distance_to(b)
+	heap = [[best_left, start]]
+	path = PackedVector2Array()
+
+## Some of the search, so that a long one can be spread over a few moments. True when `path` is ready.
+func look(cells := LIMIT) -> bool:
+	if done.is_empty() and straight(a, b):
+		path = PackedVector2Array([b])
+		return true
+	var free := _spot(a) < INF              # in a gap, though the middle of the cell be shut
 	var end := _cell(b)
 	var open_end: bool = at(end) < INF
-	var came := {}
-	var gone := {start: 0.0}
-	var done := {}
-	var best := start
-	var best_left := a.distance_to(b)
 	var there := false
-	heap = [[best_left, start]]
-	while not heap.is_empty() and done.size() < limit:
+	var enough := mini(done.size() + cells, LIMIT)
+	while not heap.is_empty():
+		if done.size() >= enough:
+			if enough < LIMIT:
+				return false
+			break
 		var c: Vector2i = _pop()
 		if done.has(c):
 			continue
@@ -61,7 +114,10 @@ func find(a: Vector2, b: Vector2, limit := 5000) -> PackedVector2Array:
 			best = c
 			there = c == end
 			break
-		var stuck: bool = at(c) == INF      # already in among it: any way out will do
+		var first := free and c == start
+		if first:
+			here = a
+		var stuck: bool = at(c) == INF and not first      # already in among it: any way out will do
 		for d: Vector2i in AROUND:
 			var q := c + d
 			if done.has(q):
@@ -71,39 +127,40 @@ func find(a: Vector2, b: Vector2, limit := 5000) -> PackedVector2Array:
 				if not stuck:
 					continue
 				k = 20.0
-			elif d.x != 0 and d.y != 0 and not stuck and (at(c + Vector2i(d.x, 0)) == INF or at(c + Vector2i(0, d.y)) == INF):
-				continue                    # not across the corner of something
 			var p := Vector2(q) * cell
-			if not climb.call(here, p):
-				continue
-			var far: float = gone[c] + here.distance_to(p) * k
+			var step := here.distance_to(p)
+			if not stuck and (absf(_high(q) - _high(c)) > steep * step or ((first or (d.x != 0 and d.y != 0)) and _spot((here + p) * 0.5) == INF)):
+				continue                    # too steep, or across the corner of something
+			var far: float = gone[c] + step * k
 			if far < gone.get(q, INF):
 				gone[q] = far
 				came[q] = c
 				_push(far + p.distance_to(b), q)
-	var cells := PackedVector2Array()
+	_trace(there)
+	return true
+
+func _trace(there: bool) -> void:
+	var line := PackedVector2Array()
 	var c := best
 	while c != start:
-		cells.append(Vector2(c) * cell)
+		line.append(Vector2(c) * cell)
 		c = came[c]
-	cells.reverse()
+	line.reverse()
 	if there:
-		if cells.is_empty():
-			cells.append(b)
+		if line.is_empty():
+			line.append(b)
 		else:
-			cells[cells.size() - 1] = b
+			line[line.size() - 1] = b
 	# Pull the string tight: go straight wherever the ground between is open.
-	var out := PackedVector2Array()
 	var from := a
 	var i := 0
-	while i < cells.size():
+	while i < line.size():
 		var j := i
-		while j + 1 < cells.size() and straight(from, cells[j + 1]):
+		while j + 1 < line.size() and straight(from, line[j + 1]):
 			j += 1
-		from = cells[j]
-		out.append(from)
+		from = line[j]
+		path.append(from)
 		i = j + 1
-	return out
 
 func _push(f: float, c: Vector2i) -> void:
 	var i := heap.size()
