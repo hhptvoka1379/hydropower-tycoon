@@ -8,26 +8,24 @@ session, then checked by several independent testers. Most of what they proved w
 ![The overgrown way to the second jam](valley-overgrown.jpg)
 ![The second jam in the deep wood](valley-jam2.jpg)
 ![The mill and the footbridge](valley-mill.jpg)
-![The hollow way from the lookout](valley-lookout.jpg)
+![The ford](valley-ford.jpg)
 ![The map](valley-map.jpg)
+
+The views are from the merged game, with air, timber, hauling and map-tool.
 
 ## What still fails or falls short
 
-- **The tour fails one check**, "the map fills in as you walk", every time. The fault is in the test (request 1).
+- **On this branch alone the tour fails one check**, "the map fills in as you walk", every time. The fault is in the
+  test, which is hauling's. With `valley-for-hauling.patch` the tour passes in the merged game.
 - **120 frames a second on the M5 is not tested.** The numbers from this iMac are below.
-- **The first jam needs about 2,770 draw calls**, against 100 to 1,240 in the other views. The most likely cause
-  is its loose timber, which is not in valley's files.
-- **Two of the three green hay meadows have no channel.** The one by the river has. The ditches stay dry in play,
-  because the river never rises to the top of its banks.
-- **Jam 3 still shows from the pack way level with jam 2**: 42% of its outline, down from 84%.
 - **A horse could still reach the second jam down through the river.** The hedges close the dry ways only.
-- **Logs can still ground on the bars** when you walk along beside them. That was seen with lower bars than now;
-  it was not tried again. With the player at the first jam, all 9 reach the mill.
 - **It takes long to start**: 13 to 20 s to the first picture on this iMac when busy. Over a third is the first draw.
-- **To look at**: tree shadows are made of large slabs, leaves are big flat diamonds close up, one pool looks like
-  a black disc from high up, and the second river seen from the gate on the hill is only a thin pale line.
-- **Jams 2 to 4 are only to look at.** Built by the hauling branch's rules they will look lower. Jams 2 and 3 have
-  an open end column, so their pools would drain once they can be played.
+- **The second river**, seen from the gate on the hill, is only a thin pale line.
+- **Jam 4 still shows from the far, western bank at jam 3** (37% of its outline). From the ways it is 8%.
+- **Now and then a log stops just short of the mill** when you walk beside the timber: 2 of 9 in one run of four.
+- **The three ditches in the parched meadow stay dry**, also when the stream runs.
+- **Jams 2 to 4 are only to look at** until hauling builds them for play. Use the seeds in `land.UPPER` then: with
+  them every crest stands above the pool, under the old rules and hauling's.
 
 ## What was wrong and is now fixed
 
@@ -44,6 +42,12 @@ session, then checked by several independent testers. Most of what they proved w
 | Parched-meadow ditches climbed to 2.9 m above the river | Shortened to where a full river could reach |
 | With the hauling branch, no loose log reached the mill | Bed stones sit lower, bars are lower, no bridge posts in midstream: 9 of 9 arrive |
 | With the air branch, the upper jams would sway by 3 to 10 m (worked out, not seen) | Jams, gates, stiles and stones have a still material |
+| Two of three hay meadows had no channel, and the ditches stayed dry | Both meadows moved down to the river, and every one has a channel that holds water when the stream runs |
+| Jam 3 in view from the pack way beside jam 2 | The way bends behind alders: 84% of its outline at first, 4 to 6% now |
+| Logs grounded when you walked beside them | The middle 8 m of the bed is kept low: 7, 9, 9 and 9 of 9 arrive in four runs, where it was 3 of 9 |
+| Jams 2 and 3 had an open end column | New seeds, whose crests all stand above the pool |
+| Leaves were big flat diamonds, and tree shadows were slabs | Each piece is cut into a twig with leaves, and shadows come from a mesh of their own |
+| One pool looked like a black disc | It took itself to lie among the river's reeds; pools now have their own water |
 | Smaller things: a fence across the mill path, a high step on to the footbridge, a way through the horse and the stall, seams in thatch and wood | Fixed |
 
 The valley's own check used to skip the overgrown way and any water near the river, which is how the drowned ways
@@ -51,80 +55,64 @@ were missed. It no longer skips them, and it now checks that every field has a w
 
 ## Checks
 
-"Together" is valley with air a1be11c, timber 444a135, hauling 22d583d and map-tool e3def89. They merge with no
-conflicts.
+"Together" is valley with air a1be11c, timber 444a135, hauling 22d583d, map-tool e3def89 and
+`valley-for-hauling.patch`. The branches merge with no conflicts.
 
-| Check | Valley | Together |
+| Check | Valley alone | Together |
 |---|---|---|
 | look_valley check | pass | pass |
 | jam | pass | pass |
 | body | pass | pass |
-| tour | 1 FAIL (the map) | 3 FAIL (the map, and two about binding a bunch) |
-| haul, mill part, with request 3 | not there | pass, 9 of 9 |
-
-The two bunch failures come and go, and were also seen on hauling alone. The other parts of the haul test passed on
-an earlier merge and were not run again on this one.
+| tour | 1 FAIL (the map) | pass, 4 of 4 |
+| haul, all parts | not there | 1 run: all but the "by hand" part, which failed. Alone, that part passed 3 of 3. Being looked into |
 
 ## Speed
 
-iMac, i9-9900K and Radeon Pro Vega 48, vsync off. One run each, with the Mac lightly loaded.
+iMac, i9-9900K and Radeon Pro Vega 48, vsync off, one run each, with other work on the Mac. Views at 1440 by 900:
 
-A walk at 3420 by 2082:
+| View | Alone, ms | Triangles | Calls | Together, ms | Triangles | Calls |
+|---|---|---|---|---|---|---|
+| jam | 12.0 | 761,000 | 2,765 | 6.3 | 785,000 | 491 |
+| overgrown | 11.0 | 1,761,000 | 518 | 7.1 | 1,408,000 | 457 |
+| lookout | 10.8 | 1,277,000 | 1,241 | 6.2 | 1,041,000 | 484 |
+| jam2 | 10.5 | 1,869,000 | 388 | 7.1 | 1,397,000 | 336 |
+| above3 | 8.2 | 816,000 | 299 | 5.5 | 653,000 | 295 |
+| withies | 8.2 | 701,000 | 334 | 6.3 | 601,000 | 326 |
+| ford | 8.0 | 488,000 | 344 | 5.5 | 455,000 | 330 |
+| jam3 | 8.0 | 916,000 | 311 | 5.5 | 735,000 | 298 |
+| crossing | 6.8 | 423,000 | 280 | 4.7 | 396,000 | 264 |
+| mill | 6.8 | 261,000 | 189 | 4.6 | 255,000 | 183 |
+| village | 6.4 | 463,000 | 173 | 4.5 | 402,000 | 161 |
 
-| Walk | Average | Slowest hundredth | Worst | Most triangles | Most draw calls |
+The first jam's 2,765 calls are gone once the other branches are in: they bring a new renderer, simpler logs and fewer
+of them. The dearest thing at the jam is then the water, about 1.5 ms (`water.gdshader`, air).
+
+**One walk at 3420 by 2082**, from the mill to the furthest jam and then from the stream to the village:
+
+| Game | Average | Slowest hundredth | Worst | Most triangles | Most calls |
 |---|---|---|---|---|---|
-| Mill to the furthest jam | 8.5 ms | 12.5 ms | 169 ms | 1.81 million | 2,778 |
-| Stream to village | 8.3 ms | 11.0 ms | 22 ms | 1.80 million | 541 |
+| Alone, before the last round of fixes | 8.5 ms | 12.5 ms | 169 ms | 1.81 million | 2,778 |
+| Together | 5.7 ms | 7.7 ms | 98 ms | 1.68 million | 577 |
 
-Views at 1440 by 900:
-
-| View | ms | Triangles | Draw calls |
-|---|---|---|---|
-| jam | 11.0 | 772,000 | 2,761 |
-| lookout | 10.7 | 1,314,000 | 1,243 |
-| overgrown | 10.2 | 1,879,000 | 524 |
-| jam2 | 10.1 | 1,868,000 | 390 |
-| wood | 9.6 | 1,589,000 | 493 |
-| jam3 | 8.3 | 992,000 | 328 |
-| bog3 | 8.3 | 636,000 | 314 |
-| above3 | 8.2 | 832,000 | 308 |
-| jam4 | 7.8 | 646,000 | 234 |
-| ford | 7.8 | 456,000 | 336 |
-| crossing | 6.9 | 427,000 | 280 |
-| mill | 6.8 | 286,000 | 194 |
-| corn | 6.4 | 445,000 | 258 |
-| village | 6.3 | 449,000 | 163 |
-| lane | 6.1 | 476,000 | 218 |
-| gate | 5.1 | 203,000 | 97 |
+An earlier version of this report gave two rows for this walk under the wrong names. Both were the same walk, the
+second with the first jam's timber hidden.
 
 **The short stalls** come mostly from outside the game. They were as common standing still as walking, and 45 of 54
 fell at the moment a separate small program was held up too. What held them up is not proven. On the quieter Mac the
 last walk had two frames over 40 ms.
 
-**Cheapest next cut:** two shadow splits instead of the present setting in `weather.gd` (air). It takes 400,000 to
-490,000 triangles off the deep wood and was the only cut that also looked faster. Look at the shadows before keeping it.
-
 ## Requests to the others
 
-**1. Hauling, `tests/tour.gd:102`.** The test walks the old small world. The map has 60 squares across, so each is
-now 15 m, not 2 m. With these points it passes:
-```diff
--	for p in [[17, 5], [21, -8], [27, -8], [19, 20], [9, 28], [9, -20]]:
-+	for p in [[47, 60], [142, 108], [24, 150], [-3, -80], [24, -184], [20, -366]]:
+**1 to 3. Hauling: apply `valley-for-hauling.patch`**, which lies beside this report:
+```bash
+git apply handoff/reports/valley-for-hauling.patch
 ```
-
-**2. Hauling, `scripts/main.gd`, `water_at`.** Above the second jam you walk through a metre of water as if it were
-dry. Tried, and the body test passes:
-```diff
--	return shown if p.z < land.layout.jam[1] else land.low_y
-+	return land.water_level(p.x, p.z)
-```
-
-**3. Hauling, `tests/haul.gd:160`.** The mill is 262 m down the stream now and logs take about 5 minutes:
-```diff
--	await w.wait(150.0)
-+	await w.wait(360.0)
-```
+It makes four changes:
+- `scripts/main.gd`: `water_at` asks the land for the water's level. Now you walk through a metre of water above the
+  second jam as if it were dry.
+- `tests/tour.gd`: the map check walks the new valley, not the old small one.
+- `tests/tour.gd`: the logs for the bunch are laid furthest first.
+- `tests/haul.gd`: waits 360 s for the timber, because the mill is 262 m down the stream now.
 
 **4. Hauling, later.** The horse should be 1.2 m wide and refuse the river once she walks to the second jam.
 `solid.gd` builds the timber's bed only from z -25 to 55, and its rebuild every 18 m costs 5 to 9 ms in one frame.
