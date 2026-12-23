@@ -1,0 +1,306 @@
+extends "res://tests/tour.gd"
+## A pair of hands for the checks: walks, looks, clicks and shouts with real keys, at a person's speed.
+
+const BEAT := 0.9            # between one heave and the next
+const LOOK := 0.5            # to turn and find what you want
+
+const Haul := preload("res://logic/haul.gd")
+
+signal done
+var job: Callable
+var drift: Node3D
+var place: Node3D
+var note := {}               # where the time goes
+
+func _ready() -> void:
+	m = get_parent()
+	drift = m.drift
+	place = m.place
+	_go.call_deferred()
+
+func _go() -> void:
+	await wait(0.5)
+	await job.call(self)
+	done.emit()
+
+func tell(what: String) -> void:
+	if "--talk" in OS.get_cmdline_user_args():
+		print("   %5.0f s  %s" % [m.played, what])
+
+func press(k: Key, down: bool) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.keycode = k
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func flat(p: Vector3) -> Vector2:
+	return Vector2(p.x, p.z)
+
+## Walk there on your own feet, going round whatever stops you. False if you gave up.
+func go(x: float, z: float, near := 0.5, run := false) -> bool:
+	var to := Vector2(x, z)
+	var from := flat(m.player.position).distance_to(to)
+	var limit := from * 1.4 + 12.0
+	var t := 0.0
+	var since := 0.0
+	var best := INF
+	press(KEY_W, true)
+	if run:
+		press(KEY_SHIFT, true)
+	while t < limit and flat(m.player.position).distance_to(to) > near:
+		var d := to - flat(m.player.position)
+		m.yaw = lerp_angle(m.yaw, atan2(-d.x, -d.y), 0.25)
+		m.pitch = lerpf(m.pitch, -0.25, 0.1)
+		await get_tree().physics_frame
+		t += 1.0 / 60.0
+		if d.length() < best - 0.15:
+			best = d.length()
+			since = t
+		elif t - since > 2.0:
+			var side := KEY_A if randf() < 0.5 else KEY_D
+			press(side, true)
+			await wait(0.8)
+			press(side, false)
+			t += 0.8
+			since = t
+			best = INF
+	press(KEY_W, false)
+	press(KEY_SHIFT, false)
+	return flat(m.player.position).distance_to(to) <= near + 0.3
+
+func look(p: Vector3) -> void:
+	await wait(LOOK - 0.25)
+	await face(p)
+
+func have(t: String) -> void:
+	while m.hands.current() != t:
+		await key(KEY_O)
+		await wait(0.2)
+
+func spend(what: String, from: float) -> void:
+	note[what] = note.get(what, 0.0) + m.played - from
+
+## Find some part of this body you can see and reach. False if there is none.
+func sight(body: Node3D, half: float, ends_first := false) -> bool:
+	for t: float in ([0.85, -0.85, 0.5, -0.5, 0.0] if ends_first else [0.0, 0.5, -0.5, 0.85, -0.85]):
+		if not is_instance_valid(body):
+			return false
+		var p: Vector3 = body.global_position + body.global_basis.y.normalized() * half * t
+		if p.distance_to(m.cam.global_position) < 4.4:
+			await face(p)
+			if m.target == body:
+				return true
+	return false
+
+func loose_in_stream() -> Array:
+	return drift.loose.filter(func(b: RigidBody3D) -> bool: return not drift.gripped(b) and drift.in_stream(b, m.RUNNING))
+
+## Take one log out of the jam. Returns its body, or null.
+func work_free(p: Dictionary) -> RigidBody3D:
+	var from: float = m.played
+	var id: String = p.id
+	var mid: Vector3 = (p.a + p.b) * 0.5
+	var got: RigidBody3D = null
+	for side: float in [0.0, 0.3, -0.3, 0.45, -0.45]:
+		var at: Vector3 = p.a.lerp(p.b, 0.5 + side)
+		await go(clampf(at.x, place.jam.x0 - 6.5, place.jam.x0 + 6.5), 1.0)
+		await wait(LOOK)
+		var n: Node3D = place.timber.get(id)
+		while n and place.jam.find(id).brush and not place.brush[id].is_empty():
+			await have("billhook")
+			await face(place.brush[id][-1].global_position)
+			if m.target_kind != "brush":
+				break
+			await click()
+			await wait(BEAT)
+		if not n or place.jam.find(id).is_empty() or not await sight(n, p.long * 0.5):
+			continue
+		await have("lever")
+		for i in 40:
+			var count: int = drift.loose.size()
+			await click()
+			if not place.timber.has(id):
+				got = drift.loose.filter(func(b: RigidBody3D) -> bool: return b.get_meta("parts")[0].id == id)[0]
+				break
+			if place.jam.effort(p) > 28.0:
+				break
+			await wait(BEAT)
+			if m.target != n and not await sight(n, p.long * 0.5):
+				break
+		if got or not place.timber.has(id):
+			break
+	spend("freeing", from)
+	if got:
+		await wait(1.5)         # watch what it does
+	return got
+
+## Take hold of the end nearer the bank and bring it to `to`.
+func drag(body: RigidBody3D, to: Vector2) -> bool:
+	var from: float = m.played
+	for i in 3:
+		if not is_instance_valid(body):
+			return false
+		var y: Vector3 = body.global_basis.y * float(body.get_meta("half"))
+		var ends := [body.global_position - y, body.global_position + y]
+		var end: Vector3 = ends[0] if flat(ends[0]).distance_to(to) < flat(ends[1]).distance_to(to) else ends[1]
+		var off := (to - flat(end)).normalized() * 1.2
+		await go(end.x + off.x, end.z + off.y, 0.7)
+		await wait(LOOK)
+		await have("rod")
+		if is_instance_valid(body) and await sight(body, body.get_meta("half"), true):
+			await click()
+		tell("drag %.0f kg, held %s, at %s, me %s, target %s" % [drift.kg(body), not m.held.is_empty(), body.global_position.snappedf(0.1), m.pos.snappedf(0.1), m.target_kind])
+		if m.held and m.held.body == body:
+			await go(to.x, to.y, 0.7)
+			var ok: bool = m.held and m.held.body == body
+			tell("brought to %s, still held %s" % [body.global_position.snappedf(0.1) if is_instance_valid(body) else Vector3.ZERO, ok])
+			if m.held:
+				await click()
+			if ok:
+				spend("dragging", from)
+				return true
+	spend("dragging", from)
+	return false
+
+## Lever a log too heavy to drag until it is clear of the stream.
+func pry(body: RigidBody3D) -> bool:
+	var from: float = m.played
+	var heaves := 0
+	while is_instance_valid(body) and drift.in_stream(body, m.RUNNING) and heaves < 150:
+		var p := body.global_position
+		var side := 1.0 if p.x > m.land.cx(p.z) - 1.0 else -1.0
+		await go(p.x - side * 1.4, p.z, 0.6)
+		await have("lever")
+		var last := heaves
+		for i in 14:
+			if not is_instance_valid(body) or not drift.in_stream(body, m.RUNNING):
+				break
+			if m.target != body and not await sight(body, body.get_meta("half")):
+				break
+			m.yaw = -side * PI * 0.5 + clampf(wrapf(m.yaw + side * PI * 0.5, -PI, PI), -0.5, 0.5)
+			await get_tree().physics_frame
+			await click()
+			heaves += 1
+			await wait(BEAT)
+			if body.global_position.distance_to(m.player.position) > 2.6:
+				break
+		if heaves == last:
+			await go(p.x - side * 1.0, p.z + randf_range(-1.5, 1.5), 0.5)
+			heaves += 3
+	spend("levering", from)
+	return is_instance_valid(body) and not drift.in_stream(body, m.RUNNING)
+
+func shout_out(words: String) -> void:
+	await say(words)
+	await click()
+	await wait(0.6)
+
+## Take the ball of twine out of your pouch.
+func twine() -> void:
+	await key(KEY_I)
+	await wait(0.8)
+	var at: Vector3 = m.pockets.home(m.TWINE)
+	m.pockets.point(Vector2(at.x, at.y) - m.pockets.aim)
+	await wait(0.5)
+	await click()
+	await wait(0.6)
+
+## Tie a loose log or a bunch to the horse, get everyone clear and have it drawn to the pile.
+func by_horse(body: RigidBody3D) -> bool:
+	var from: float = m.played
+	for i in 3:
+		if not is_instance_valid(body):
+			break
+		var y: Vector3 = body.global_basis.y * float(body.get_meta("half"))
+		var ends := [body.global_position - y, body.global_position + y]
+		var end: Vector3 = ends[0] if ends[0].x > ends[1].x else ends[1]
+		await go(end.x + 1.2, end.z + 0.8, 0.7)
+		await wait(LOOK)
+		await have("rope")
+		if await sight(body, body.get_meta("half"), true):
+			await click()
+		if m.crew.tied:
+			break
+	if not m.crew.tied:
+		tell("could not tie %.0f kg" % drift.kg(body))
+		return false
+	await go(7.5, clampf(m.pos.z, 4.0, 12.0), 0.8)
+	if place.lads.any(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) < -0.3):
+		await shout_out("Stand clear!")
+		await wait(4.0)
+	await shout_out("Pull!")
+	var t := 0.0
+	while m.crew.pulling and t < 90.0:
+		await wait(0.5)
+		t += 0.5
+	tell("the horse took %.0f s, %s" % [t, "on the pile" if not is_instance_valid(body) else "left at %s" % body.global_position.snappedf(0.1)])
+	spend("with the horse", from)
+	return not is_instance_valid(body)
+
+## See to one loose log the way a sensible person would.
+func deal(body: RigidBody3D) -> void:
+	if Haul.pace(drift.kg(body)) > 0.0:
+		if not await drag(body, Vector2(place.pile_at.x - 2.4, place.pile_at.z - 1.0)):
+			tell("lost hold of %.0f kg" % (drift.kg(body) if is_instance_valid(body) else 0.0))
+	elif m.crew.rented:
+		await by_horse(body)
+	else:
+		await pry(body)
+	tell("dealt with one: %d on the pile, %d loose in the stream, %d in the jam" % [place.pile.pile.size(), loose_in_stream().size(), place.jam.logs.size()])
+
+## The whole job: drain it first, then from the top down, clearing each log before the next.
+func whole(hire: bool) -> void:
+	await wait(12.0)             # the sheet
+	await click()
+	await wait(2.0)
+	if hire:
+		await go(12.6, 1.2)
+		await look(place.bram.global_position + Vector3(0, 1.3, 0))
+		await click()
+		await wait(4.0)
+		for i in 2:
+			var lad: Node3D = place.lads[i]
+			await go(lad.position.x + 1.3, lad.position.z + 1.0)
+			await look(lad.position + Vector3(0, 1.1, 0))
+			await click()
+			await wait(4.0)
+			await click()
+			await wait(2.0)
+		tell("purse %d, horse %s, lads %s" % [m.pockets.pence, m.crew.rented, m.crew.lads.map(func(c: Dictionary) -> bool: return c.paid)])
+	await go(0.4, 1.4)
+	await have("rod")
+	for x: float in [0.6, 1.6, -0.6, 2.4]:
+		await look(Vector3(place.jam.x0 + x, -0.7, -1.4))
+		if m.target_kind == "log":
+			break
+	for i in 9:
+		await click()
+		await wait(BEAT)
+	if hire:
+		await go(3.0, 5.0)
+		await shout_out("To work!")
+	var t: float = m.played
+	while place.jam.level > -0.52 and m.played - t < 120.0:
+		await wait(1.0)
+	tell("drained to %.2f, leak %.4f" % [place.jam.level, place.jam.leak])
+	while m.played < 2400.0 and not m.when.has("finished"):
+		var out := loose_in_stream()
+		out.sort_custom(func(b: RigidBody3D, c: RigidBody3D) -> bool: return b.global_position.distance_to(m.pos) < c.global_position.distance_to(m.pos))
+		if not out.is_empty():
+			await deal(out[0])
+			continue
+		if m.opened:
+			await wait(1.0)
+			continue
+		var can: Array = place.jam.logs.filter(func(p: Dictionary) -> bool: return place.jam.effort(p) <= 28.0)
+		can.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.a.y + p.b.y > q.a.y + q.b.y)
+		if place.jam.load > 0.12:
+			await wait(4.0)      # let the ditches clear
+			continue
+		var got: RigidBody3D = null
+		for p: Dictionary in can.slice(0, 4):
+			got = await work_free(p)
+			if got or m.opened:
+				break
+		tell("freed %s, water %.2f" % ["%.0f kg" % drift.kg(got) if is_instance_valid(got) else "nothing", place.jam.level])

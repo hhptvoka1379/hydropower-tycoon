@@ -99,8 +99,8 @@ func _jam() -> void:
 	Timber.wet(land.layout.stream.pool)
 
 ## The silt goes out from under with the water.
-func sink(level: float) -> void:
-	packing.position.y = remap(clampf(level, Jam.EMPTY, Jam.FULL), Jam.FULL, Jam.EMPTY, 0.0, -0.9)
+func sink(level: float, dt: float) -> void:
+	packing.position.y = lerpf(packing.position.y, remap(clampf(level, Jam.EMPTY, Jam.FULL), Jam.FULL, Jam.EMPTY, 0.0, -0.9), 1.0 - exp(-dt * 0.8))
 
 ## Cut one clump away. The log is clear once its last clump is gone.
 func cut(clump: Node3D) -> void:
@@ -112,6 +112,11 @@ func cut(clump: Node3D) -> void:
 	tw.tween_property(clump, "position", clump.position + Vector3(0, -0.9, 1.6), 0.5).set_ease(Tween.EASE_IN)
 	tw.parallel().tween_property(clump, "scale", Vector3.ONE * 0.4, 0.5)
 	tw.tween_callback(clump.queue_free)
+
+## Every clump off a log at once.
+func cut_all(id: String) -> void:
+	for c: Node3D in brush.get(id, []).duplicate():
+		cut(c)
 
 func _seat(n: Node3D, a: Vector3, b: Vector3) -> void:
 	Shape.lay(n, a, b)
@@ -135,31 +140,43 @@ func stir(id: String, far: float) -> void:
 		ring = next
 		size *= 0.55
 
+## One movement at a time: a new one takes over from the last.
+func _move(n: Node3D) -> Tween:
+	if n.has_meta("move") and n.get_meta("move").is_valid():
+		n.get_meta("move").kill()
+	var tw := n.create_tween()
+	n.set_meta("move", tw)
+	return tw
+
 func _rock(id: String, by: Vector3, wait: float) -> void:
 	var n: Node3D = timber[id]
 	var p: Dictionary = jam.find(id)
 	var home: Vector3 = (p.a + p.b) * 0.5
-	var tw := n.create_tween()
+	var tw := _move(n)
 	tw.tween_interval(wait)
 	tw.tween_property(n, "position", home + by, 0.1).set_ease(Tween.EASE_OUT)
 	tw.tween_property(n, "position", home, 0.45).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
-## Take a log out and show what the rules say followed. A hauled log is left for the horse to drag.
+## Take a log out and show what the rules say followed. It rolls out of the face of the jam and lies there,
+## unless the horse has it. out.body is the log, loose.
 func take(id: String, hauled := false) -> Dictionary:
 	var was := {}
 	for p: Dictionary in jam.logs:
 		was[p.id] = [p.a, p.b, p.r]
 	var out: Dictionary = jam.take(id)
-	var n: Node3D = timber[id]
-	timber.erase(id)
+	out.body = _wash(id, was[id])
+	out.body.set_meta("mild", 3.0)
 	if not hauled:
-		_stack(n, was[id])
+		var ends: Array = was[id]
+		var far: float = land.layout.jam[1] + 2.2 + absf(ends[1].z - ends[0].z) * 0.5 - (ends[0].z + ends[1].z) * 0.5
+		drift.shove(out.body, Vector3(0.0, 0, maxf(far, 0.6)), 1.5)
 	for p: Dictionary in jam.logs:
 		if not p.a.is_equal_approx(was[p.id][0]) or not p.b.is_equal_approx(was[p.id][1]):
 			_settle(timber[p.id], was[p.id], p)
 	for gone: String in out.swept:
-		_wash(timber[gone], was[gone])
-		timber.erase(gone)
+		var b := _wash(gone, was[gone])
+		b.linear_velocity = Vector3(randf_range(-0.6, 0.6), 0.4, 1.5)
+		b.angular_velocity = Vector3(randf_range(-0.5, 0.5), randf_range(-0.8, 0.8), 0)
 	for k: String in brush:         # clumps go with their logs
 		for c: Node3D in brush[k].duplicate():
 			if not timber.has(k):
@@ -172,7 +189,7 @@ func _settle(n: Node3D, was: Array, p: Dictionary) -> void:
 	var b: Vector3 = p.b
 	var drop: float = (was[0].y + was[1].y - a.y - b.y) * 0.5
 	var mine: Array = brush.get(p.id, [])
-	var tw := n.create_tween()
+	var tw := _move(n)
 	tw.tween_method(func(t: float) -> void: _seat(n, was[0].lerp(a, t), was[1].lerp(b, t)), 0.0, 1.0, 0.35 + clampf(drop, 0.0, 1.5) * 0.4).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 	for c: Node3D in mine:
 		var t := clampf((c.position - was[0]).dot(was[1] - was[0]) / (was[1] - was[0]).length_squared(), 0.0, 1.0)
@@ -183,7 +200,7 @@ func _bearers() -> void:
 	pile_at = Vector3(land.cx(5.2) + 14.3, 0, 5.2)
 	for z: float in [-BEARER, BEARER]:
 		var ends := []
-		for x: float in [-Haul.WIDE, Haul.WIDE]:
+		for x: float in [-pile.wide, pile.wide]:
 			ends.append(Vector3(pile_at.x + x, land.height(pile_at.x + x, pile_at.z + z) + 0.05, pile_at.z + z))
 		_log(ends[0], ends[1], 0.1, "stack", 90 + int(z))
 
@@ -194,30 +211,48 @@ func _berth(long: float, r: float, nudge: float) -> Array:
 	for z: float in [nudge - long * 0.5, nudge + long * 0.5]:
 		var y := []
 		for q: float in [-BEARER, BEARER]:
-			y.append(lerpf(land.height(pile_at.x - Haul.WIDE, pile_at.z + q), land.height(pile_at.x + Haul.WIDE, pile_at.z + q), inverse_lerp(-Haul.WIDE, Haul.WIDE, at.x)) + 0.15)
+			y.append(lerpf(land.height(pile_at.x - pile.wide, pile_at.z + q), land.height(pile_at.x + pile.wide, pile_at.z + q), inverse_lerp(-pile.wide, pile.wide, at.x)) + 0.15)
 		ends.append(Vector3(pile_at.x + at.x, lerpf(y[0], y[1], inverse_lerp(-BEARER, BEARER, z)) + at.y, pile_at.z + z))
 	return ends
 
-## Your timber is rolled on to the pile on the bank.
-func _stack(n: Node3D, was: Array) -> void:
+## Either end or the middle near enough to the pile to be rolled on to it.
+func by_pile(body: RigidBody3D) -> bool:
+	return [-0.9, 0.0, 0.9].any(func(t: float) -> bool:
+		var p: Vector3 = body.position + body.basis.y * float(body.get_meta("half")) * t
+		return absf(p.x - pile_at.x) < pile.wide + 1.6 and absf(p.z - pile_at.z) < 4.2)
+
+## Your timber is rolled on to the pile, one log at a time.
+func lay_up(body: RigidBody3D) -> void:
+	var wait := 0.0
+	for l: Array in drift.logs_in(body):
+		_stack(l[1], l.slice(2), wait)
+		wait += 0.35
+	drift.drop(body)
+
+func _stack(n: Node3D, was: Array, wait: float) -> void:
 	var long: float = was[0].distance_to(was[1])
 	var to := _berth(long, was[2], randf_range(-0.25, 0.25))
-	_unhand(n)
-	if absf(was[1].z - was[0].z) > 0.1 and was[1].z < was[0].z:
+	n.reparent(self)
+	if was[1].z < was[0].z:
 		to.reverse()
 	var tw := n.create_tween()
+	tw.tween_interval(wait)
 	tw.tween_method(func(t: float) -> void:
 		var up := Vector3(0, sin(t * PI) * 0.5, 0)
-		_seat(n, was[0].lerp(to[0], t) + up, was[1].lerp(to[1], t) + up), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_seat(n, was[0].lerp(to[0], t) + up, was[1].lerp(to[1], t) + up), 0.0, 1.0, 1.1).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	var cap := CapsuleShape3D.new()
 	cap.radius = was[2]
 	cap.height = long
 	tw.tween_callback(_body.bind(n, "stack", cap))
 
-## Loose in the current: a real body from here on.
-func _wash(n: Node3D, was: Array) -> void:
+## Loose: a real body from here on.
+func _wash(id: String, was: Array) -> RigidBody3D:
+	var n: Node3D = timber[id]
+	timber.erase(id)
 	_unhand(n)
-	drift.add_log(n, was[0], was[1], was[2])
+	_move(n).kill()
+	_seat(n, was[0], was[1])
+	return drift.add([[id, n, was[0], was[1], was[2]]])
 
 func _unhand(n: Node) -> void:
 	for c in n.get_children():

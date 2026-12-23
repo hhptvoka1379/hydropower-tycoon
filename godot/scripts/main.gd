@@ -10,12 +10,15 @@ const Paper := preload("res://scripts/paper.gd")
 const Player := preload("res://scripts/player.gd")
 const Solid := preload("res://scripts/solid.gd")
 const Drift := preload("res://scripts/drift.gd")
+const Crew := preload("res://scripts/crew.gd")
+const Haul := preload("res://logic/haul.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Pockets := preload("res://scripts/pockets.gd")
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
-const HORSE_COST := 8
+const RUNNING := -0.8         # how high the stream stands once it runs free
+const TWINE := 3              # its place among the things in your pouch
 const HOUR := 60.0           # real seconds to an hour of the day
 
 var land: Node3D
@@ -26,7 +29,7 @@ var wheel: Node3D
 var paper: Node3D
 var pockets: Node3D
 var weather: Node3D
-var rope: MeshInstance3D
+var crew: Node3D
 var sound := {}
 
 var mode := "sheet"          # sheet, map, pockets, wheel, or "" when your hands are free
@@ -50,14 +53,12 @@ var stepped := 0.0
 var hour := 6.3
 var target: Node3D
 var target_kind := ""
-var tied := false
-var rented := false
-var pulling := false
-var pulled := false
-var log_ends: Array[Vector3] = []
+var held := {}               # the timber you have hold of
+var twine: Node3D            # the ball of twine, when it is in your hand
 var glow: StandardMaterial3D
 var hit_at := Vector3.ZERO
 var shown := -0.2           # the water as drawn, easing after what the rules say
+var below := -1.12           # the same below the jam, before any rush
 var warned := false
 var opened := false
 var lost := 0.0              # hours still to pass while you shore up a bank
@@ -67,7 +68,9 @@ var frames := 0
 var played := 0.0
 var when := {}               # seconds played at the first log out, the stream running, and finished
 var took := 0                # times the water took you
-var left := {hand = 0, bunch = 0, horse = 0, water = 0}      # how each log got out of the stream
+var how := {}                # how each log got out of the stream: hand, bunch, horse or water
+var quiet := 0.0             # how long the stream has run with nothing loose in it
+var turning := 0.0           # the mill wheel, 0 to 1
 var worst := 0.0
 
 func _ready() -> void:
@@ -80,18 +83,23 @@ func _ready() -> void:
 	solid.land = land
 	add_child(solid)
 	solid.wall(place.buildings, [place.satchel, place.mill_wheel])
+	solid.bed(place.mill_wheel.position)
 	player = Player.new()
 	drift = Drift.new()
 	for b: Node3D in [player, drift]:
 		b.land = land
 		b.flow = flow
 		b.level = water_at
+	drift.flow = race
 	add_child(player)
 	drift.player = player
 	add_child(drift)
 	place.drift = drift
+	crew = Crew.new()
+	add_child(crew)
 	player.knocked.connect(func() -> void:
 		took += 1
+		_let_go()
 		swap("" if mode == "" else mode)
 		sound.rush.volume_db = -4.0)
 	drift.struck.connect(func(push: Vector3) -> void: player.knock(push))
@@ -112,8 +120,6 @@ func _ready() -> void:
 	paper.setup(land.layout)
 	pockets = Pockets.new()
 	cam.add_child(pockets)
-	rope = Shape.put(self, Shape.tube(0.022, 0.022, 1.0, 5), Color(0.62, 0.51, 0.33))
-	rope.visible = false
 	glow = StandardMaterial3D.new()
 	glow.albedo_color = Color(1.0, 0.86, 0.5, 0.2)
 	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
@@ -164,7 +170,11 @@ func _unhandled_input(e: InputEvent) -> void:
 			KEY_P: swap("map")
 			KEY_H: swap("sheet")
 			KEY_O:
-				if mode == "":
+				if twine:
+					_stow()
+				elif held:
+					_let_go()
+				elif mode == "":
 					sound.rustle.play()
 					hands.next_tool()
 				else:
@@ -190,9 +200,19 @@ func _picture() -> void:
 
 func _exit_tree() -> void:
 	if frames > 60:
-		print("played %d s, %.0f frames a second, slowest frame %.0f ms, %d pictures, purse %d, satchel %s, horse hired %s, " % [played, frames / played, worst * 1000.0, pictures, pockets.pence, pockets.satchel, rented]
+		print("played %d s, %.0f frames a second, slowest frame %.0f ms, %d pictures, purse %d, satchel %s, horse hired %s, " % [played, frames / played, worst * 1000.0, pictures, pockets.pence, pockets.satchel, crew.rented or crew.hauled > 0]
 			+ "first log out %s, stream running %s, finished %s, floods %d, swept off your feet %d, " % (["first", "running", "finished"].map(_clock) + [place.jam.floods, took])
-			+ "logs by hand %d, bunch %d, horse %d, water %d" % [left.hand, left.bunch, left.horse, left.water])
+			+ "logs left by hand %d, bunch %d, horse %d, water %d" % ["hand", "bunch", "horse", "water"].map(func(w: String) -> int: return ways().count(w)))
+
+## How each log left the stream. One drawn up the bank and left lying there went by hand.
+func ways() -> Array:
+	var all := how.duplicate()
+	for b: RigidBody3D in drift.loose:
+		if not drift.in_stream(b, RUNNING):
+			for p: Dictionary in b.get_meta("parts"):
+				if not all.has(p.id):
+					all[p.id] = "hand"
+	return all.values()
 
 func _clock(what: String) -> String:
 	return "%.1f min" % (when[what] / 60.0) if when.has(what) else "never"
@@ -211,6 +231,7 @@ func _move_look(by: Vector2) -> void:
 
 ## Open one thing, putting away whatever else you had out. The same key puts it back.
 func swap(what: String) -> void:
+	_stow()
 	mode = "" if mode == what else what
 	if mode in ["pockets", "map", "sheet"] or mode == "":
 		sound.rustle.play()
@@ -219,7 +240,12 @@ func swap(what: String) -> void:
 
 func act() -> void:
 	match mode:
-		"sheet", "map", "pockets": swap("")
+		"pockets":
+			var twined: bool = pockets.nearest() == TWINE
+			swap("")
+			if twined:
+				_twine()
+		"sheet", "map": swap("")
 		"wheel":
 			var words: String = wheel.chosen()
 			swap("")
@@ -230,11 +256,11 @@ func act() -> void:
 
 func _find_target() -> void:
 	var from := cam.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * 4.6, 1 | 2 | 16)
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * 4.6, 1 | 2 | 4 | 16)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var thing: Node3D = null
 	var kind := ""
-	if hit and mode == "" and hit.collider.has_meta("kind"):
+	if hit and mode == "" and not held and hit.collider.has_meta("kind"):
 		kind = hit.collider.get_meta("kind")
 		thing = hit.collider.get_meta("thing")
 		hit_at = hit.position
@@ -247,8 +273,10 @@ func _find_target() -> void:
 	if thing and kind not in ["stall", "stack"]:
 		_shine(thing, glow)
 
-## What you had hold of is gone.
-func _empty() -> void:
+## What was in front of you is not there to be touched any more.
+func _drop_sight() -> void:
+	if is_instance_valid(target):
+		_shine(target, null)
 	target = null
 	target_kind = ""
 
@@ -260,14 +288,134 @@ func _shine(n: Node, m: Material) -> void:
 			_shine(c, m)
 
 func use() -> void:
+	if held:
+		_let_go()
+		return
+	if twine:
+		if target_kind == "loose":
+			_bind(target)
+		else:
+			_stow()
+		return
 	match target_kind:
 		"satchel", "stall", "pike": _pike()
-		"bram", "horse": _bram()
+		"bram", "horse": crew.ask_bram()
 		"tomas": place.tomas.say("No water, no hay. But loose it all at once and you’ll drown my meadow instead.")
-		"lad": target.say(["Whole stream’s sat behind this, look.", "We’ll stand clear if you shout for it."][place.lads.find(target)])
+		"lad": crew.ask_lad(place.lads.find(target))
+		"loose": _loose(target)
 		_:
 			hands.use()
 			_tool()
+
+# ---- loose timber ----
+
+## The rope ties it to the horse. The lever shifts what you could never drag. Otherwise take hold.
+func _loose(body: RigidBody3D) -> void:
+	var t: String = hands.current()
+	var heavy := Haul.pace(drift.kg(body), drift.afloat(body)) <= 0.0
+	if t == "rope":
+		hands.use()
+		crew.tie("", body)
+	elif drift.gripped(body):
+		return
+	elif heavy and t == "lever":
+		hands.use()
+		sound.knock.pitch_scale = 0.7
+		sound.knock.play()
+		drift.shove(body, -Vector3(sin(yaw), 0, cos(yaw)) * Haul.pry(drift.kg(body), drift.afloat(body)), 0.8)
+	elif heavy:                # it rocks and settles back
+		sound.knock.pitch_scale = 0.5
+		sound.knock.play()
+		drift.wake(body)
+		body.apply_central_impulse(Vector3(0, 0.5, 0) * body.mass)
+	else:
+		sound.rustle.play()
+		held = drift.hold(body, hit_at, _hand_at)
+		player.add_collision_exception_with(body)
+		_drop_sight()
+
+## You drag it at your right side, the rest trailing behind.
+func _hand_at() -> Vector3:
+	return player.position + Basis(Vector3.UP, yaw) * Vector3(0.34, 0.8, -0.55)
+
+func _let_go() -> void:
+	if not held:
+		return
+	var body: RigidBody3D = held.body
+	held = {}
+	if is_instance_valid(body):
+		drift.let_go(body)
+		get_tree().create_timer(0.8).timeout.connect(func() -> void:
+			if is_instance_valid(body) and not (held and held.body == body):
+				player.remove_collision_exception_with(body))
+
+func _twine() -> void:
+	twine = pockets.things[TWINE][0].duplicate()
+	cam.add_child(twine)
+	twine.position = Vector3(0.17, -0.2, -0.46)
+	twine.scale = Vector3.ONE * 1.3
+
+func _stow() -> void:
+	if twine:
+		twine.queue_free()
+		twine = null
+
+## Whatever lies beside this log on the bank goes into one bunch with it.
+func _bind(body: RigidBody3D) -> void:
+	var may: Array = drift.loose.filter(func(b: RigidBody3D) -> bool:
+		return not b.get_meta("bound") and not drift.gripped(b) and not drift.in_stream(b, RUNNING))
+	var i := may.find(body)
+	var got: Array = Haul.beside(may.map(func(b: RigidBody3D) -> Array: return drift.logs_in(b)[0].slice(2)), i) if i >= 0 else []
+	if got.size() < Haul.FEW:
+		sound.rustle.play()
+		if Vector2(place.bram.position.x - pos.x, place.bram.position.z - pos.z).length() < EARSHOT:
+			place.bram.say("Three at the least, up on the bank, or it’s no bunch.")
+		return
+	sound.rustle.play()
+	_drop_sight()
+	drift.bind(got.map(func(k: int) -> RigidBody3D: return may[k]))
+	_stow()
+
+## A load reaches the pile.
+func bring_in(body: RigidBody3D, by: String) -> void:
+	for p: Dictionary in body.get_meta("parts"):
+		if not how.has(p.id):
+			how[p.id] = by
+	if held and held.body == body:
+		_let_go()
+	if target == body:
+		_drop_sight()
+	sound.knock.pitch_scale = 0.8
+	sound.knock.play()
+	place.lay_up(body)
+
+## What the loose timber is doing: brought to the pile, slipping its twine, stopping the mill, or gone.
+func _timber(dt: float) -> void:
+	if held and not is_instance_valid(held.body):
+		held = {}
+	var blocked := false
+	var any := false
+	for b: RigidBody3D in drift.loose.duplicate():
+		if drift.gripped(b):
+			any = any or drift.in_stream(b, RUNNING)
+		elif drift.in_stream(b, RUNNING):
+			any = true
+			if absf(b.global_position.z - land.layout.mill[1]) < 6.0:
+				blocked = true
+				for p: Dictionary in b.get_meta("parts"):
+					how[p.id] = "water"
+		elif place.by_pile(b) and (b.freeze or b.linear_velocity.length() < 0.3) and not (crew.tied and crew.cargo == b):
+			bring_in(b, "bunch" if b.get_meta("bound") else "hand")
+	if held and drift.slips(held.body):
+		var was: RigidBody3D = held.body
+		_let_go()
+		drift.slip(was)
+	turning = move_toward(turning, 1.0 if opened and not blocked else 0.0, dt * 0.4)
+	place.mill_wheel.rotation.x += dt * 0.55 * turning
+	quiet = quiet + dt if opened and not any else 0.0
+	if quiet > 3.0 and not when.has("finished"):
+		_mark("finished")
+		place.tomas.say("That’s the last of it out! Hark at that wheel!", 7.0)
 
 func _pike() -> void:
 	place.pike.turn_to(pos)
@@ -275,7 +423,7 @@ func _pike() -> void:
 		place.pike.say("That’s the only one I had. Mind the strap.")
 	elif pockets.buy(SATCHEL_COST):
 		pockets.satchel = true
-		_empty()
+		_drop_sight()
 		place.satchel.visible = false
 		place.satchel.position.y = -50.0
 		sound.rustle.play()
@@ -283,32 +431,20 @@ func _pike() -> void:
 	else:
 		place.pike.say("Sixpence for the satchel. Come back when you have it.")
 
-func _bram() -> void:
-	place.bram.turn_to(pos)
-	if pulled:
-		place.bram.say("That’s how it’s done. She’s yours till sundown.")
-	elif rented:
-		place.bram.say("Cut the big one clean, tie it, get those lads out, then shout for her to pull.")
-	elif pockets.buy(HORSE_COST):
-		rented = true
-		place.bram.say("Eightpence, and Juno’s yours for the day. Big logs or a bound bunch. She’ll not be bothered for sticks.")
-	else:
-		place.bram.say("Eightpence the day for the horse. She eats whether she works or no.")
-
 func _tool() -> void:
 	var t: String = hands.current()
 	if target_kind == "brush":
 		sound.rustle.play()
 		if t == "billhook":
 			var gone := target
-			_empty()
+			_drop_sight()
 			place.cut(gone)
 	elif target_kind == "log":
 		var id: String = target.get_meta("id")
 		if t == "rod" and hit_at.y < -0.3:
 			_prod()
 		elif t == "rope":
-			_tie(id)
+			crew.tie(id, null)
 		else:
 			_heave(id, 2.0 if t == "lever" else 1.0)
 
@@ -358,10 +494,8 @@ func _groan(id: String) -> void:
 
 ## What the water and the neighbours do once a log is out.
 func _follow(out: Dictionary) -> void:
-	_empty()
+	_drop_sight()
 	_mark("first")
-	left["horse" if pulled and not "great" in place.timber and pulling else "hand"] += 1
-	left.water += out.swept.size()
 	surge = maxf(surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
 	if out.fell.size() > 1:
 		for i in mini(out.fell.size(), 4):
@@ -372,9 +506,8 @@ func _follow(out: Dictionary) -> void:
 		get_tree().create_timer(5.0).timeout.connect(s.queue_free)
 		for i in 2:
 			var lad: Node3D = place.lads[i]
-			if lad.wade:
-				lad.wade = false
-				lad.go(9.0 + i * 1.1, 4.4 + i * 0.7)
+			if lad.wade or land.height(lad.position.x, lad.position.z) < -0.5:
+				crew.stand_clear(i)
 				lad.say(["Oi! Call out next time!", "I’m soaked through!"][i])
 	if out.flood:
 		lost = 5.0
@@ -385,19 +518,6 @@ func _follow(out: Dictionary) -> void:
 		_mark("running")
 		place.tomas.say("She’s running! She’s running!", 6.0)
 
-func _tie(id: String) -> void:
-	if tied or pulled:
-		return
-	if id != "great":
-		place.bram.say("Not that stick! Juno’s for the big one, or a bunch bound together.")
-	elif place.jam.find(id).brush:
-		place.bram.say("It’s all fouled up. Cut the brush off it first or the rope will slip.")
-	elif not rented:
-		place.bram.say("And whose horse is pulling that? Eightpence the day.")
-	else:
-		tied = true
-		place.bram.say("That’s a good hitch. Now mind those lads.")
-
 func shout(words: String) -> void:
 	var heard := func(f: Node3D) -> bool: return Vector2(f.position.x - pos.x, f.position.z - pos.z).length() < EARSHOT
 	match words:
@@ -405,83 +525,39 @@ func shout(words: String) -> void:
 			for i in 2:
 				var lad: Node3D = place.lads[i]
 				if heard.call(lad):
-					lad.wade = false
-					lad.go(9.0 + i * 1.1, 4.4 + i * 0.7)
+					crew.stand_clear(i)
 					lad.say(["Clear!", "Coming out!"][i])
 		"To work!":
 			for i in 2:
 				var lad: Node3D = place.lads[i]
-				if heard.call(lad) and not pulling:
-					lad.wade = true
-					lad.go([-1.7, 1.1][i], [1.5, 2.0][i])
+				if heard.call(lad) and not crew.pulling:
+					crew.to_work(i)
 					lad.say(["Right you are.", "In we go."][i])
 		"Come here!":
 			for i in 2:
 				var lad: Node3D = place.lads[i]
 				if heard.call(lad):
-					lad.wade = false
+					crew.stand_clear(i)
 					var side := Vector3(cos(yaw), 0, -sin(yaw)) * (i * 1.6 - 0.8)
 					var to := pos - Vector3(sin(yaw), 0, cos(yaw)) * 2.6 + side
 					if land.water_depth(to.x, to.z) < 0.8:
 						lad.go(to.x, to.z)
 					lad.say(["What is it?", "Here!"][i])
 		"Hold!":
+			for i in 2:
+				crew.stand_clear(i)
 			for f in place.lads + [place.horse, place.bram]:
 				f.goal = Vector3.INF
-			if pulling:
-				pulling = false
-				place.bram.say("Whoa, Juno.")
+			crew.halt()
 		"Good day!":
 			for f in [place.tomas, place.pike, place.bram] + place.lads:
 				if heard.call(f):
 					f.turn_to(pos)
 			if heard.call(place.tomas): place.tomas.say("And to you.")
 			if heard.call(place.pike): place.pike.say("Good day! Come and look.")
-		"Pull!": _pull(heard)
-
-func _pull(heard: Callable) -> void:
-	if pulled or not heard.call(place.bram):
-		return
-	if not tied:
-		place.bram.say("Pull what? There’s nothing tied.")
-	elif place.lads.any(func(l: Node3D) -> bool: return land.height(l.position.x, l.position.z) < -0.3):
-		place.bram.say("Not with the lads down there! Call them clear.")
-	else:
-		pulling = true
-		place.bram.say("Walk on, Juno!")
-		place.horse.go(28.0, -1.5)
-		place.bram.go(29.0, 0.6)
-
-func _haul(dt: float) -> void:
-	var h: Node3D = place.horse
-	var back := h.position + Vector3(sin(h.rotation.y), 0, cos(h.rotation.y)) * 1.1 + Vector3(0, 0.95, 0)
-	if tied and not pulled and not place.timber.has("great"):
-		tied = false               # you had it out yourself
-	if tied and not pulled and not pulling:
-		var g: Dictionary = place.jam.find("great")      # it lies wherever the jam has it
-		log_ends.assign([g.a, g.b])
-	if tied:
-		if (pulling or pulled) and log_ends[1].distance_to(back) > 3.2:
-			var r := 0.36
-			var was := log_ends[0]
-			log_ends[1] = back + (log_ends[1] - back).normalized() * 3.2
-			log_ends[1].y = maxf(land.height(log_ends[1].x, log_ends[1].z) + r, lerpf(log_ends[1].y, land.height(log_ends[1].x, log_ends[1].z) + r, dt * 1.5))
-			var tail := log_ends[1] + (was - log_ends[1]).normalized() * 8.3
-			tail.y = maxf(tail.y, land.height(tail.x, tail.z) + r * 0.6)
-			log_ends[0] = tail
-			Shape.lay(place.great, log_ends[0], log_ends[1])
-			place.great.scale = Vector3.ONE
-			if not pulled and log_ends[0].x > 3.0:
-				_breach()
-		Shape.lay(rope, log_ends[1], back)
-	rope.visible = tied
-	if pulling and not h.moving():
-		pulling = false
-		place.bram.say("Good girl. That’s one less.")
-
-func _breach() -> void:
-	pulled = true
-	_follow(place.take("great", true))
+		"Pull!":
+			if heard.call(place.bram):
+				crew.pull()
 
 ## The water follows the rules: down as the jam gives, and up below when it goes in a rush.
 func _water(dt: float) -> void:
@@ -498,11 +574,12 @@ func _water(dt: float) -> void:
 		opened = true
 		_mark("running")
 		place.tomas.say("She’s running! She’s running!", 6.0)
-	shown = lerpf(shown, j.level, 1.0 - exp(-dt * 0.5))
+	shown = lerpf(shown, RUNNING if opened else j.level, 1.0 - exp(-dt * 0.5))
 	surge = maxf(0.0, surge - dt / 15.0)
 	rush = lerpf(rush, clampf(maxf(surge, j.load / j.DITCHES * 0.35), 0.0, 1.0), 1.0 - exp(-dt * 2.5))
-	place.sink(shown)
-	land.set_levels(shown, land.layout.stream.trickle + rush * 0.6)
+	below = lerpf(below, RUNNING if opened else float(land.layout.stream.trickle), 1.0 - exp(-dt * 0.3))
+	place.sink(j.EMPTY if opened else shown, dt)
+	land.set_levels(shown, below + rush * 0.6)
 	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(rush)), 1.0 - exp(-dt * 2.0))
 	for s: CPUParticles3D in place.spill.slice(0, 5):
 		s.position.y = minf(-0.62, shown - 0.15)
@@ -529,7 +606,13 @@ func flow(p: Vector3) -> Vector3:
 	var slack := clampf(1.25 - side * side, 0.0, 1.0)            # slower by the banks
 	if p.z < land.layout.jam[1]:
 		return way * (0.05 + rush * 1.6 * clampf(1.0 + (p.z - land.layout.jam[1]) / 9.0, 0.0, 1.0)) * slack
-	return way * (0.35 + rush * 5.2) * slack
+	return way * (lerpf(0.35, 0.9, inverse_lerp(land.layout.stream.trickle, RUNNING, below)) + rush * 5.2) * slack
+
+## The same for timber: at the mill the race draws everything in under the wheel.
+func race(p: Vector3) -> Vector3:
+	var z: float = land.layout.mill[1]
+	var into := Vector3(land.cx(z) - 5.3 - p.x, 0, z - 1.0 - p.z)
+	return flow(p).lerp(into.limit_length(1.0), smoothstep(z - 12.0, z - 4.0, p.z))
 
 func _walk(dt: float) -> void:
 	var w := Vector2.ZERO
@@ -538,7 +621,20 @@ func _walk(dt: float) -> void:
 			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).limit_length()
 	var fast := 4.4 if Input.is_physical_key_pressed(KEY_SHIFT) and mode == "" else 2.5
 	last_pos = player.position
-	player.step(dt, Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y) * fast)
+	var wish := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y) * fast
+	player.tug = Vector3.ZERO
+	if held:
+		var body: RigidBody3D = held.body
+		var at: Vector3 = body.to_global(held.at)
+		wish = wish.limit_length(2.5) * maxf(Haul.pace(drift.kg(body), drift.afloat(body)), 0.3)
+		player.tug = flow(at) * Haul.tug(drift.kg(body), drift.afloat(body))
+		var off := _hand_at() - at
+		off.y = 0.0
+		if off.length() > 0.6 and wish.dot(off) > 0.0:      # it holds you back until it comes
+			wish -= off.normalized() * wish.dot(off.normalized()) * smoothstep(0.6, 1.1, off.length())
+		if drift.strain(held) > drift.TORN:
+			_let_go()
+	player.step(dt, wish)
 	solid.follow(player.position)
 	speed = Vector2(player.velocity.x, player.velocity.z).length() if not player.swept else 0.0
 	stepped += speed * dt
@@ -574,15 +670,21 @@ func _process(dt: float) -> void:
 				hands.empty([Vector3(-0.348, -0.142, -0.436), Vector3(25, -8, 92), 0.36], [Vector3(0.348, -0.142, -0.436), Vector3(25, 8, -92), 0.36], true)
 			else:
 				hands.empty([Vector3(-0.297, 0.054, -0.407), Vector3(38, -32, 58), 0.8], [Vector3(0.297, 0.054, -0.407), Vector3(38, 32, -58), 0.8], true)
-		_: hands.hold()
+		_:
+			if held:
+				hands.empty([Vector3(0.06, -0.4, -0.5), Vector3(30, -40, 60), 0.75], [Vector3(0.36, -0.36, -0.42), Vector3(30, 10, -60), 0.75])
+			elif twine:
+				hands.empty([Vector3(-0.2, -0.27, -0.45), Vector3(20, -25, 40), 0.55], [Vector3(0.2, -0.24, -0.44), Vector3(20, 25, -60), 0.75])
+			else:
+				hands.hold()
 	hands.step(dt, clampf(speed / 2.5, 0.0, 1.5))
-	_haul(dt)
 	_water(dt)
-	place.mill_wheel.rotation.x += dt * (0.55 if opened else 0.0)
+	_timber(dt)
 	var was := int(hour)
 	hour += dt / HOUR
 	if hour >= 20.4:
 		hour = 5.0
+		crew.day_over()
 	if int(hour) != was:
 		_toll(((int(hour) - 1) % 12) + 1)
 	weather.show_hour(hour)

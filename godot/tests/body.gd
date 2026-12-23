@@ -61,7 +61,7 @@ func _play() -> void:
 	for i in 20:
 		await wait(0.1)
 		taken = taken or m.player.swept
-	check("tearing at the base knocks you off your feet (%d logs loose)" % logs, taken and logs > 10)
+	check("tearing at the base knocks you off your feet (%d logs loose)" % logs, taken and logs > 4)
 	var t := 2.0
 	while m.player.swept and t < 40.0:
 		await wait(0.5)

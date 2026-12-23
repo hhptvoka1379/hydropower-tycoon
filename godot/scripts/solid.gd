@@ -23,6 +23,30 @@ func _ready() -> void:
 			c.transform = s.transform
 			b.add_child(c)
 
+## What timber lies on and lodges against, near you or not: the length of the stream, and the mill wheel.
+func bed(wheel: Vector3) -> void:
+	var b := StaticBody3D.new()
+	b.collision_layer = 4
+	add_child(b)
+	var c := CollisionShape3D.new()
+	c.shape = HeightMapShape3D.new()
+	c.shape.map_width = 47
+	c.shape.map_depth = 81
+	var h := PackedFloat32Array()
+	for k in 81:
+		for i in 47:
+			h.append(land.height(i - 23.0, k - 25.0))
+	c.shape.map_data = h
+	c.position.z = 15.0
+	b.add_child(c)
+	c = CollisionShape3D.new()
+	c.shape = CylinderShape3D.new()
+	c.shape.radius = 2.4
+	c.shape.height = 1.1
+	c.rotation.z = PI * 0.5
+	c.position = wheel
+	b.add_child(c)
+
 func follow(p: Vector3) -> void:
 	var m := Vector2(snappedf(p.x, 1.0), snappedf(p.z, 1.0))
 	if m.distance_to(middle) < 18.0:

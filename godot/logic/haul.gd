@@ -11,8 +11,8 @@ const MANY := 6              # and the twine goes round no more than this
 const BESIDE := 0.45         # how far apart logs may lie and still be drawn together
 const TRUE := 0.96           # how far from in line a log may lie: about 16 degrees
 const FLUSH := 0.8           # and how far its middle may be from the others'
-const WIDE := 1.7            # half the width of the pile
 
+var wide := 1.7              # half the width of the pile
 var pile: Array[Vector3] = []      # what lies on it, end on: across, up, and how thick
 
 static func heft(long: float, r: float) -> float:
@@ -25,7 +25,7 @@ static func felt(kg: float, afloat: float) -> float:
 ## How much of your pace is left while you drag this. None at all means it will not move.
 static func pace(kg: float, afloat := 0.0) -> float:
 	var w := felt(kg, afloat)
-	return 0.0 if w > MOST else lerpf(0.95, 0.3, w / MOST)
+	return 0.0 if w > MOST else lerpf(0.95, 0.24, w / MOST)
 
 ## How far one heave of the lever shifts it along the ground.
 static func pry(kg: float, afloat := 0.0) -> float:
@@ -80,7 +80,7 @@ static func fit_for_horse(kg: float, count: int) -> bool:
 ## Roll one more on to the pile: it lies on the ground or in the hollow between two others,
 ## in the lowest place there is. Says where: across, up.
 func stack(r: float) -> Vector2:
-	var may: Array[Vector2] = [Vector2(r - WIDE, r)]
+	var may: Array[Vector2] = [Vector2(r - wide, r)]
 	for p in pile:
 		if p.y < p.z + 0.01:
 			may.append(Vector2(p.x + 2.0 * sqrt(r * p.z), r))
@@ -97,7 +97,7 @@ func stack(r: float) -> Vector2:
 					may.append(c)
 	var best := Vector2(0, INF)
 	for c in may:
-		if c.y < best.y and c.x + r < WIDE + 0.01 and pile.all(func(p: Vector3) -> bool: return Vector2(p.x, p.y).distance_to(c) > p.z + r - 0.001):
+		if c.y < best.y and c.x + r < wide + 0.01 and pile.all(func(p: Vector3) -> bool: return Vector2(p.x, p.y).distance_to(c) > p.z + r - 0.001):
 			best = c
 	pile.append(Vector3(best.x, best.y, r))
 	return best

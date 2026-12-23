@@ -11,6 +11,7 @@ signal knocked
 var land: Node3D
 var flow: Callable           # flow(position) -> how the water moves there
 var level: Callable          # level(position) -> height of the water there
+var tug := Vector3.ZERO      # what the current does to whatever you are holding
 var swept := false
 var ended := 0.0             # time since the water let go
 var tumble := 0.0
@@ -26,7 +27,7 @@ func _ready() -> void:
 	c.position.y = 0.85
 	add_child(c)
 	collision_layer = 8
-	collision_mask = 1 | 2
+	collision_mask = 1 | 2 | 4
 	floor_max_angle = deg_to_rad(52)
 	floor_snap_length = 0.35
 	max_slides = 5
@@ -38,6 +39,7 @@ func knock(push: Vector3) -> void:
 	velocity += push
 	if not swept:
 		swept = true
+		collision_mask = 1 | 2      # loose timber jostles you but does not pin you
 		ended = 0.0
 		knocked.emit()
 
@@ -51,7 +53,7 @@ func step(dt: float, wish: Vector3) -> void:
 		_carried(dt, wish, run, d)
 	else:
 		var slow := 1.0 - minf(d, 1.0) * 0.6
-		var lean := run * clampf(d / 0.6, 0.0, 1.0) * 0.45      # a current shoves before it takes you
+		var lean := run * clampf(d / 0.6, 0.0, 1.0) * 0.45 + tug      # a current shoves before it takes you
 		var flat := Vector3(velocity.x, 0, velocity.z).lerp(wish * slow + lean, 1.0 - exp(-dt * (12.0 if is_on_floor() else 2.5)))
 		velocity = Vector3(flat.x, velocity.y - 14.0 * dt if not is_on_floor() else -0.5, flat.z)
 		if _clamber(dt, wish):
@@ -72,6 +74,7 @@ func _carried(dt: float, wish: Vector3, run: Vector3, d: float) -> void:
 	ended = ended + dt if run.length() < 0.9 or d < 0.2 else 0.0
 	if ended > 0.7:
 		swept = false
+		collision_mask = 1 | 2 | 4
 
 ## Up and over a log or a bank edge, if there is room to stand above it.
 func _clamber(dt: float, wish: Vector3) -> bool:
