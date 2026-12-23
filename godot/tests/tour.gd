@@ -6,6 +6,7 @@ extends Node
 var m: Node3D
 var out := ""
 var bad := 0
+var ended := false           # a script error stops the tour part way without a failure
 
 func _ready() -> void:
 	m = get_parent()
@@ -195,6 +196,7 @@ func _play() -> void:
 	await click()
 	check("and will not work for a penny", not m.crew.lads[0].paid and m.pockets.pence == 1)
 	await by_hand()
+	check("the tour gets to its end", ended)
 	print("fps ", Engine.get_frames_per_second(), "  failures ", bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -269,18 +271,18 @@ func haul_and_bundle() -> void:
 	await w.drag(got[0], Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
 	await wait(2.5)
 	check("one is dragged to the pile by hand", m.how.values().count("hand") == 1 and m.place.pile.pile.size() == 2)
-	var row := 4.2
+	var row := 6.4
 	var laid := []
 	for b: RigidBody3D in got.slice(1):
 		if laid.size() == 3:
 			break
 		await w.drag(b, Vector2(9.4 + float(b.get_meta("half")), row), [Vector2(7.6, row)] as Array[Vector2])
 		await wait(1.0)
-		if b.global_position.x > 8.0:        # one may lie pinned under a heavier; leave it and take the next
+		if is_instance_valid(b) and b.global_position.x > 8.0:        # one may lie pinned under a heavier; leave it and take the next
 			laid.append(b)
 			row += 0.6
 	await shot("16-laid")
-	await w.go(9.6, 7.4)
+	await w.go(9.6, 9.6)
 	await w.twine()
 	check("twine comes to hand", m.twine != null)
 	await w.sight(laid[1], laid[1].get_meta("half"))
@@ -294,3 +296,4 @@ func haul_and_bundle() -> void:
 	check("the horse draws the bunch to the pile", m.how.values().count("bunch") == 3 and m.place.pile.pile.size() == 5)
 	await wait(2.0)
 	await shot("18-pile")
+	ended = true
