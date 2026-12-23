@@ -35,6 +35,7 @@ var nodes: Array[Node3D] = []   # one per length
 var heaps: Array[MeshInstance3D] = []
 var thrown: Array[float] = []   # how much spoil lies on each, 0 to 1. Washing silt back takes none of it away.
 var lined: Array[MeshInstance3D] = []
+var beds: Array[MeshInstance3D] = []
 var water: Array[MeshInstance3D] = []
 var rushes: Array = []          # of Array[Node3D]
 var damp: Array = []
@@ -106,6 +107,17 @@ func _line(i: int, t: float) -> Vector2:
 func _side(i: int) -> Vector2:
 	var n: Vector2 = (rules.lengths[i].b - rules.lengths[i].a).normalized().orthogonal()
 	return -n if n.x > 0.0 else n
+
+## Straight across at `t`, turning at the ends to meet the lengths above and below.
+func _across(i: int, t: float) -> Vector2:
+	var p: Dictionary = rules.lengths[i]
+	var side := _side(i)
+	var next: int = p.down if t > 0.5 else (p.ups[0] if not p.ups.is_empty() else -1)
+	if next < 0 or rules.lengths[next].grip != p.grip:
+		return side
+	var other := _side(next)
+	var both := (side + other * signf(side.dot(other))).normalized()
+	return side.lerp(both, absf(t - 0.5) * 2.0)
 
 ## The ground as it was before anyone touched it.
 func _was(p: Vector2) -> float:
@@ -292,8 +304,12 @@ func _length(i: int) -> void:
 	node.add_child(body)
 	var lining := MeshInstance3D.new()
 	lining.material_override = _soil()
-	node.add_child(lining)
+	add_child(lining)
 	lined.append(lining)
+	var bed := MeshInstance3D.new()      # what lights up when you look at it
+	bed.material_override = _paint()
+	node.add_child(bed)
+	beds.append(bed)
 	var flow := MeshInstance3D.new()
 	flow.material_override = land._ponds
 	flow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -409,7 +425,6 @@ func _line_with_earth(i: int) -> void:
 	const ACROSS := [-1.55, -1.25, -0.95, -0.6, -0.3, 0.0, 0.3, 0.6, 0.95, 1.25, 1.55]
 	const ROWS := 13
 	var d := rules.dug(i)
-	var side := _side(i)
 	var r := RandomNumberGenerator.new()
 	r.seed = 500 + i
 	var v := PackedVector3Array()
@@ -418,7 +433,7 @@ func _line_with_earth(i: int) -> void:
 	for j in ROWS:
 		for w: float in ACROSS:
 			var ends := j == 0 or j == ROWS - 1         # where the next length begins
-			var at := _line(i, j / (ROWS - 1.0)) + side * w * (1.0 if ends else r.randf_range(0.92, 1.08))
+			var at := _line(i, j / (ROWS - 1.0)) + _across(i, j / (ROWS - 1.0)) * w * (1.0 if ends else r.randf_range(0.92, 1.08))
 			var out := absf(w)
 			var col := Color(0.15, 0.17, 0.08).lerp(Color(0.24, 0.18, 0.125), d) if out < 0.5 else Color(0.2, 0.23, 0.1).lerp(EARTH, d)
 			col = col.darkened(r.randf() * 0.2)
@@ -427,6 +442,15 @@ func _line_with_earth(i: int) -> void:
 			c.append(col)
 			n.append(land._up(roundi(at.x), roundi(at.y)))
 	lined[i].mesh = _strip(v, n, c, ACROSS.size(), ROWS)
+	var bv := PackedVector3Array()
+	var bc := PackedColorArray()
+	var bn := PackedVector3Array()
+	for k in v.size():
+		if absf(ACROSS[k % ACROSS.size()]) < 0.5:      # the bottom of it alone
+			bv.append(v[k] + Vector3(0, 0.006, 0))
+			bc.append(Color(c[k], 1.0))
+			bn.append(n[k])
+	beds[i].mesh = _strip(bv, bn, bc, 3, ROWS)
 
 ## The water in a length, as far down it as it has crept.
 func _flow(i: int) -> void:
@@ -437,14 +461,13 @@ func _flow(i: int) -> void:
 	water[i].visible = fill > 0.01
 	if fill <= 0.01:
 		return
-	var side := _side(i) * 0.95
 	var v := PackedVector3Array()
 	var rows := 6
 	for j in rows:
 		var t := fill * j / (rows - 1.0)
 		var y := minf(_pool_y(), _floor(i, t) + 0.22)
 		for w: float in [-1.0, 0.0, 1.0]:
-			var at := _line(i, t) + side * w
+			var at := _line(i, t) + _across(i, t) * 0.95 * w
 			v.append(Vector3(at.x, y, at.y))
 	water[i].mesh = _strip(v, PackedVector3Array(), PackedColorArray(), 3, rows)
 
@@ -732,17 +755,20 @@ func _work(dt: float) -> void:
 		lines_said += 1
 
 ## His stroke, 0 to 1: the blade set upright, driven in, levered up and thrown to the side.
-const STROKE := [[0.0, 0.0, 0.0, 0.0], [0.15, -38.0, 0.08, 0.0], [0.4, -42.0, -0.3, 0.0], [0.62, -8.0, -0.02, 0.0], [0.78, 4.0, 0.08, 42.0], [1.0, 0.0, 0.0, 0.0]]
+## Each: when, how upright, how high, how far round to the side, how far out before him.
+const STROKE := [[0.0, 0.0, 0.0, 0.0, 0.0], [0.15, -30.0, 0.1, 0.0, -0.34], [0.4, -32.0, -0.16, 0.0, -0.38], [0.62, -8.0, 0.0, 0.0, -0.12], [0.78, 4.0, 0.08, 42.0, 0.0], [1.0, 0.0, 0.0, 0.0, 0.0]]
 
 func _hold(u: float) -> void:
 	var i := 0
 	while i < STROKE.size() - 2 and u > STROKE[i + 1][0]:
 		i += 1
 	var t := smoothstep(STROKE[i][0], STROKE[i + 1][0], u)
-	var q := [1, 2, 3].map(func(k: int) -> float: return lerpf(STROKE[i][k], STROKE[i + 1][k], t))
-	var turn := Basis(Vector3.UP, deg_to_rad(q[2])) * Basis(Vector3.RIGHT, deg_to_rad(q[0]))
+	var q := [1, 2, 3, 4].map(func(k: int) -> float: return lerpf(STROKE[i][k], STROKE[i + 1][k], t))
+	var left := Vector2(-cos(tomas.facing), sin(tomas.facing))
+	var heap := signf(left.dot(_side(at_length))) if at_length >= 0 else 1.0       # to whichever hand the spoil lies
+	var turn := Basis(Vector3.UP, deg_to_rad(q[2]) * heap) * Basis(Vector3.RIGHT, deg_to_rad(q[0]))
 	var about: Vector3 = tomas.ROD_A
-	his_spade.transform = Transform3D(turn, about - turn * about + Vector3(0, q[1], 0))
+	his_spade.transform = Transform3D(turn, about - turn * about + Vector3(0, q[1], q[3]))
 
 ## What the tale tells of this jam. The first jam's Thomas is main.gd's.
 func _heard(what: String, about: Dictionary) -> void:

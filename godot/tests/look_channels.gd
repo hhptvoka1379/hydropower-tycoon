@@ -58,7 +58,14 @@ func _go() -> void:
 	_look(Vector2(4.5, -299), Vector2(6, -303), 0.6)
 	await _wait(9.0)
 	await _shot("5-thomas")
-	for k in 5:
+	for w in 200:
+		if part.stroke > 0.0:
+			break
+		await _wait(0.1)
+	var him := Vector2(part.tomas.position.x, part.tomas.position.z)
+	var ahead := Vector2(-sin(part.tomas.facing), -cos(part.tomas.facing))
+	_look(him + ahead * 2.2 + ahead.orthogonal() * 2.2, him + ahead * 0.6, 0.7)
+	for k in 6:
 		await _shot("6-stroke-%d" % k, 0.8)
 	_look(Vector2(12.5, -297.2), Vector2(9, -300.4), -0.6)
 	await _shot("7-dug")

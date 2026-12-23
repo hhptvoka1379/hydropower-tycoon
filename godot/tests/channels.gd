@@ -228,6 +228,33 @@ func _scene() -> void:
 	await _frames(10)
 	check("away from it you give the spade back and he goes home", not part.have and part._flat(part.tomas.position, land.spot("tomas")) < 1.0)
 
+## The real jam, pulled apart from the top with nothing dug: the meadow drowns, and Thomas has something to say.
+func _undug() -> void:
+	load("res://logic/tale.gd").now = null
+	m = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
+	root.add_child(m)
+	await process_frame
+	var part: Node3D = m.get_node("Channels")
+	var s: Node3D = part.site
+	m.mode = ""
+	m.pos = Vector3(2.0, m.land.height(2.0, -303.0), -303.0)
+	await _frames(60)
+	for i in 80:                 # as many good prods as you like
+		s.jam.prod()
+	await _frames(60 * 30)
+	check("prodding hardly draws this pool down (%.2f)" % (s.jam.level - s.up), s.jam.level - s.up > -0.45)
+	s.jam.leak = 0.0
+	await _frames(60 * 90)
+	for k in 40:
+		if s.opened:
+			break
+		var can: Array = s.jam.logs.duplicate()
+		can.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.a.y + a.b.y > b.a.y + b.b.y)
+		m._follow(m.place.take(can[0].id))
+		await _frames(60)
+	check("opened with nothing dug, the real meadow floods", s.opened and m.tale.has("flood", {jam = 2}) and not m.tale.has("helped"))
+	check("Thomas has said so and put his spade down", part.his == "done" and part.tomas.rod == null and part.tomas.talk > 0.0)
+
 func _init() -> void:
 	_go.call_deferred()
 
@@ -245,4 +272,7 @@ func _go() -> void:
 	var slow := _work(false, true)
 	check("without them it can still be done by going very slowly (%d s against %d)" % [slow.t, cut.t], slow.floods == 0 and slow.open and slow.t > cut.t * 1.2)
 	await _scene()
+	m.queue_free()
+	await process_frame
+	await _undug()
 	quit(bad)
