@@ -40,7 +40,7 @@ const VIEWS := {   # hour, x, z, look at, metres above your eyes
 	"across": [11.0, -34.0, -88.0, Vector3(-39, 0.2, -98), 0],
 	"across2": [11.0, 2.0, -226.0, Vector3(-11, 0.8, -212), 0],
 	"heron": [10.0, -97.5, -376.5, Vector3(-86, 7.5, -372), 0],
-	"bird": [10.0, -88.0, -378.5, Vector3(-80, 9.0, -372.6), 0],
+	"bird": [10.0, -86.0, -364.0, Vector3(-77, 7.0, -369), 0],
 	"bound": [15.0, 30.0, -238.5, Vector3(33, 2.6, -238), 0],
 	"hurdles": [16.0, 37.0, 127.0, Vector3(41, 0.8, 131), 0],
 	"dawn": [6.4, 10.0, -12.0, Vector3(-12, 0.6, -60), 0],
@@ -105,6 +105,17 @@ func _shoot(name_: String, dir: String) -> void:
 		m.hour = v[0]
 		m._process(0.03)
 		await process_frame
+	if name_ == "bird":        # held still a second and a half into his flight
+		var heron: Node3D = m.place.buildings.get_children().filter(func(n: Node) -> bool: return "perches" in n)[0]
+		heron.set_process(false)
+		heron.position = heron.perches[0]
+		heron._go(1)
+		for i in 45:
+			heron._process(1.0 / 30.0)
+		var at := m.cam.global_position.direction_to(heron.global_position) as Vector3
+		m.yaw = atan2(-at.x, -at.z)
+		m.pitch = asin(at.y)
+		m._process(0.03)
 	var view := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(view, true)
 	var t := Time.get_ticks_usec()
