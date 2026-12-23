@@ -547,18 +547,48 @@ func _remember() -> void:
 	if Tale.now:
 		Tale.now.kept["lent"] = lent.duplicate()
 
-## The end of a log in your hands: `at` is where it is before you, `r` how thick. A light one hangs from
-## one hand and rides on the other; a heavy one lies across both, palms up, elbows out, and you shake.
-func carry(at: Vector3, r: float, heavy: bool) -> void:
-	var wide := clampf(r + 0.02, 0.13, 0.22)
+## The end of a log in your hands: `at` is the middle of it before you, `r` how thick, `along` the way the rest of it lies.
+## A light one lies in the right hand with the left on top. A heavy one is clasped from both sides, low, and you shake.
+func carry(at: Vector3, r: float, heavy: bool, along := Vector3.FORWARD) -> void:
+	hidden_tool = true
+	skin.z_clip_scale = 1.0
+	skin.emission_energy_multiplier = 0.0
+	strain = heavy
+	r = clampf(r, 0.05, 0.24)
+	var flat := along.normalized().slide(Vector3.UP)
+	flat = flat.normalized() if flat.length() > 0.2 else Vector3.FORWARD
+	var f := (flat + Vector3.UP * clampf(along.normalized().y, -0.5, 0.5)).normalized()
+	var x := f.cross(Vector3.UP).normalized()
+	if x.x < -0.3:          # it trails behind you: its right is still your right
+		x = -x
+	var y := x.cross(f) if x.cross(f).y > 0.0 else f.cross(x)
 	if heavy:
-		var low := Vector3(0, -minf(r, 0.2) - 0.035, 0.05)
-		empty([at + low + Vector3(-wide, 0, 0), Vector3(12, -28, 152), 0.55], [at + low + Vector3(wide, 0, 0), Vector3(12, 28, -152), 0.55])
-		elbows.l = Vector3(0.46, -0.46, 0.06)
-		elbows.r = elbows.l
-		strain = true
+		elbows.r = Vector3(0.4, -0.5, 0.1)
+		elbows.l = elbows.r
+		for s: String in ["l", "r"]:
+			var side := -1.0 if s == "l" else 1.0
+			_lay(s, at + f * 0.04, r, f, y * 0.22 - x * side * 0.97, Vector3(-0.1 * side, -0.45, -0.85), 0.4)
 	else:
-		empty([at + Vector3(-wide, -minf(r, 0.2) * 0.6 - 0.03, 0.02), Vector3(20, -35, 115), 0.6], [at + Vector3(0.03, minf(r, 0.2) * 0.7 + 0.025, 0.07), Vector3(-12, 22, -20), 0.74])
+		elbows.r = ELBOW
+		elbows.l = ELBOW
+		var across := absf(x.z)                # the more it lies across you, the more it rests on your palm
+		var over := clampf(f.x, 0.0, 1.0)      # lying to your right, the right hand is the one further along
+		_lay("r", at + f * 0.13 * over, r, f, y * (0.4 + across) - x * 0.92 * (1.0 - across), Vector3(-0.3, -0.75, -0.7), 0.62)
+		_lay("l", at + f * 0.13 * (1.0 - over), r, f, x * 0.5 - y * 0.86, Vector3(0.6, 0.35, -0.75), 0.5)
+
+## A palm laid on a round log at `at`, lying `along`: the way it presses, and the way its fingers point.
+func _lay(s: String, at: Vector3, r: float, along: Vector3, palm: Vector3, fingers: Vector3, c: float) -> void:
+	# A wrist turns only so far: on the side near you the hand goes under, on the far side over the top.
+	if palm.z > 0.0:
+		palm = palm.lerp(Vector3.DOWN, palm.z * 0.8)
+	elif palm.y > 0.0:
+		palm = palm.lerp(Vector3.UP, -palm.z * 0.8)
+	palm = palm.slide(along)
+	var y := -palm.normalized()
+	var z := -fingers.slide(y).normalized()
+	var b := Basis(y.cross(z), y, z)
+	want[s] = Transform3D(b, at + y * r - b * Vector3(0, -0.02, -0.07))
+	want_curl[s] = c
 
 ## Free hands: each is [position, degrees, curl]. `front` keeps them before everything, as the bags are.
 func empty(l: Array, r: Array, front := false) -> void:
