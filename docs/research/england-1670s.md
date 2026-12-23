@@ -33,11 +33,11 @@ farm book (1641). The design names no county and England varied, so treat figure
 9. **Hauled timber as yours.** Cutting timber without licence was an offence against the lord
    ([Lancaster][manor]). Who owned logs washed into a stream is not something I could confirm.
 10. **A corn mill's wheel turning a grindstone.** Possible, not evidenced (topic 1).
-11. **Big log jams as an ordinary event.** Records speak of scouring, cleansing, stopped and diverted
-    water. I found no 1670s account of a timber jam being taken apart, so that method is invention.
 
 **Right as it stands:** a steward as the lord's man, 8d a day, lads at a lower rate, a mill that earns
 less in dry spells, willow on the banks, a pack-horse trader, and neighbours too busy at hay and harvest.
+The jam too: fallen wood naturally dams small British streams, held by a few large key pieces and sealed by
+twigs and leaves ([Environment Agency][lwd]). I found no 1670s account of how people took one apart.
 
 ## 1. Water mills
 **Well supported**
@@ -283,6 +283,7 @@ spelling before quoting them in the game. Not read: Kussmaul on farm servants, H
 [gig]: https://en.wikipedia.org/wiki/Gig_worker
 [holme]: https://github.com/textcreationpartnership/A44230
 [leet]: http://www.piggin.org/leet.htm
+[lwd]: https://assets.publishing.service.gov.uk/government/uploads/system/uploads/attachment_data/file/290559/str-w185-e-e.pdf
 [manor]: https://www.lancaster.ac.uk/fass/projects/manorialrecords/manors/whatis.htm
 [mathern]: https://welshmills.org/wp-content/uploads/2021/03/Janet-Bowen-Mathern-Mill-its-tenants-millers-Melin-36.pdf
 [multure]: https://yorkshiredictionary.york.ac.uk/words/multure
