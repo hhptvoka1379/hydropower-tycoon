@@ -101,7 +101,7 @@ func _ready() -> void:
 	solid = Solid.new()
 	solid.land = land
 	add_child(solid)
-	solid.wall(place.buildings, [place.satchel, place.mill_wheel])
+	solid.wall(place.buildings, [place.satchel, place.mill_wheel, place.buildings.litter])
 	solid.bed(place.mill_wheel.position)
 	solid.beds(place.sites)
 	player = Player.new()
