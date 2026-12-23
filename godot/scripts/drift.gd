@@ -5,6 +5,7 @@ extends Node3D
 const Shape := preload("res://scripts/shape.gd")
 const Haul := preload("res://logic/haul.gd")
 const Timber := preload("res://scripts/timber.gd")
+const Folk := preload("res://scripts/folk.gd")
 const ARM := 0.25            # you take a log this far from its end
 const TORN := 2.6            # and lose it if it gets this far from your hands once you have it
 const FIRM := 2              # the layer that jams, piles and people are on
@@ -64,10 +65,8 @@ func add(logs: Array, bound := false) -> RigidBody3D:
 			k.shape.radius = b[2]
 			k.shape.height = b[0].distance_to(b[1])
 			k.disabled = true
-			k.set_meta("bump", true)
+			k.set_meta("bump", [l[1], Transform3D(Basis(Quaternion(Vector3.UP, (b[1] - b[0]).normalized())), (b[0] + b[1]) * 0.5)])
 			body.add_child(k)
-			var xf := Transform3D(Basis(Quaternion(Vector3.UP, (b[1] - b[0]).normalized())), (b[0] + b[1]) * 0.5)
-			k.transform = c.transform * xf
 		kg += Haul.heft(long, l[4])
 		half = maxf(half, long * 0.5)
 		r = maxf(r, l[4])
@@ -227,6 +226,7 @@ func _firm(body: RigidBody3D, dt: float) -> void:
 	if smooth or wet < 0.3:
 		for c in body.get_children():
 			if c.has_meta("bump") and c.disabled != smooth:
+				c.transform = c.get_meta("bump")[0].transform.orthonormalized() * c.get_meta("bump")[1]
 				c.disabled = smooth
 
 ## Whoever a log is coming at steps out of its way, says so, and goes back to what they were doing.
@@ -237,17 +237,18 @@ func _people(dt: float) -> void:
 		a[0] -= dt
 		if a[0] > 0.0:
 			continue
-		if f.moving() or Vector2(f.position.x - a[2].x, f.position.z - a[2].z).length() > 0.4:      # someone has sent them elsewhere since
+		if _bound_for(f).distance_to(a[2]) > 0.3:      # someone has sent them elsewhere since
 			aside.erase(f)
-		elif loose.any(func(b: RigidBody3D) -> bool: return not b.freeze and _off(b, a[1]) < 1.2):
+		elif loose.any(func(b: RigidBody3D) -> bool: return not b.freeze and _off(b, Vector3(a[1].x, land.height(a[1].x, a[1].y), a[1].y)) < 1.2):
 			a[0] = 1.0             # not until it has gone by
 		else:
 			aside.erase(f)
-			f.go(a[1].x, a[1].z)
-	var folk: Array = [m.place.tomas, m.place.pike] + ([] if m.crew.tied else [m.place.bram, m.place.horse])
-	for i in m.place.lads.size():
-		if m.crew.lads[i].job != "home":
-			folk.append(m.place.lads[i])
+			f.go(a[1].x, a[1].y)
+	var busy: Array = [m.place.bram, m.place.horse] if m.crew.tied or m.crew._led() else []
+	for c: Dictionary in m.crew.lads:
+		if c.job == "home":             # he is drawing one himself
+			busy.append(c.who)
+	var folk: Array = land.get_children().filter(func(f: Node) -> bool: return f.get_script() == Folk and f.visible and f not in busy)
 	for body in loose:
 		if body.freeze or afloat(body) < 0.4 and body.linear_velocity.length() + body.angular_velocity.length() < 0.6:
 			continue
@@ -268,9 +269,16 @@ func _off(body: RigidBody3D, p: Vector3) -> float:
 	var on := Geometry3D.get_closest_point_to_segment(p, body.global_position - y, body.global_position + y)
 	return Vector2(p.x - on.x, p.z - on.z).length() - float(body.get_meta("r"))
 
+## Where someone was last told to go. crew.gd leads them there by way of other places.
+func _bound_for(f: Node3D) -> Vector2:
+	var w: Dictionary = get_parent().crew._way_of(f)
+	return w.want if w.want.is_finite() else Vector2(f.goal.x, f.goal.z)
+
 func _step_back(f: Node3D, away: Vector3, startled: bool) -> void:
+	if aside.has(f) and aside[f][0] > 2.0:      # already on the way
+		return
 	if not aside.has(f):
-		aside[f] = [0.0, f.goal if f.moving() else f.position, f.position]
+		aside[f] = [0.0, _bound_for(f) if f.moving() else Vector2(f.position.x, f.position.z), Vector2.INF]
 		if startled and not f.is_horse and f.talk <= 0.0:
 			_warned += 1
 			f.say(WARN[_warned % WARN.size()])
@@ -279,7 +287,7 @@ func _step_back(f: Node3D, away: Vector3, startled: bool) -> void:
 		away = (away * 0.6 + Vector3(signf(side), 0, 0)).normalized()
 	var to := f.position + away * 1.6
 	aside[f][0] = 2.5
-	aside[f][2] = to
+	aside[f][2] = Vector2(to.x, to.z)
 	f.go(to.x, to.z)
 
 ## Timber that has come to rest on the ground stays there until something moves it.
