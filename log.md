@@ -132,3 +132,4 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - Before the night you answered three questions: finish all the jams, rebuild the faces from the skull up, keep the stories. The jams agent starts as soon as one of the five running agents is done.
 - You answered eight more questions before the night; they are in `decisions.md`. Waiting for a free place among the five: the jams agent, and a second round for the talk agent (you are a woman, Juno, the ending, plainer jobs, villagers).
 - Before sleeping you said you were at your last percent of usage. Running: figures, kit, season, timber2, guide. Waiting for a place: jams (`handoff/cast/jams.md`), talk's second round (`talk2.md`), Pike's head. Then two reviewers.
+- The usage limit stopped all five agents at about 22:25 UTC. After the reset at 23:50 their unfinished work was pushed and all five carried on. Last good main version before the night: `f389284`.
