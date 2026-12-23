@@ -708,7 +708,7 @@ func _village() -> void:
 		_bundle(at, Vector3(0, 0.18 + row * 0.3, [-0.4, 0.0, 0.4, -0.2, 0.2, 0.0][j]), 0.05 * j, 1.3)
 	_touch(at, "straw", Vector3(1.6, 1.1, 1.3), Transform3D(Basis(), Vector3(0, 0.5, 0)))
 	woman = Folk.at(land, RICK.x + 1.5, RICK.y + 1.1)
-	woman.person(Color(0.46, 0.32, 0.3), Color(0.3, 0.3, 0.33), Color(0.78, 0.74, 0.64), 1.63)
+	woman.be("ann")
 	woman.turn_to(at.position)
 
 # ---- every frame ----
