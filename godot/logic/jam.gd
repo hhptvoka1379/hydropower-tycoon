@@ -26,6 +26,9 @@ const FALL := 0.16           # a log that drops this far has come loose
 var hands := 14.0          # the most you can shift by hand; a lever doubles it
 
 var ground: Callable         # ground(x, z) -> height
+var count := 25              # how many logs the floods brought
+var great := {14: [4.1, 8.3, 0.4]}     # the trunks too big to be carried off: when each came down -> [how far from the middle, length, thickness, and how far downstream if it matters]
+var deep := 1.0              # how far up and down the stream the rest is strewn
 var up := 0.0                # the top of the bank
 var tag := ""                # goes before every log's id, so that no two jams share one
 var x0 := 0.0                # middle of the stream
@@ -146,16 +149,17 @@ func build(seed_: int) -> void:
 	leak = 0.0
 	load = 0.0
 	floods = 0
-	for i in 25:
+	for i in count:
 		var best := {}
 		for tries in 9:          # flood timber finds the low places
 			var p := {}
-			if i == 14:
-				p = {id = tag + "great", x = x0 + 4.1 + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = 8.3, r = 0.4}
+			if great.has(i):
+				var g: Array = great[i]
+				p = {id = tag + ("great" if great.size() == 1 else "great%d" % i), x = x0 + g[0] + r.randf_range(-0.3, 0.3), z = z0 + (r.randf_range(-0.1, 0.7) if g.size() < 4 else g[3] + r.randf_range(-0.2, 0.2)), turn = r.randf_range(0.0, 0.16) * (-1.0 if g[0] < 0.0 else 1.0), long = g[1], r = g[2]}
 			elif i % 4 == 3:
 				p = {id = tag + "d%d" % i, x = x0 + r.randf_range(-5.2, 5.2), z = z0 + r.randf_range(-0.6, 0.7), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.6, 4.0), r = r.randf_range(0.11, 0.17)}
 			else:
-				p = {id = tag + "c%d" % i, x = x0 + r.randf_range(-4.8, 4.8), z = z0 + r.randf_range(-1.0, 1.0), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.8, 7.6), r = r.randf_range(0.15, 0.3)}
+				p = {id = tag + "c%d" % i, x = x0 + r.randf_range(-4.8, 4.8), z = z0 + r.randf_range(-deep, deep), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.8, 7.6), r = r.randf_range(0.15, 0.3)}
 			p.merge({brush = false, heaved = 0.0})
 			_lay(p, logs)
 			var y: float = (p.a.y + p.b.y) * 0.5 + 0.8 * absf(p.a.y - p.b.y) / p.long * 2.0
@@ -296,7 +300,7 @@ func copy() -> RefCounted:
 	j.level = level
 	j.leak = leak
 	j.load = load
-	for k in ["seep_in", "leak_each", "leak_most", "leak_to", "ditches", "ditches_clear", "swept_adds", "hands", "full", "drains", "half", "tag"]:
+	for k in ["seep_in", "leak_each", "leak_most", "leak_to", "ditches", "ditches_clear", "swept_adds", "hands", "full", "drains", "half", "tag", "count", "great", "deep"]:
 		j.set(k, get(k))
 	return j
 
