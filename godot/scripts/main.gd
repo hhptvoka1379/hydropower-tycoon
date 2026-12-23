@@ -345,9 +345,11 @@ func _let_go() -> void:
 	held = {}
 	if is_instance_valid(body):
 		drift.let_go(body)
+		var id := body.get_instance_id()
 		get_tree().create_timer(0.8).timeout.connect(func() -> void:
-			if is_instance_valid(body) and not (held and held.body == body):
-				player.remove_collision_exception_with(body))
+			var b := instance_from_id(id) as RigidBody3D
+			if b and not (held and held.body == b):
+				player.remove_collision_exception_with(b))
 
 func _twine() -> void:
 	twine = pockets.things[TWINE][0].duplicate()

@@ -118,11 +118,11 @@ func _bound(w: Node, turns: Array) -> Array:
 		b.remove_meta("shove")
 		b.linear_velocity = Vector3.ZERO
 		var way := Vector3(cos(turns[i]), 0, sin(turns[i]))
-		var at := Vector3(m.land.cx(4.0) + 7.4, 0.35, 3.4 + i * 0.5)
+		var at := Vector3(m.land.cx(4.0) + 8.8, 0.5, 3.4 + i * 0.5)
 		b.global_transform = Transform3D(Basis(way.cross(Vector3.UP), way, Vector3.UP), at)
 		logs.append(b)
 	await w.wait(2.5)
-	await w.go(5.6, 6.0)
+	await w.go(9.6, 6.6)
 	await w.twine()
 	var out: bool = m.twine != null
 	await w.sight(logs[1], 1.0)
