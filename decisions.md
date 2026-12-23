@@ -30,6 +30,11 @@ Quotes are your exact words. Started 2026-12-23.
 - **At the opening the fields are visibly short of water and each neighbour says what is wrong for them.** Claude, you approved (in the plan), 2026-12-23.
 - **The mood is quiet, with a few neighbours who have a stake.** You (chosen from options), 2026-12-23. "Quiet with people (Recommended)"
 - **The first thing to build is a short full arc of about 20 to 30 minutes.** You (chosen from options), 2026-12-23. "Short full arc (Recommended)"
+- **The whole game should last about two hours, and be neither boring nor over too fast.** You, 2026-12-23, after finishing the scene in 159 seconds. "the whole story and therefore whole game has enough content to last for two hours no?" and "we need to shape it better otherwise it's either boring or super fast and therefore unfun"
+- **Side quests have to be needed for something.** You, 2026-12-23. "still no sidequests to be done because apparently they're not necessary"
+- **There may be a waypoint to another dammed-up river, which is a bigger job.** You, 2026-12-23. "maybe we give a waypoint to another dammed up river and it's a bigger job and so on"
+- **Next come the opening with the manor, and then also bigger jobs.** You, 2026-12-23. "the opening with the thing with the manor BUT then also bigger jobs"
+- **The two hours have eight parts, each job brings one new problem, and you meet the problem before the help.** Claude, you approved (the plan), 2026-12-23. In `decisions/two-hours.md`.
 - **The world should be better built than the old one.** You, 2026-12-23. "though the world should be better built"
 - **The arc has five parts: the gathering and bargain; the first jam at the mill race, alone; an open choice of side jobs, jams two and three, cottage and lads; the great jam; the gathering again.** Claude, you approved (in the plan), 2026-12-23.
 - **The ending: the neighbours vouch, the fish are back, and the house is yours.** Claude, you approved (in the plan), 2026-12-23.
@@ -88,6 +93,7 @@ Quotes are your exact words. Started 2026-12-23.
 - **You can climb onto the jam and work from on top, and you fall if what you stand on is taken away.** Claude, not yet confirmed, 2026-12-23.
 - **Logs that wash away are real floating bodies: they roll, ground on the bed, and knock you over if they hit you.** Claude, not yet confirmed, 2026-12-23.
 - **Logs are procedural, and the physics and collisions have to be much better.** You, 2026-12-23. "procedural logs", "better physics", "the collisions are atrocious"
+- **Freed logs are hauled out by hand, or bound into bunches for the horse. Big logs need the horse, and what you leave in the water can float off.** You (chosen from options), 2026-12-23. "Haul and bundle (Recommended)"
 - **Clearing a jam has four steps: strip the branches and leaves, prod the base with long rods so the water bleeds away slowly, study the logs and stones and pull them in the right order, then haul the timber off and stake the banks with willow.** Claude, you approved (in the plan; the rods and the branches were your idea), 2026-12-23.
 - **Pulling fast or in the wrong order sends a surge and silt onto the ditches, fields, wheel and fish.** Claude, you approved (in the plan), 2026-12-23.
 - **Wet weather flushes silt but raises the flood risk; dry spells are safe but the wheel earns less.** Claude, you approved (in the plan), 2026-12-23.
@@ -193,6 +199,7 @@ Quotes are your exact words. Started 2026-12-23.
 - **To try the game you want one command to run, which also uploads what Claude needs to see to git.** You, 2026-12-23. "give me a command and I'll run it (make sure it has all the things necessary to upload to git where you can see it)"
 - **Heavy drawing is batched and run on your Mac, which has the graphics power.** You, 2026-12-23. "remember you can do batch work and then give me a command to run it on my local machine here that has more than enough GPU power"
 - **Several sessions work at once from your other setup, each delivering to its own branch.** You, 2026-12-23. "give me more work (several agents can run at once) to deliver onto the branches from my other setup" (Jobs are in `handoff/`: valley, air, timber, map tool.)
+- **You run the work from prompts on your own setup.** You, 2026-12-23. "just give me prompts and I'll run them with the method"
 - **It has to run faster.** You, 2026-12-23. "performance isn't the best and we're still working of basically peanuts"
 - **A separate agent makes the people, hands and bags.** You, 2026-12-23. "let another opus agent make the player models"
 - **That command fetches Godot once, takes set pictures, opens the game for you, then puts the pictures and a short log on the branch with your home folder and user name removed.** Claude, not yet confirmed, 2026-12-23.
@@ -242,6 +249,7 @@ Quotes are your exact words. Started 2026-12-23.
 
 ## Changed or dropped
 
+- **A short full arc of 20 to 30 minutes for the whole game.** You, 2026-12-23. Replaced by about two hours.
 - **A scratched-ink finish over the whole picture.** Claude, 2026-12-23. Dropped after you called it a dirty lens; replaced by fog in the world.
 - **The first jam layout, 10 m wide with 30 logs.** Claude, 2026-12-23. Replaced by one of 46 logs for the wider river, with heavier timber and ditches that take less water.
 - **Dismantle one big old dam.** You, 2026-12-23. "maybe we have to dismantle a DAM" and then "Big old one (Recommended)". Replaced the same day by debris jams only ("Debris dams only").

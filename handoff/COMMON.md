@@ -15,6 +15,8 @@ terrain is still lacking textures".
 Bright and cheerful by day; misty and dim at early morning and dusk. No HUD, panels, icons or on-screen text.
 
 ## Get the code
+`handoff/run.sh` has already done this if it started you.
+
 `master` is empty on purpose. Start from the work branch and make your own (its name is in your prompt):
 
 ```bash
@@ -25,16 +27,19 @@ git fetch origin claude/practical-pascal-udkcgt
 git checkout -B YOUR-BRANCH origin/claude/practical-pascal-udkcgt
 ```
 
+## Where it is going
+`decisions/two-hours.md`: the shape of the whole game. Build your part so it can grow into that.
+
 ## Who owns what
 Edit only the files your prompt gives you. Others are being changed at the same time.
 
 | Owner | Files in `godot/` |
 |---|---|
-| Original session (rules, physics, walking, collisions, current) | `logic/`, `scripts/main.gd`, `scripts/place.gd`, `scripts/player.gd`, `scripts/solid.gd`, `scripts/drift.gd`, `tests/tour.gd`, `tests/jam.gd`, `tests/body.gd` |
-| Original session's helper (hands, people, bags) | `scripts/hands.gd`, `scripts/folk.gd`, `scripts/pockets.gd`, `scripts/shape.gd` is read-only for all |
+| 05 hauling (rules, physics, walking, collisions, current) | `logic/`, `scripts/main.gd`, `scripts/place.gd`, `scripts/player.gd`, `scripts/solid.gd`, `scripts/drift.gd`, `tests/tour.gd`, `tests/jam.gd`, `tests/body.gd`, `tests/look.gd`, `try.sh` |
+| Original session (hands, people, bags) | `scripts/hands.gd`, `scripts/folk.gd`, `scripts/pockets.gd`, `scripts/shape.gd` is read-only for all |
 | 01 valley | `layout.json`, `scripts/land.gd`, `scripts/buildings.gd`, `tools/make_art.cjs`, `art/map.png`, new `scripts/ground.gdshader`, `textures/` |
 | 02 air | `scripts/weather.gd`, `scripts/sky.gdshader`, `scripts/water.gdshader`, `scripts/grass.gdshader`, `scripts/tree.gdshader`, `project.godot`, `scripts/paper.gdshader` |
-| 03 timber | `scripts/timber.gd`, new `scripts/bark.gdshader` |
+| 03 timber (finished) | `scripts/timber.gd`, `scripts/bark.gdshader` |
 | 04 map tool | `tools/map/` |
 
 If you need a change in someone else's file, do not make it. Write it in your report as an exact request.
@@ -69,6 +74,7 @@ The middle three must end with no FAIL. The last saves pictures of set views: op
 On a machine with no display, put `xvfb-run -a -s "-screen 0 1440x900x24"` in front.
 
 ## Finish
+- Commit and push after every finished part, so nothing is lost if the session stops.
 - Commit and push to your own branch only. No force-push, no pull request, never `master`.
 - No AI attribution lines and no model names in commits or files. The repository is public: no personal details.
 - Add what you decided and why to `handoff/reports/<yourname>.md`, with 3 to 6 pictures (JPEG, under 400 KB

@@ -542,14 +542,14 @@ func _process(dt: float) -> void:
 	wheel.step(dt)
 	pockets.step(dt)
 	match mode:
-		"wheel": hands.empty([Vector3(-0.27, -0.05, -0.3), Vector3(58, -24, 78), 0.3], [Vector3(0.27, -0.05, -0.3), Vector3(58, 24, -78), 0.3])
-		"map": hands.empty([Vector3(-0.42, -0.23, -0.56), Vector3(48, -28, 24), 0.62], [Vector3(0.42, -0.23, -0.56), Vector3(48, 28, -24), 0.62])
-		"sheet": hands.empty([Vector3(-0.26, -0.2, -0.53), Vector3(48, -24, 24), 0.62], [Vector3(0.26, -0.2, -0.53), Vector3(48, 24, -24), 0.62])
+		"wheel": hands.empty([Vector3(-0.38, -0.19, -0.6), Vector3(14, -12, 69), 0.5], [Vector3(0.38, -0.19, -0.6), Vector3(14, 12, -69), 0.5])
+		"map": hands.empty([Vector3(-0.412, -0.24, -0.581), Vector3(45, -32, 95), 0.62], [Vector3(0.412, -0.24, -0.581), Vector3(45, 32, -95), 0.62])
+		"sheet": hands.empty([Vector3(-0.254, -0.304, -0.585), Vector3(51, -39, 86), 0.62], [Vector3(0.254, -0.304, -0.585), Vector3(51, 39, -86), 0.62])
 		"pockets":
 			if pockets.satchel:
-				hands.empty([Vector3(-0.29, -0.1, -0.5), Vector3(30, -20, 70), 0.7], [Vector3(0.29, -0.1, -0.5), Vector3(30, 20, -70), 0.7])
+				hands.empty([Vector3(-0.348, -0.142, -0.436), Vector3(25, -8, 92), 0.36], [Vector3(0.348, -0.142, -0.436), Vector3(25, 8, -92), 0.36], true)
 			else:
-				hands.empty([Vector3(-0.215, 0.005, -0.47), Vector3(38, -32, 58), 0.8], [Vector3(0.215, 0.005, -0.47), Vector3(38, 32, -58), 0.8])
+				hands.empty([Vector3(-0.297, 0.054, -0.407), Vector3(38, -32, 58), 0.8], [Vector3(0.297, 0.054, -0.407), Vector3(38, 32, -58), 0.8], true)
 		_: hands.hold()
 	hands.step(dt, clampf(speed / 2.5, 0.0, 1.5))
 	_haul(dt)
