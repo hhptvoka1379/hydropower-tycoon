@@ -159,6 +159,9 @@ const CASES := {
 	},
 }
 
+## What Thomas says of a flood that was not over his own grass.
+const FLOOD_ELSEWHERE := ["I hear it got away from you further up. Better there than here.", "That was a flood I only heard about. I’d like to keep it so."]
+
 # ---- troubles they have before you hear of any help ----
 
 const THICKET := ["Juno can’t get through that. Old way’s been growing over since my dad’s time.", "She’s fifteen hands and she is not a ferret.", "Thorn, bramble, and somebody’s whole ash down across it. She won’t have it, and nor would I."]
@@ -200,6 +203,7 @@ const CLOSE := {
 	"dry": "Not once did you drown my hay. I had a speech ready.",
 	"wet_once": "You drowned my meadow once. It came up sweet after, I’ll not say otherwise.",
 	"wet_often": "Under water %s, my meadow was. The ducks think very highly of you.",
+	"elsewhere": "It got loose %s where nobody was making hay. The trees have not complained, but they are slow to.",
 	"channels": "And you dug my father’s channels with me. He’d have complained about your spade work.",
 	"no_channels": "You never dug my father’s channels. You did it the slow way. He’d have liked that even less.",
 	"quick": "Done inside the season. I hadn’t even finished not starting.",
@@ -263,6 +267,8 @@ func news_of(tale: RefCounted, facts := {}) -> String:
 
 func remark(who: String, tale: RefCounted, facts := {}) -> String:
 	var mood: String = moods(tale, facts)[0]
+	if who == "thomas" and mood == "flood" and tale.events[_latest(tale, ["flood"])][1].get("jam", 0) != 0:
+		return pick(who, "elsewhere", FLOOD_ELSEWHERE)
 	return pick(who, mood, CASES[mood][who])
 
 func _latest(tale: RefCounted, what: Array) -> int:
@@ -280,11 +286,14 @@ static func number_word(n: int) -> String:
 ## The last gathering, from what really happened: [who, words] in turn. `facts`: {satchel: bool}
 func closing(tale: RefCounted, facts := {}) -> Array:
 	var floods: int = tale.times("flood")
+	var his: int = tale.times("flood", {jam = 0})      # over Thomas's own grass
 	var lost: int = tale.times("log_out", {by = "water"})
 	var swept: int = tale.times("swept")
 	var out := [["edgar", CLOSE.open]]
 	out.append(["joan", CLOSE.wheel if tale.has("finished", {jam = 0}) else CLOSE.no_wheel])
-	out.append(["thomas", CLOSE.dry if floods == 0 else CLOSE.wet_once if floods == 1 else CLOSE.wet_often % times_word(floods)])
+	out.append(["thomas", CLOSE.dry if his == 0 else CLOSE.wet_once if his == 1 else CLOSE.wet_often % times_word(his)])
+	if floods > his:
+		out.append(["perry", CLOSE.elsewhere % times_word(floods - his)])
 	out.append(["thomas", CLOSE.channels if tale.has("helped", {who = "thomas"}) else CLOSE.no_channels])
 	out.append(["perry", CLOSE.quick if tale.day <= 6 else CLOSE.slow % number_word(tale.day)])
 	if swept > 0:

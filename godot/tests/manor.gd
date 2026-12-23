@@ -76,6 +76,8 @@ func _rules() -> void:
 	check("before anything, they are waiting", t.moods(_tale([["work"]]))[0] == "waiting")
 	check("with timber coming out, working", t.moods(dry)[0] == "working")
 	check("after a flood other things are said", t.moods(wet)[0] == "flood" and WHO.all(func(w: String) -> bool: return t.remark(w, wet) != t.remark(w, dry)))
+	var up := _tale(work + [["flood", {jam = 1}]])
+	check("a flood further up was not over Thomas’s grass", t.remark("thomas", up) in Talk.FLOOD_ELSEWHERE and t.remark("thomas", wet) in Talk.CASES.flood.thomas)
 	check("a new flood is news again", t.news_of(wet) != t.news_of(_tale(work + [["flood", {jam = 0}], ["flood", {jam = 0}]])))
 	check("running water", t.moods(_tale(work + [["running", {jam = 0}]]))[0] == "running")
 	check("a jam done well", t.moods(_tale(work + [["running", {jam = 0}], ["finished", {jam = 0}]]))[0] == "well")
@@ -84,10 +86,10 @@ func _rules() -> void:
 	check("timber left lying", t.moods(dry, {lying = true})[0] == "lying")
 	check("days gone by", t.moods(_tale(work + [["day"], ["day"]]))[0] == "days")
 	var well := _tale([["work"], ["finished", {jam = 0}], ["helped", {who = "bram"}], ["helped", {who = "thomas"}], ["finished", {jam = 4}]])
-	var ill := _tale([["work"], ["flood", {jam = 0}], ["flood", {jam = 2}], ["swept"], ["log_out", {jam = 0, by = "water"}], ["finished", {jam = 4}]])
+	var ill := _tale([["work"], ["flood", {jam = 0}], ["flood", {jam = 0}], ["flood", {jam = 2}], ["swept"], ["log_out", {jam = 0, by = "water"}], ["finished", {jam = 4}]])
 	var said := func(tale: RefCounted) -> String: return " ".join(Talk.new().closing(tale, {satchel = true}).map(func(l: Array) -> String: return l[1]))
 	check("done well, the cottage is yours", Talk.CLOSE.good_end in said.call(well) and Talk.CLOSE.dry in said.call(well) and Talk.CLOSE.channels in said.call(well))
-	check("done ill, it is yours with a grumble", Talk.CLOSE.grumble_end in said.call(ill) and "twice" in said.call(ill) and Talk.CLOSE.lost % "one" in said.call(ill))
+	check("done ill, it is yours with a grumble", Talk.CLOSE.grumble_end in said.call(ill) and Talk.CLOSE.wet_often % "twice" in said.call(ill) and Talk.CLOSE.elsewhere % "once" in said.call(ill) and Talk.CLOSE.lost % "one" in said.call(ill))
 	check("and nothing is left to be filled in", "%s" not in said.call(well) + said.call(ill))
 
 func _init() -> void:
@@ -133,6 +135,10 @@ func _asked(w: Hands) -> void:
 	await w.click()
 	check("clicked, a neighbour puts you off", w.words("perry") in Talk.ASIDE.perry and manor.stage == "gather")
 	await w.stand(c.x + manor.EDGE.x, c.y + manor.EDGE.y)
+	var facing_you := func(p: String) -> bool:
+		var to: Vector2 = manor._you() - manor._at(p)
+		return absf(angle_difference(manor.folk[p].rotation.y, atan2(-to.x, -to.y))) < 0.2
+	check("they all turn to look at you", await w.until(func() -> bool: return manor.stage == "offer", 320.0) and manor.NEIGHBOURS.all(facing_you))
 	check("they come to you in the end", await w.until(func() -> bool: return manor.stage == "offer" and manor.lines.is_empty() and manor.wait <= 0.0, 320.0))
 	var took: float = m.played - t
 	check("after about three minutes (%.0f s)" % took, took > 130.0 and took < 260.0)
@@ -165,6 +171,9 @@ func _asked(w: Hands) -> void:
 	await w.stand(two[0] + 14.0, two[1] + 12.0)
 	await w.wait(1.0)
 	await w.meet("bram", Vector2(1.0, 3.0))
+	m.tale.tell("flood", {jam = 1})
+	await w.wait(0.3)
+	check("Thomas does not cry over a flood he cannot see", w.words("thomas") not in Talk.NOW.flood)
 	check("Bram grumbles about the way to the second jam", await w.until(func() -> bool: return w.words("bram") in Talk.THICKET, 20.0))
 	var bog: Vector2 = manor._bog()
 	await w.stand(bog.x + 22.0, bog.y + 20.0)

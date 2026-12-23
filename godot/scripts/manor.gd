@@ -186,7 +186,7 @@ func _talking(dt: float) -> void:
 	var line: Array = lines.pop_front()
 	var who: String = line[0]
 	for other: String in folk:             # heads come round to whoever is speaking
-		if other != who and other in NEIGHBOURS and not ways.has(other) and _at(other).distance_to(_at(who)) < 7.0 and stage != "offer":
+		if other != who and other in NEIGHBOURS and not ways.has(other) and _at(other).distance_to(_at(who)) < 7.0 and not looking and stage != "offer":
 			_turn(other, _at(who))
 	if stage in ["gather", "meet", "close"] and _at(who).distance_to(_green(who)) < 1.0:
 		_turn(who, _you() if looking or (stage == "close" and _you().distance_to(_crossing()) < 12.0) else _crossing())
@@ -225,10 +225,10 @@ func _disperse() -> void:
 
 ## The offer stands. Edgar holds to it, and goes after you if you wander off.
 func _offering(dt: float) -> void:
+	_turn("edgar", _you())
 	if not lines.is_empty() or wait > 0.0:
 		return
 	since_offer += dt
-	_turn("edgar", _you())
 	if since_offer > 25.0:
 		_disperse()
 	if _far("edgar") > 14.0 and chases < 2:
@@ -296,6 +296,16 @@ func _yes(unsaid := false) -> void:
 
 # ---- as the work goes ----
 
+## Another part has them just now: Thomas at his channels, Bram with a load on or bringing Juno up his way.
+func _busy(who: String) -> bool:
+	if who == "thomas":
+		var c := m.get_node_or_null("Channels")
+		return c != null and c.get("his") in ["waiting", "digging", "done"]
+	if who == "bram":
+		var t := m.get_node_or_null("Thicket")
+		return m.crew.tied or (t != null and t.get("bringing") == true)
+	return false
+
 func _facts() -> Dictionary:
 	var down: Array = m.drift.loose.filter(func(b: RigidBody3D) -> bool: return not m.drift.gripped(b) and not m.drift.in_stream(b, m.RUNNING))
 	return {lying = (not down.is_empty() and tale.day > last_out_day) or (down.size() >= 3 and m.played - last_out > 150.0)}
@@ -310,7 +320,7 @@ func _call_out(dt: float) -> void:
 	for who: String in HAIL:
 		if _far(who) > HAIL[who] or folk[who].talk > 0.0 or (who == "edgar" and stage != "work"):
 			continue
-		if who == "bram" and m.crew.tied:
+		if _busy(who):
 			continue
 		if seen.get(who) == what and m.played - float(seen_at.get(who, 0.0)) < 240.0:
 			continue
@@ -333,7 +343,7 @@ func _bog() -> Vector2:
 func _troubles() -> void:
 	if _you().distance_to(_jam_at(1)) < 30.0:
 		kept.wood = true
-	if kept.get("wood", false) and not tale.has("helped", {who = "bram"}) and _far("bram") < 14.0 and folk.bram.talk <= 0.0 and m.played > next_thicket and not m.crew.tied:
+	if kept.get("wood", false) and not tale.has("helped", {who = "bram"}) and _far("bram") < 14.0 and folk.bram.talk <= 0.0 and m.played > next_thicket and not _busy("bram"):
 		_turn("bram", _you())
 		say("bram", Talk.THICKET[said_thicket % Talk.THICKET.size()])
 		said_thicket += 1
@@ -341,7 +351,7 @@ func _troubles() -> void:
 		hail = maxf(hail, 8.0)
 
 	var bog := _bog()
-	if not tale.has("helped", {who = "thomas"}):
+	if not tale.has("helped", {who = "thomas"}) and not m.has_node("Channels"):      # there he speaks for himself
 		if _you().distance_to(bog) < 45.0 and _at("thomas").distance_to(bog) > 45.0 and not _seen(bog) and not _seen(_at("thomas")):
 			_snap("thomas", bog, bog + Vector2(-8, -12))
 			at_bog = true
@@ -480,29 +490,35 @@ func _answer(who: String, words: String, seconds := 0.0) -> void:
 func _cry(what: String, seconds := 0.0) -> void:
 	_answer.call_deferred("thomas", talk.pick("thomas", what, Talk.NOW[what]), seconds)
 
+## Thomas shouts about what he can see: the first jam from his meadow, any other only when he is by you.
 func _told(what: String, about: Dictionary) -> void:
+	var his: bool = about.get("jam", 0) == 0 or _far("thomas") < EARSHOT
 	match what:
 		"log_out":
 			last_out = m.played
 			last_out_day = tale.day
-		"flood": _cry("flood", 7.0)
+		"flood":
+			if about.get("jam", 0) == 0:
+				_cry("flood", 7.0)
 		"running":
-			_cry("running", 6.0)
-			if stage in ["offer", "seek"]:
+			if his:
+				_cry("running", 6.0)
+			if stage in ["gather", "offer", "seek"]:
 				_yes(true)
 		"finished":
 			if about.get("jam", 0) == 4:
 				if not tale.beyond:
 					_meet()
-			else:
+			elif his:
 				_cry("wheel" if about.get("jam", 0) == 0 else "finished", 7.0)
 
 func _process(dt: float) -> void:
 	_walk()
-	var j: RefCounted = m.place.jam
+	var j: RefCounted = m.place.sites[0].jam
 	if j.load > j.ditches * 0.65 and not high:
 		high = true
-		_cry("high", 5.0)
+		if not _busy("thomas"):
+			_cry("high", 5.0)
 	elif j.load < 0.1:
 		high = false
 	_talking(dt)
