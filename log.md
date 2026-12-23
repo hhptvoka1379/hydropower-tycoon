@@ -114,3 +114,8 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - Left over from the sessions that were cut off: the map tool's report still says FRAMES where a table belongs, and the valley session was still looking into one hauling check that failed once. Both are given to agents.
 - The game was cut into parts that can be built at the same time: `main.gd` loads them, `logic/tale.gd` keeps what has happened, and each jam has settings of its own. Saving a picture with K no longer stops the game while it is packed (not measured on a Mac).
 - Twelve briefs written in `handoff/swarm/`, and the swarm started.
+- You played for 203 seconds, but it was the old game again: the update stopped on files Godot had made for itself, and the play command ran the old copy anyway. `godot/play.sh` replaces it: it clears those files, checks that it really has the newest version, and otherwise stops and says why. Tried here on a copy in the same state as your Mac. Your four pictures from that run go up with the next one.
+- Map and printed sheet finished by their agent and merged: the map has the valley's true shape and shows about 52 m around you as you walk.
+- A new agent makes the people again in Blender, a woman first.
+- You asked for all agents but two to pause. Models and jams go on here; the other ten are paused, and what they had is on their own branches (`claude/swarm-…`), unfinished and unchecked.
+- You asked for a prompt so that the ten can go on from your other setup. `handoff/swarm/LEAD.md` tells one session there how to lead them, as ten Opus agents at medium effort, and to join them on `claude/swarm-joined`.
