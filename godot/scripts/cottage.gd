@@ -709,7 +709,7 @@ func _village() -> void:
 	_touch(at, "straw", Vector3(1.6, 1.1, 1.3), Transform3D(Basis(), Vector3(0, 0.5, 0)))
 	woman = Folk.at(land, RICK.x + 1.5, RICK.y + 1.1)
 	woman.person(Color(0.46, 0.32, 0.3), Color(0.3, 0.3, 0.33), Color(0.78, 0.74, 0.64), 1.63)
-	woman.facing = PI * 0.3
+	woman.turn_to(at.position)
 
 # ---- every frame ----
 

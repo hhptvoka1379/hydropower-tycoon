@@ -95,6 +95,7 @@ func _go() -> void:
 	c._burn(false)
 	d.work(1)
 	d.work(0)
+	await by_house("21-swept", Vector3(0.2, 0.12, 2.4), Vector3(-0.3, 1.2, -2.5), 11.0)
 	await by_house("16-sill", Vector3(-4.6, 0, -2.6), Vector3(-2.7, 1.2, -2.35), 18.5)
 
 	var t: Vector2 = m.land.spot("tomas")
