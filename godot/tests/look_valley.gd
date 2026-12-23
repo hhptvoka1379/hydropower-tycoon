@@ -140,6 +140,49 @@ func check(what: String, ok: bool) -> void:
 	print(("ok   " if ok else "FAIL ") + what)
 	bad += 0 if ok else 1
 
+## The hay meadows are watered, the ways stay dry when the stream runs, timber has room, and the upper jams hold.
+func _waters(land: Node3D) -> void:
+	var was: float = land.low_y
+	land.set_levels(land.pool_y, -0.8)       # as it runs once the first jam is open
+	for a: Dictionary in land.layout.areas:
+		if a.kind != "meadow":
+			continue
+		var good := 0
+		for l: Dictionary in land.layout.lines:
+			if not l.has("bed"):
+				continue
+			var line: PackedVector2Array = land.curve(l.points)
+			if not Geometry2D.is_point_in_polygon(line[line.size() / 2], land._ring(a.points)):
+				continue
+			var least := INF
+			for p in line:
+				least = minf(least, land.water_depth(p.x, p.y))
+			var mouth := line[0]
+			check("the channel from %s starts in the river, falls away from it and holds water all along (%.2f m)" % [l.points[0], least],
+				absf(mouth.x - land.cx(mouth.y)) < 8.0 and l.bed[1] < l.bed[0] and least > 0.1)
+			good += 1
+		check("the meadow at %s has a channel (%d)" % [a.points[0], good], good > 0)
+	var wet := []
+	for l: Dictionary in land.layout.lines:
+		if l.kind in ["hedge", "ditch", "rill"]:
+			continue
+		for p: Vector2 in land.curve(l.points):
+			if land.EDGE.has_point(p) and land.water_depth(p.x, p.y) > 0.02 and p.distance_to(land.spot("bridge")) > 13.0 and p.distance_to(land.spot("ford")) > 13.0:
+				wet.append(p.round())
+	check("no way is under water when the stream runs %s" % [wet.slice(0, 4)], wet.is_empty())
+	land.set_levels(land.pool_y, was)
+	var high := -INF
+	for z in range(12, 250):
+		for k in range(-8, 9):
+			high = maxf(high, land.height(land.cx(z) + k * 0.5, z))
+	check("the middle 8 m of the bed is low enough for timber down to the mill (%.2f)" % high, high < -1.0)
+	for i in range(1, land.layout.jams.size()):
+		var z: float = land.layout.jams[i][1]
+		var j: RefCounted = land.Jam.new()
+		j.setup(func(x: float, zz: float) -> float: return land.height(x, zz) - land.fall(z), land.cx(z), z)
+		j.build(land.UPPER[i - 1])
+		check("jam %d holds its pool: lowest crest %.2f, water %.2f" % [i + 1, j.crests().min(), j.FULL], j.crests().min() > j.FULL)
+
 func _check() -> void:
 	var land: Node3D = m.land
 	m.set_process(false)
@@ -196,6 +239,7 @@ func _check() -> void:
 				return false).size()
 			check("the %s at %s has a gate or stile (%d)" % [a.kind, a.points[0], ways_in], ways_in > 0)
 	print("%d gates, %d stiles" % [land.gates.size(), land.stiles.size()])
+	_waters(land)
 	for i in land.thickets.size():
 		var t: Transform3D = land.thickets[i][1]
 		m.pos = t.origin
