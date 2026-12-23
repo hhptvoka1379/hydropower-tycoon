@@ -375,6 +375,9 @@ func _length(i: int) -> void:
 func _dress(i: int) -> void:
 	_line_with_earth(i)
 	var d := rules.dug(i)
+	for c in nodes[i].get_children():
+		if c is StaticBody3D:          # nothing left to do here, so it does not light up
+			c.collision_layer = 0 if rules.open(i) else 16
 	var grow: Array = rushes[i]
 	for k in grow.size():
 		var u: Node3D = grow[k]
