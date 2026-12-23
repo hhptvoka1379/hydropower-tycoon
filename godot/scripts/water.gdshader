@@ -55,14 +55,14 @@ void fragment() {
 	if (depth < 0.0) depth = 0.3;       // the very edge of your own hand
 	float through = depth / max(-v.y, 0.12) * 0.5 + depth;
 	vec3 murk = vec3(0.075, 0.07, 0.035) * light;
-	vec3 bed = textureLod(drawn, uv, 0.0).rgb * mix(vec3(1.0), vec3(0.72, 0.68, 0.55), smoothstep(0.0, 0.12, depth));
+	vec3 bed = textureLod(drawn, uv, 0.0).rgb * mix(vec3(1.0), vec3(0.85, 0.8, 0.66), smoothstep(0.0, 0.12, depth));
 	// The ripples gather the sun into a net of light that runs over the bed.
-	vec2 on = (wpos.xz + v.xz / max(-v.y, 0.12) * depth) * 2.6 - vec2(0.0, TIME * speed * 1.2);
+	vec2 on = (wpos.xz + v.xz / max(-v.y, 0.12) * depth) * 4.2 - vec2(0.0, TIME * speed * 1.2);
 	on += (vec2(noise(on * 0.7 + TIME * 0.3), noise(on * 0.7 + 9.0 - TIME * 0.25)) - 0.5) * 1.6;
 	float net = 1.0 - abs(noise(on + vec2(TIME * 0.22, 0.0)) - noise(on * 1.37 + vec2(3.0, TIME * 0.27))) * 2.6;
 	net = smoothstep(0.25, 1.0, net);
-	bed *= 1.0 + (net * net * 1.25 - 0.2) * min(sun_light.a, 1.5) * smoothstep(0.02, 0.2, depth) / (1.0 + far * 0.12);
-	bed = mix(murk, bed, exp(-through * vec3(0.8, 0.9, 1.5)));
+	bed *= 1.0 + (net * net * 0.75 - 0.12) * min(sun_light.a, 1.5) * smoothstep(0.02, 0.2, depth) / (1.0 + far * 0.12);
+	bed = mix(murk, bed, exp(-through * vec3(0.55, 0.62, 1.0)));
 
 	// Up off it. Follow the turned look across the picture until it goes behind something.
 	vec3 r = reflect(v, n);
@@ -98,7 +98,7 @@ void fragment() {
 		}
 		reach *= 1.3;
 	}
-	float shine = 0.06 + 0.94 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 3.6);
+	float shine = 0.02 + 0.98 * pow(1.0 - clamp(dot(-v, n), 0.0, 1.0), 4.2);
 	vec3 c = mix(bed, seen * 0.94, clamp(shine, 0.0, 1.0));
 	c += sun_light.rgb * pow(max(dot(r, sun_way), 0.0), 420.0) * 1.6;
 
