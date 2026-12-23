@@ -1,9 +1,11 @@
 // Draws the woodcuts (the broadside of keys, the ink of the map) and the grain in textures/.
-// Run: node godot/tools/make_art.cjs [sheet | map | paper | textures]      a name redraws only that
+// Run: node godot/tools/make_art.cjs [sheet | map | paper | textures | <valley>]      a name redraws only that
+// A valley's name (far) reads far.json and draws art/far-map.png.
 const { chromium } = require('playwright');
 const fs = require('fs'), path = require('path');
 const G = path.join(__dirname, '..');
-const L = JSON.parse(fs.readFileSync(path.join(G, 'layout.json')));
+const ARG = process.argv[2], VALLEY = ARG && !['sheet', 'map', 'paper', 'textures'].includes(ARG) ? ARG : 'layout';
+const L = JSON.parse(fs.readFileSync(path.join(G, VALLEY + '.json')));
 const font = f => 'data:font/woff2;base64,' + fs.readFileSync(path.join(G, 'fonts', f)).toString('base64');
 const INK = '#1f1a15';
 let seed = 7; const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
@@ -50,32 +52,61 @@ const PICS = {
     line('M22 92 C6 104 10 130 6 146', 7) + line('M118 72 C132 88 134 106 126 126', 9) + line('M126 100 L20 116 L2 112', 4)),
 };
 
+Object.assign(PICS, {
+  // a hand closed over the end of a log
+  hold: cut(block('M8 134 L150 86 C172 80 190 96 188 114 C188 126 180 132 170 136 L32 184 C10 188 -4 150 8 134 Z', -16, 9) +
+    `<ellipse cx="24" cy="160" rx="19" ry="27" transform="rotate(-19 24 160)" fill="#e9dfc6" stroke="${INK}" stroke-width="6"/>${line('M24 148 c10 6 10 20 0 24 c-7 -4 -7 -12 0 -16', 3)}` +
+    `<path d="M92 34 L134 20 L146 58 C166 66 172 86 170 108 L164 134 C158 142 148 138 148 128 L146 116 L140 142 C134 152 122 148 124 136 L124 122 L116 146 C110 156 98 152 100 140 L102 124 L94 142 C86 150 76 144 80 132 L90 98 L86 78 L70 98 C60 104 54 94 60 86 L92 54 Z" fill="#e9dfc6" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/>` +
+    block('M86 36 L84 4 L130 -4 L140 22 Z', 70, 8) + line('M148 96 L146 116 M124 98 L124 122 M102 100 L102 124', 4)),
+  // three poles side by side, bound twice
+  bunch: cut([44, 92, 140].map((y, i) => block(`M26 ${y} L168 ${y - 6} C186 ${y - 4} 186 ${y + 36} 168 ${y + 38} L26 ${y + 42} Z`, 6 + i * 3, 8) +
+    `<ellipse cx="28" cy="${y + 21}" rx="14" ry="21" fill="#e9dfc6" stroke="${INK}" stroke-width="5"/>${line(`M28 ${y + 13} a5 8 0 1 0 1 0`, 3)}`).join('') +
+    [62, 134].map(x => `<path d="M${x} 32 C${x + 14} 72 ${x + 14} 140 ${x} 188" fill="none" stroke="#e9dfc6" stroke-width="17"/>` +
+      line(`M${x - 5} 34 C${x + 9} 72 ${x + 9} 140 ${x - 5} 186 M${x + 6} 34 C${x + 20} 72 ${x + 20} 140 ${x + 6} 186 M${x} 34 l-14 -20 M${x} 34 l12 -24`, 4)).join('')),
+  // a bar under a great log, rocked on a stone
+  pry: cut(block('M30 64 C34 30 70 18 108 22 C150 26 178 46 176 78 C172 108 140 122 100 118 C58 114 26 96 30 64 Z', 24, 9) +
+    `<ellipse cx="52" cy="70" rx="22" ry="35" fill="#e9dfc6" stroke="${INK}" stroke-width="6"/>${line('M52 52 c12 6 12 30 0 36 c-10 -6 -10 -22 0 -26', 3)}` +
+    block('M108 178 L120 146 C134 134 152 138 160 154 L166 178 Z', 50, 8) +
+    line('M70 122 L196 176', 15) + line('M74 124 L192 175', 3).replace(INK, '#e9dfc6') +
+    line('M8 182 H196 M180 118 q 16 14 10 34 M190 152 l1 -14 M190 152 l-12 -8', 5)),
+});
+
+const col = (pic, head, text) => `<div><div class="cut">${PICS[pic]}</div><h2>${head}</h2><p>${text}</p></div>`;
 const row = (pic, key, head, text) => `<div class="row"><div class="pic">${PICS[pic]}</div><div class="key">${key}</div><div><h2>${head}</h2><p>${text}</p></div></div>`;
 const sheet = `<style>${css}
-body{width:1000px;height:1400px;padding:70px 78px}h1{font-weight:400;font-size:104px;line-height:.9;text-align:center;letter-spacing:-1px}
-.sub{font-style:italic;font-size:36px;text-align:center;margin:12px 0 16px}hr{border:0;border-top:7px double ${INK};margin:10px 0 14px}
-.row{display:grid;grid-template-columns:186px 80px 1fr;gap:22px;align-items:center;margin-bottom:12px}.pic svg{width:184px;height:184px;overflow:visible}
-.key{font-size:92px;line-height:1;text-align:center}h2{font-weight:400;font-size:44px;line-height:1.05}p{font-size:32px;line-height:1.18}
-.foot{font-size:31px;text-align:center;line-height:1.3}.foot i{font-size:29px}body>*{filter:url(#t)}</style>
+body{width:1000px;height:1400px;padding:46px 70px 0}h1{font-weight:400;font-size:94px;line-height:.9;text-align:center;letter-spacing:-1px}
+.sub{font-style:italic;font-size:34px;text-align:center;margin:10px 0 6px}hr{border:0;border-top:7px double ${INK};margin:8px 0}
+.row{display:grid;grid-template-columns:134px 70px 1fr;gap:22px;align-items:center;height:144px}.pic svg{width:132px;height:132px;overflow:visible}
+.key{font-size:80px;line-height:1;text-align:center}h2{font-weight:400;font-size:40px;line-height:1.05}p{font-size:29px;line-height:1.16}
+h3{font-weight:400;font-style:italic;font-size:36px;text-align:center;line-height:1.1}
+.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:26px;text-align:center;margin-top:6px}.three h2{font-size:36px;margin:6px 0 2px}.three p{font-size:28px}
+.cut svg{width:158px;height:158px;overflow:visible}
+.foot{font-size:29px;text-align:center;line-height:1.25}.foot i{font-size:27px}body>*{filter:url(#t)}</style>
 <svg width="0" height="0" style="position:absolute">${rough('r', .045, 5)}${rough('t', .09, 2.2)}</svg>
 <h1>The Labourer’s Ways</h1><div class="sub">or, how a Man may go about his Work with but two Hands</div><hr>
 ${row('pocket', 'I', 'Look in your pouch', 'It holds little. A satchel holds more, and Pike will sell you one.')}
 ${row('shout', 'U', 'Shout', 'Turn the wheel to choose your words. Those in earshot will heed you.')}
 ${row('tools', 'O', 'Take up another tool', 'The rod, the billhook, the lever, or the rope.')}
 ${row('map', 'P', 'Unfold your map', 'You draw it as you walk.')}
+<hr><h3>Of Timber, when it is loose</h3><div class="three">
+${col('hold', 'Take hold', 'Click a log and walk off with its end. Click again to let it lie.')}
+${col('bunch', 'Bind it up', 'Lay three or more even on the bank. Take the twine from your pouch and click one.')}
+${col('pry', 'Heavy ones', 'What you cannot drag, the lever will shift. Click, and it goes the way you face.')}
+</div>
 <hr><div class="foot">Walk with W A S D. &nbsp;Look with mouse, trackpad or arrows.<br>Click to use what is in your hands, or to deal with whoever is before you.<br><i>Click to fold this away. H unfolds it again.</i></div>`;
 
-// ---- map ink, in world metres. Drawn at 1200 by 900 and printed twice as fine.
-// The sheet is wider than the valley, so east to west is stretched to fill it; the little pictures are not.
+// ---- map ink, in world metres. Drawn about 900 high in the valley's own shape and printed twice as fine.
 // White strokes are read as bare paper by paper.gdshader. ----
 const { map: M, stream: S } = L, FINE = 2;
 const ease = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 // Keep in step with Land.cx.
 const cx = z => S.amp * (Math.sin(z * S.freq + S.phase) - Math.sin(L.jam[1] * S.freq + S.phase)) + ease(...S.bends_from, Math.abs(z - L.jam[1])) * S.bends.reduce((t, [a, f, p]) => t + a * Math.sin(z * f + p), 0);
-const X = x => (x - M.x0) * 1200 / M.w, Z = z => (z - M.z0) * 900 / M.h;
+const WIDE = Math.round(Math.min(1200, 900 * M.w / M.h)), TALL = Math.round(WIDE * M.h / M.w);
+const X = x => (x - M.x0) * WIDE / M.w, Z = z => (z - M.z0) * TALL / M.h;
+const HALF = S.bank_half - .5, BROAD = S.bank_half / 8;
 const pt = ([x, z]) => `${X(x).toFixed(1)} ${Z(z).toFixed(1)}`;
 const stroke = (d, w = 2) => `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
-const at = (p, s, body) => `<g transform="translate(${X(p[0])} ${Z(p[1])}) scale(${s}) translate(-50 -80)"><g fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${body}</g></g>`;
+const at = (p, s, body) => !p ? '' : `<g transform="translate(${X(p[0])} ${Z(p[1])}) scale(${s}) translate(-50 -80)"><g fill="none" stroke="${INK}" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">${body}</g></g>`;
 const p_ = (d, w = 5) => `<path d="${d}" stroke-width="${w}"/>`;
 const solid = d => `<path d="${d}" fill="${INK}"/>`;
 const hatch = (x, y, w, h, g) => { let d = ''; for (let i = 0; i < w + h; i += g) d += `M${x + Math.min(i, w)} ${y + Math.max(0, i - w)} L${x + Math.max(0, i - h)} ${y + Math.min(i, h)} `; return p_(d, 2.4); };
@@ -86,10 +117,10 @@ const tree = p_('M50 80 V56 M50 58 C22 60 22 36 36 34 C32 14 62 8 66 28 C86 30 8
 const bush = p_('M30 80 C18 62 36 50 46 56 C54 44 74 54 68 66 C80 72 72 82 60 80 Z', 6) + hatch(50, 60, 16, 16, 6);
 const spots = (q, gap, draw) => { const xs = q.map(p => p[0]), zs = q.map(p => p[1]); for (let z = Math.min(...zs); z < Math.max(...zs); z += gap * .8) for (let x = Math.min(...xs); x < Math.max(...xs); x += gap) { const a = x + (rnd() - .5) * gap * .8, b = z + (rnd() - .5) * gap * .6; if (within(a, b, q)) draw(a, b); } };
 let ink = '';
-const shore = side => { let d = ''; for (let z = -595; z <= 335; z += 4) d += `${d ? 'L' : 'M'}${pt([cx(z) + side * 7.5, z])} `; return stroke(d, 3.4); };
+const shore = side => { let d = ''; for (let z = M.z0; z <= M.z0 + M.h; z += 4) d += `${d ? 'L' : 'M'}${pt([cx(z) + side * HALF, z])} `; return stroke(d, 3.4); };
 ink += shore(-1) + shore(1);
-for (let z = -588; z < 335; z += 11) if (!L.jams.some(j => Math.abs(j[1] - z) < 9)) ink += stroke(`M${X(cx(z) - 4 + rnd() * 3)} ${Z(z)} q 2.5 -2.4 5 0 t 5 0`, 1.3);
-for (const j of L.jams) ink += stroke(Array.from({ length: 9 }, () => `M${pt([j[0] - 10 + rnd() * 5, j[1] - 5 + rnd() * 10])} L${pt([j[0] + 6 + rnd() * 5, j[1] - 5 + rnd() * 10])}`).join(' '), 3);
+for (let z = M.z0 + 7; z < M.z0 + M.h; z += 11) if (!L.jams.some(j => Math.abs(j[1] - z) < 9)) ink += stroke(`M${X(cx(z) + (rnd() * 3 - 4) * BROAD)} ${Z(z)} q 2.5 -2.4 5 0 t 5 0`, 1.3);
+for (const j of L.jams) ink += stroke(Array.from({ length: 9 }, () => `M${pt([j[0] - (10 - rnd() * 5) * BROAD, j[1] - 5 + rnd() * 10])} L${pt([j[0] + (6 + rnd() * 5) * BROAD, j[1] - 5 + rnd() * 10])}`).join(' '), 3);
 for (const l of L.lines) {
   if (l.kind === 'hedge') { for (let i = 0; i < l.points.length - 1; i++) { const [a, b] = [l.points[i], l.points[i + 1]], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 9); for (let k = 0; k < n; k++) ink += at([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n + 2], .13, bush); } continue; }
   const d = smooth(l.points);
@@ -98,12 +129,12 @@ for (const l of L.lines) {
   else if (l.kind === 'sunken' || l.kind === 'hollow') ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="9" stroke-dasharray="1.4 4"/><path d="${d}" fill="none" stroke="#fff" stroke-width="4"/>` + stroke(d, 1.6);
   else ink += `<path d="${d}" fill="none" stroke="${INK}" stroke-width="${l.kind === 'pack' ? 2.6 : 1.9}" stroke-dasharray="${{ pack: '8 5', overgrown: '.6 5' }[l.kind] || '4 4.5'}" stroke-linecap="round"/>`;
 }
-const clear = (x, z) => ![...L.jams, L.lookout, L.sheepfold, L.spring, L.barn, L.oak, L.cottage].some(p => Math.hypot(p[0] - x, p[1] - z) < 22) && Math.abs(x - cx(z)) > 14;
+const clear = (x, z) => ![...L.jams, L.lookout, L.sheepfold, L.spring, L.barn, L.oak, L.cottage].filter(Boolean).some(p => Math.hypot(p[0] - x, p[1] - z) < 22) && Math.abs(x - cx(z)) > S.bank_half + 6;
 for (const a of L.areas) {
   const q = a.points;
   if (a.hedge) { ink += stroke(q.map((p, i) => (i ? 'L' : 'M') + pt(p)).join(' ') + 'Z', 2);
-    const zs = q.map(p => p[1]), lo = Math.min(...zs), hi = Math.max(...zs);
-    for (let z = lo + 5; z < hi; z += a.kind === 'fallow' ? 11 : 6.5) { let run = null; for (let x = -300; x <= 300; x += 3) { const inn = within(x, z + (x % 40) * .03, q) && within(x + 3, z, q); if (inn && run === null) run = x; if (!inn && run !== null) { ink += stroke(`M${pt([run + 3, z])} Q${pt([(run + x) / 2, z + rnd() * 3 - 1.5])} ${pt([x - 3, z])}`, a.kind === 'fallow' ? 2 : 1); run = null; } } } }
+    const zs = q.map(p => p[1]), lo = Math.min(...zs), hi = Math.max(...zs), xs = q.map(p => p[0]);
+    for (let z = lo + 5; z < hi; z += a.kind === 'fallow' ? 11 : 6.5) { let run = null; for (let x = Math.floor(Math.min(...xs) / 3) * 3; x <= Math.max(...xs) + 3; x += 3) { const inn = within(x, z + (x % 40) * .03, q) && within(x + 3, z, q); if (inn && run === null) run = x; if (!inn && run !== null) { ink += stroke(`M${pt([run + 3, z])} Q${pt([(run + x) / 2, z + rnd() * 3 - 1.5])} ${pt([x - 3, z])}`, a.kind === 'fallow' ? 2 : 1); run = null; } } } }
   else if (a.kind === 'oakwood' || a.kind === 'deepwood') spots(q, 21, (x, z) => { if (clear(x, z)) ink += at([x, z], .24 + rnd() * .07, tree); });
   else if (a.kind === 'orchard') spots(q, 14, (x, z) => { ink += at([x, z], .16, tree); });
   else if (a.kind === 'alders' || a.kind === 'withies') spots(q, 13, (x, z) => { if (clear(x, z)) ink += at([x, z], .19, bush); });
@@ -111,17 +142,18 @@ for (const a of L.areas) {
   else if (a.kind === 'meadow' || a.kind === 'dry') spots(q, 15, (x, z) => { ink += stroke(`M${X(x) - 2.5} ${Z(z)} l-1.5 -4 M${X(x)} ${Z(z)} v-5 M${X(x) + 2.5} ${Z(z)} l1.5 -4`, 1.1); });
 }
 // the hills either side, as a traveller would sketch them
-for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = s * (318 + (i * 2 % 3) * 34 + rnd() * 24), z = -545 + i * 100 + rnd() * 40, w = 30 + rnd() * 30, up = w * (.7 + rnd() * .7);
+for (const s of [-1, 1]) for (let i = 0; i < 9; i++) { const x = M.x0 + M.w / 2 + s * M.w * (318 + (i * 2 % 3) * 34 + rnd() * 24) / 900, z = M.z0 + 50 + i * (M.h - 130) / 8 + rnd() * 40, w = 30 + rnd() * 30, up = w * (.7 + rnd() * .7);
   ink += stroke(`M${pt([x - w, z])} Q${pt([x - w * .35, z - up])} ${pt([x, z - up * .72])} T${pt([x + w, z])}`, 2.8) + stroke([.15, .3, .45, .6, .75].map(t => `M${pt([x + w * t, z - up * (.66 - t * .58)])} l${7 + rnd() * 4} ${13 - t * 8}`).join(' '), 1.3); }
 ink += at(L.oak, .5, tree) + at(L.mill, .42, house + p_('M112 66 m-22 0 a22 22 0 1 0 44 0 a22 22 0 1 0 -44 0 M112 44 V88 M90 66 H134 M97 51 L127 81 M127 51 L97 81', 4));
-ink += at(L.cottage, .36, house) + L.houses.map(h => at(h, .25, house)).join('');
-ink += at([L.church[0] + 6, L.church[1] + 8], .52, p_('M10 80 V48 H56 V80 Z M10 48 L20 30 H56 M56 80 V10 H88 V80 Z M56 10 V2 H63 V10 M69 10 V2 H76 V10 M82 10 V2 H88 V10 M66 34 v14 h12 v-14 z') + hatch(58, 52, 28, 28, 7));
+ink += at(L.cottage, .36, house) + (L.houses || []).map(h => at(h, .25, house)).join('');
+if (L.church) ink += at([L.church[0] + 6, L.church[1] + 8], .52, p_('M10 80 V48 H56 V80 Z M10 48 L20 30 H56 M56 80 V10 H88 V80 Z M56 10 V2 H63 V10 M69 10 V2 H76 V10 M82 10 V2 H88 V10 M66 34 v14 h12 v-14 z') + hatch(58, 52, 28, 28, 7));
 ink += at(L.stall, .24, p_('M16 80 V34 M84 80 V34 M8 34 H92 L80 14 H20 Z M16 58 H84 M36 14 L30 34 M64 14 L70 34', 7));
-ink += `<g transform="translate(${X(L.horse[0] + 20)} ${Z(L.horse[1] - 6)}) scale(.12) translate(-100 -100)" fill="none" stroke="${INK}" stroke-width="13" stroke-linejoin="round"><path d="M20 92 C26 70 60 70 104 74 C120 64 126 44 138 30 L146 18 L152 30 C166 38 178 54 184 66 L176 76 L160 68 C156 84 152 100 144 112 L146 184 H132 L126 130 C102 138 78 136 60 128 L58 184 H44 L40 128 C28 122 20 108 20 92 Z"/></g>`;
+if (L.horse) ink += `<g transform="translate(${X(L.horse[0] + 20)} ${Z(L.horse[1] - 6)}) scale(.12) translate(-100 -100)" fill="none" stroke="${INK}" stroke-width="13" stroke-linejoin="round"><path d="M20 92 C26 70 60 70 104 74 C120 64 126 44 138 30 L146 18 L152 30 C166 38 178 54 184 66 L176 76 L160 68 C156 84 152 100 144 112 L146 184 H132 L126 130 C102 138 78 136 60 128 L58 184 H44 L40 128 C28 122 20 108 20 92 Z"/></g>`;
 ink += at(L.sheepfold, .3, p_('M20 60 C20 40 80 40 80 60 C80 84 60 84 54 84 M40 83 C24 80 20 74 20 60 M28 50 v10 M44 46 v10 M60 46 v10 M72 52 v10', 7)) + at(L.barn, .34, p_('M10 80 L34 34 L58 80 M34 34 L84 58 L96 80 M58 80 L84 58 M20 60 H48 M46 80 L70 50', 6));
 ink += at(L.spring, .26, p_('M22 70 a28 12 0 1 0 56 0 a28 12 0 1 0 -56 0 M50 58 V30 M50 38 C40 30 34 34 32 42 M50 38 C60 30 66 34 68 42', 7)) + at(L.lookout, .36, p_('M8 80 Q50 34 92 80 M50 56 V6 M50 8 L78 18 L50 28', 6));
-ink += stroke(Array.from({ length: 7 }, (_, i) => { const x = L.ford[0] - 8 + i * 2.7; return `M${pt([x, L.ford[1]])} l.1 0`; }).join(' '), 3.4) + stroke(`M${pt([cx(240) - 10, 237])} L${pt([cx(240) + 10, 237])} M${pt([cx(240) - 10, 243])} L${pt([cx(240) + 10, 243])}`, 2.2);
-const map = `<style>${css}</style><svg width="1200" height="900"><defs>${rough('r', .045, 3)}</defs><g filter="url(#r)">${ink}</g></svg>`;
+if (L.ford) ink += stroke(Array.from({ length: 7 }, (_, i) => { const x = L.ford[0] + (i * 2.7 - 8) * BROAD; return `M${pt([x, L.ford[1]])} l.1 0`; }).join(' '), 3.4);
+if (L.bridge) { const z = L.bridge[1], x = cx(z), w = S.bank_half + 2; ink += stroke(`M${pt([x - w, z - 3])} L${pt([x + w, z - 3])} M${pt([x - w, z + 3])} L${pt([x + w, z + 3])}`, 2.2); }
+const map = `<style>${css}</style><svg width="${WIDE}" height="${TALL}"><defs>${rough('r', .045, 3)}</defs><g filter="url(#r)">${ink}</g></svg>`;
 
 const sheetPaper = `<style>*{margin:0}</style><svg width="700" height="700"><filter id="p"><feTurbulence type="fractalNoise" baseFrequency=".012 .02" numOctaves="5" seed="8"/><feColorMatrix values="0 0 0 0 .86  0 0 0 0 .79  0 0 0 0 .64  .5 .4 0 0 -.18"/></filter><rect width="700" height="700" fill="#e9dfc6"/><rect width="700" height="700" filter="url(#p)" opacity=".75"/></svg>`;
 
@@ -162,10 +194,10 @@ function textures() {
 }
 
 (async () => {
-  if (!process.argv[2] || process.argv[2] === 'textures') textures();
+  if (!ARG || ARG === 'textures') textures();
   const b = await chromium.launch();
-  for (const [name, html, w, h, fine] of [['sheet', sheet, 1000, 1400, 1], ['map', map, 1200, 900, FINE], ['paper', sheetPaper, 700, 700, 1]]) {
-    if (process.argv[2] && process.argv[2] !== name) continue;
+  for (const [name, html, w, h, fine] of [['sheet', sheet, 1000, 1400, 1], [VALLEY === 'layout' ? 'map' : VALLEY + '-map', map, WIDE, TALL, FINE], ['paper', sheetPaper, 700, 700, 1]]) {
+    if (VALLEY !== 'layout' ? !name.endsWith('-map') : ARG && ARG !== name) continue;
     const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: fine });
     await p.setContent(html); await p.evaluate(() => document.fonts.ready); await p.waitForTimeout(200);
     await p.screenshot({ path: path.join(G, 'art', name + '.png'), omitBackground: true }); await p.close();

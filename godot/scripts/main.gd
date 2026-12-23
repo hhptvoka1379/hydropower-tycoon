@@ -743,7 +743,7 @@ func _process(dt: float) -> void:
 	pockets.step(dt)
 	match mode:
 		"wheel": hands.empty([Vector3(-0.38, -0.19, -0.6), Vector3(14, -12, 69), 0.5], [Vector3(0.38, -0.19, -0.6), Vector3(14, 12, -69), 0.5])
-		"map": hands.empty([Vector3(-0.412, -0.24, -0.581), Vector3(45, -32, 95), 0.62], [Vector3(0.412, -0.24, -0.581), Vector3(45, 32, -95), 0.62])
+		"map": hands.empty([Vector3(-paper.grip(), -0.24, -0.581), Vector3(45, -32, 95), 0.62], [Vector3(paper.grip(), -0.24, -0.581), Vector3(45, 32, -95), 0.62])
 		"sheet": hands.empty([Vector3(-0.254, -0.304, -0.585), Vector3(51, -39, 86), 0.62], [Vector3(0.254, -0.304, -0.585), Vector3(51, 39, -86), 0.62])
 		"pockets":
 			if pockets.satchel:
