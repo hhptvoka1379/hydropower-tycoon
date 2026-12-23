@@ -1,4 +1,5 @@
-Wed Dec 23 12:15:50 UTC 2026
+Wed Dec 23 17:24:28 UTC 2026
+version c7aca2e
 26.7
 Apple M5
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
@@ -12,35 +13,65 @@ Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (18 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (26 steps)[39m[0m
 [   0% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[   5% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  10% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  15% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  21% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  26% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  31% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  36% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  42% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  47% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  52% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  57% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  63% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  68% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  73% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  78% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  84% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  89% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   3% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   7% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  11% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  18% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  22% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  25% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  29% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  33% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  37% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  40% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  44% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  48% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  51% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  55% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  59% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  62% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  66% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  70% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  74% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  77% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  81% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  85% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  88% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  92% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
 [0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (1 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (7 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | map.png[39m[0m
+[  12% ] [90m[1m_update_scan_actions[22m | sheet.png[39m[0m
+[  25% ] [90m[1m_update_scan_actions[22m | ground.png[39m[0m
+[  37% ] [90m[1m_update_scan_actions[22m | lime.png[39m[0m
+[  50% ] [90m[1m_update_scan_actions[22m | stone.png[39m[0m
+[  62% ] [90m[1m_update_scan_actions[22m | thatch.png[39m[0m
+[  75% ] [90m[1m_update_scan_actions[22m | wood.png[39m[0m
+[92m[ DONE ][39m [1m_update_scan_actions[22m
+[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (7 steps)[39m[0m
 [   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  12% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  25% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  37% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  50% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  62% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  75% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
 [   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
 [   0% ] [90m[1mreimport[22m | map.png[39m[0m
-[  50% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[  12% ] [90m[1mreimport[22m | sheet.png[39m[0m
+[  25% ] [90m[1mreimport[22m | ground.png[39m[0m
+[  37% ] [90m[1mreimport[22m | lime.png[39m[0m
+[  50% ] [90m[1mreimport[22m | stone.png[39m[0m
+[  62% ] [90m[1mreimport[22m | thatch.png[39m[0m
+[  75% ] [90m[1mreimport[22m | wood.png[39m[0m
+[  87% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
 [92m[ DONE ][39m [1mreimport[22m
 [0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (1 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (7 steps)[39m[0m
 [   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
 [92m[ DONE ][39m [1mreimport[22m
 [0m
@@ -54,78 +85,58 @@ ok   starts with the sheet in hand  (1 s)
 ok   a click folds it away  (1 s)
 ok   W walks  (1 s)
 ok   the pointer looks about  (1 s)
-ok   pockets hold fifteen pence  (1 s)
-ok   P swaps straight to the map  (1 s)
-ok   the map fills in as you walk  (1 s)
-ok   the satchel can be picked out  (1 s)
-ok   sixpence buys the satchel  (1 s)
-ok   nothing to pull yet  (1 s)
-ok   the billhook clears the big log  (1 s)
-ok   the big log is in reach  (1 s)
-ok   no hitch before the horse is hired  (1 s)
-ok   eightpence hires the horse  (1 s)
-ok   the log is hitched  (1 s)
+ok   pockets hold fifteen pence  (2 s)
+ok   P swaps straight to the map  (2 s)
+ok   the map fills in as you walk  (2 s)
+ok   the satchel can be picked out  (2 s)
+ok   sixpence buys the satchel  (2 s)
+ok   nothing to pull yet  (2 s)
+ok   the billhook clears the big log  (2 s)
+ok   the big log is in reach  (2 s)
+ok   no hitch before the horse is hired  (2 s)
+ok   eightpence hires the horse  (2 s)
+ok   the log is hitched  (2 s)
 ok   the horse will not pull with lads below  (2 s)
 ok   now she pulls  (2 s)
 ok   the log comes out and the water goes  (2 s)
+ok   she draws it to the pile  (2 s)
+ok   a lad says his price before you pay  (2 s)
+ok   and will not work for a penny  (2 s)
 ok   the rod finds the base (log)  (2 s)
 ok   prodding opens a leak  (2 s)
-ok   the pool bleeds down with no flood (-0.60)  (3 s)
+ok   the pool bleeds down with no flood (-0.60)  (4 s)
+ok   your hands are empty once a log is free ()  (4 s)
 ok   a log stirs under a heave  (6 s)
-ok   the jam opens by hand (11 logs left of 44, 1 floods)  (6 s)
 ok   the drawn jam still matches the rules  (6 s)
-ok   the mill wheel turns  (6 s)
-fps 1547.0  failures 0
+ok   freed logs lie where they came loose (15)  (6 s)
+ok   one is dragged to the pile by hand  (7 s)
+ok   twine comes to hand  (9 s)
+ok   three laid side by side are bound, and set right  (9 s)
+ok   the horse draws the bunch to the pile  (10 s)
+ok   the tour gets to its end  (10 s)
+fps 1141.0  failures 0
 ERROR: 5 resources still in use at exit (run with --verbose for details).
-ok   open ground is easy going (10.0 m in 4 s)  (1 s)
-ok   feet on the ground  (1 s)
-ok   the cottage wall stops you (3.1 m from its middle)  (1 s)
-ok   Bram is solid  (1 s)
-ok   the jam stops you or you climb it, never pass through (z 1.4, 0.0 m up)  (1 s)
-ok   you can walk out of the stream (height 0.15)  (2 s)
-ok   you can clamber onto the jam (1.7 m above the bed)  (2 s)
-ok   on the bank the rush leaves you be  (2 s)
-ok   tearing at the base knocks you off your feet (23 logs loose)  (3 s)
-ok   it carries you 44 m in 14 s, and lets you go  (4 s)
+ok   open ground is easy going (10.0 m in 4 s)  (2 s)
+ok   feet on the ground  (2 s)
+ok   the cottage wall stops you (3.1 m from its middle)  (2 s)
+ok   Bram is solid  (2 s)
+ok   the jam stops you or you climb it, never pass through (z 1.4, 0.0 m up)  (2 s)
+ok   you can walk out of the stream (height 0.10)  (2 s)
+ok   you can clamber onto the jam (1.8 m above the bed)  (3 s)
+ok   on the bank the rush leaves you be  (3 s)
+ok   tearing at the base knocks you off your feet (6 logs loose)  (3 s)
+ok   it carries you 24 m in 10 s, and lets you go  (4 s)
 ok   you come up standing  (4 s)
-ok   the timber goes down with the water (23 of 23 past 10 m)  (4 s)
+ok   the timber goes down with the water (6 of 6 past 10 m)  (4 s)
 ok   no log falls through the world or flies off  (4 s)
 ERROR: 4 resources still in use at exit (run with --verbose for details).
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-OpenGL API 4.1 Metal - 90.5 - Compatibility - Using Device: Apple - Apple M5
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
 
 rash: pull 1  fell 0  swept 0  water 0.00  flood false  hours lost 0.0
-rash: pull 2  fell 6  swept 5  water 0.64  flood true  hours lost 5.0
-played 27 s, 17 frames a second, slowest frame 60 ms, 0 pictures, purse 15, satchel false, horse hired false, log out false
+rash: pull 2  fell 14  swept 5  water 0.43  flood true  hours lost 5.0
+played 27 s, 17 frames a second, slowest frame 60 ms, 0 pictures, purse 15, satchel false, horse hired false, first log out 0.4 min, stream running never, finished never, floods 1, swept off your feet 0, logs left by hand 0, bunch 0, horse 0, water 0
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
-OpenGL API 4.1 Metal - 90.5 - Compatibility - Using Device: Apple - Apple M5
+Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
 
-SCRIPT ERROR: Cannot call method 'get_meta' on a null value.
-          at: _tool (res://scripts/main.gd:289)
-          GDScript backtrace (most recent call first):
-              [0] _tool (res://scripts/main.gd:289)
-              [1] use (res://scripts/main.gd:252)
-              [2] act (res://scripts/main.gd:214)
-              [3] _unhandled_input (res://scripts/main.gd:151)
-SCRIPT ERROR: Cannot call method 'get_meta' on a null value.
-          at: _tool (res://scripts/main.gd:289)
-          GDScript backtrace (most recent call first):
-              [0] _tool (res://scripts/main.gd:289)
-              [1] use (res://scripts/main.gd:252)
-              [2] act (res://scripts/main.gd:214)
-              [3] _unhandled_input (res://scripts/main.gd:151)
-SCRIPT ERROR: Cannot call method 'get_meta' on a null value.
-          at: _tool (res://scripts/main.gd:289)
-          GDScript backtrace (most recent call first):
-              [0] _tool (res://scripts/main.gd:289)
-              [1] use (res://scripts/main.gd:252)
-              [2] act (res://scripts/main.gd:214)
-              [3] _unhandled_input (res://scripts/main.gd:151)
-SCRIPT ERROR: Cannot call method 'get_meta' on a null value.
-          at: _tool (res://scripts/main.gd:289)
-          GDScript backtrace (most recent call first):
-              [0] _tool (res://scripts/main.gd:289)
-              [1] use (res://scripts/main.gd:252)
-              [2] act (res://scripts/main.gd:214)
-              [3] _unhandled_input (res://scripts/main.gd:151)
-played 159 s, 81 frames a second, slowest frame 135 ms, 3 pictures, purse 7, satchel false, horse hired true, log out false
+played 560 s, 60 frames a second, slowest frame 148 ms, 6 pictures, purse 4, satchel false, horse hired true, first log out 0.5 min, stream running 1.3 min, finished never, floods 1, swept off your feet 2, logs left by hand 3, bunch 0, horse 2, water 9
