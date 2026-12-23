@@ -86,3 +86,5 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - **11:32** The finished check found a real fault: one clump of brush on the big log was out of reach, so the horse could never be hitched. Moved it. All 18 checks pass, from the sheet in hand to the log coming out and the water dropping. Tomas's shout is not checked by name.
 - **11:35** Rehearsed `godot/try.sh` from start to finish on Claude's Linux machine with a dummy copy of the repository: checks, 14 pictures, a short play, then the upload all worked. Fetching Godot and the Mac's own GitHub sign-in could not be rehearsed.
 - **11:36** Committed and pushed the scene, `decisions.md` and this log to `claude/practical-pascal-udkcgt`.
+- **11:38** The push was turned down because the branch had newer work from another session: the 1670s history check, the change from grain to hay meadows, and four tone samples for the opening. Merged with nothing lost.
+- **11:40** Changed Tomas's line in the scene from barley to hay. Still to change in the scene: the field beside the stream is drawn as grain, and the names are the old placeholders.

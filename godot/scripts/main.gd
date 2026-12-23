@@ -278,7 +278,7 @@ func use() -> void:
 	match target_kind:
 		"satchel", "stall", "pike": _pike()
 		"bram", "horse": _bram()
-		"tomas": place.tomas.say("My barley is dry as chaff. But loose it all at once and you’ll drown it instead.")
+		"tomas": place.tomas.say("No water, no hay. But loose it all at once and you’ll drown my meadow instead.")
 		"lad": target.say(["Whole stream’s sat behind this, look.", "We’ll stand clear if you shout for it."][place.lads.find(target)])
 		_:
 			hands.use()

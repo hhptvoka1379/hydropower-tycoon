@@ -24,6 +24,9 @@ Quotes are your exact words. Started 2026-12-23.
 - **No frostbite-style survival.** You, 2026-12-23. "not in a boring lame way with like frostbite and so on"
 - **The pull is helping the people around you and staying true to your purpose.** You, 2026-12-23. "something that calls the player to help others in the world that surrounds them and keeping true to their purpose"
 - **The game opens with neighbours gathered on a path where their properties meet, with fields in view that the stream irrigates.** You, 2026-12-23. "a gathering of neighbors on a path where the properties meet, fields in view, connected to the stream for irrigation"
+- **The stream waters hay meadows, not grain. Neighbours want access to it so their land has water at all.** You (recorded in another session), 2026-12-23. Why: `docs/research/england-1670s.md`.
+- **The opening happens in a dry spring: one jam, three complaints, all in view. The meadow below is dry, the meadow above is a bog, and the mill wheel has stopped.** Written into the design in another session, 2026-12-23.
+- **The opening's spoken lines must be sharp: nobody just says "my wheel's stopped". The tone is not settled; you want a middle ground between the samples in `decisions/opening-dialogue.md`.** You (recorded in another session), 2026-12-23.
 - **At the opening the fields are visibly short of water and each neighbour says what is wrong for them.** Claude, you approved (in the plan), 2026-12-23.
 - **The mood is quiet, with a few neighbours who have a stake.** You (chosen from options), 2026-12-23. "Quiet with people (Recommended)"
 - **The first thing to build is a short full arc of about 20 to 30 minutes.** You (chosen from options), 2026-12-23. "Short full arc (Recommended)"
@@ -33,7 +36,7 @@ Quotes are your exact words. Started 2026-12-23.
 - **There is one hand-built valley: path crossing, fields and irrigation ditches, mill and wheel, cottage, pack-horse path, four jams upstream of rising difficulty, and a lookout.** Claude, you approved (in the plan), 2026-12-23.
 - **There is no game over and there are no hunger or cold meters; mistakes cost time and change what people say at the end.** Claude, you approved (in the plan), 2026-12-23.
 - **Walking runs a slow clock, and "rest until..." skips days or weeks, then shows what changed.** Claude, you approved (in the plan), 2026-12-23.
-- **Before the art, the 1670s mills, tools, dress and who had to clear watercourses get a short historical check.** Claude, you approved (in the plan; you later agreed with "yep!" that the history prompt is still fine to run), 2026-12-23. Not run yet as far as the repository shows.
+- **Before the art, the 1670s mills, tools, dress and who had to clear watercourses get a short historical check.** Claude, you approved (in the plan; you later agreed with "yep!" that the history prompt is still fine to run), 2026-12-23. Done in another session: `docs/research/england-1670s.md`.
 - **The scene also has a church and a market stall.** Claude, not yet confirmed, 2026-12-23.
 
 ## Player
@@ -214,6 +217,8 @@ Quotes are your exact words. Started 2026-12-23.
 - When will the history check be run? It was meant to come before the art.
 - Final names for everyone, and for the game itself.
 - How and when the work goes back into master.
+- The history check suggests period names (Thomas Wells for Tomas, Abraham Day for Bram, Widow Joan Matthew for Ilse, Edward or Margaret Wren, Mr Edgar the steward; lads Will, Dick, Sam). Use them?
+- It also suggests: the opening and closing gatherings as sittings of the manor court; your wage always in pence from the steward, with the mill paying in meal; lads at 3d a day; "bill" or "hand-bill" for billhook and "scour" for clearing. Which do you want?
 
 ## Changed or dropped
 
