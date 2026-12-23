@@ -78,7 +78,7 @@ func afloat(body: RigidBody3D) -> float:
 func in_stream(body: RigidBody3D, deep: float) -> bool:
 	for t: float in [-0.5, 0.0, 0.5]:
 		var p: Vector3 = body.position + body.basis.y * float(body.get_meta("half")) * t
-		if land.height(p.x, p.z) < deep:
+		if land.height(p.x, p.z) - land.fall(p.z) < deep:      # the whole valley steps up from jam to jam
 			return true
 	return false
 
