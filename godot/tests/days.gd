@@ -152,7 +152,10 @@ func _scene() -> void:
 		var mid: Vector3 = c.house.to_global(c._mid(h))
 		var z: float = c._mid(h).z
 		await at_house(s * 6.2, z + 0.3)
-		check("hole %d is there to click from the ground" % h, await click(mid, "hole"))
+		var low: Vector3 = c.house.to_global(c.roof_at(s, 3.7, c.HOLE[h][1] + 0.75, true))
+		check("hole %d is there to click from the ground" % h, await click(low, "hole"))
+		if c.climbing.is_empty():      # that only brought the ladder; the next takes you up it
+			await click(low, "hole")
 		await frames(100)
 		check("up the ladder", c.up and m.pos.y > c.house.position.y + 0.9)
 		for i in 6:
@@ -208,6 +211,7 @@ func _scene() -> void:
 	m.shout("To work!")
 	await frames(10)
 	check("and no shout brings them", not lad.wade and lad.goal.distance_to(Vector3(c.mowing[lad].at.x, 0, c.mowing[lad].at.y)) < 4.5)
+	check("they put their rods by", not lad.rod.visible)
 	await stand(lad.position.x + 1.8, lad.position.z + 1.8)
 	m.pockets.pence = 20
 	lad.speed = 0.0
@@ -219,7 +223,7 @@ func _scene() -> void:
 	check("Bram asks sixteen pence", await click(h.position + Vector3(0, 1.1, 0), "horse") and m.crew.rented and m.pockets.pence == 4)
 	m.tale.day = 10
 	await frames(5)
-	check("after it the lads come back", c.mowing.is_empty() and lad.wade)
+	check("after it the lads come back", c.mowing.is_empty() and lad.wade and lad.rod.visible)
 
 func _init() -> void:
 	_run.call_deferred()

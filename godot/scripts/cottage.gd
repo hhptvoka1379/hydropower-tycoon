@@ -19,7 +19,7 @@ const HOLE := [[-1, 1], [-1, 2], [1, 2]]        # side, piece
 const ROWS := [[3], [2], [1, 0]]                # thatch goes on from the eaves up
 const STRAW := Color(0.74, 0.61, 0.36)
 const HAZEL := Color(0.5, 0.4, 0.27)
-const RICK := Vector2(148.8, 201.2)             # thatching straw by the village ricks
+const RICK := Vector2(151.6, 199.6)             # thatching straw, in the open by the village ricks
 const HEAR := 7.0            # near enough that a passing word is meant for you
 
 # What the neighbours let fall, by day. Trial lines.
@@ -49,6 +49,9 @@ var climbing := {}
 var pile: Node3D
 var bundles: Node3D          # the straw on your shoulder
 var stool: Node3D
+var rods: Array = []         # [wood, leaves] of each long one still standing
+var straw_mesh: Mesh
+var beam: StandardMaterial3D # sunlight in dusty air
 var sill: Node3D
 var sill_body: StaticBody3D
 var sill_shown := -1
@@ -141,6 +144,8 @@ func tool(kind: String, _thing: Node3D, with: String, _at: Vector3) -> bool:
 	return true
 
 func use(kind: String, thing: Node3D) -> bool:
+	if m.tale.beyond:
+		return false
 	var day: int = m.tale.day
 	match kind:
 		"lad":
@@ -162,6 +167,16 @@ func use(kind: String, thing: Node3D) -> bool:
 		"ladder": _climb(not up)
 		"hole": _hole(thing.get_meta("hole"))
 		_: return false
+	return true
+
+## Nobody leaves the hay for a shout. "Hold!" is left alone, as it also stops the horse.
+func shout(words: String) -> bool:
+	if m.tale.beyond or not Days.hay(m.tale.day) or words not in ["To work!", "Come here!", "Stand clear!"]:
+		return false
+	for f: Node3D in mowing:
+		if _near(f, m.EARSHOT):
+			_say(f, "Hay first!" if words == "To work!" else "Can’t stop! It’ll rain!")
+			break
 	return true
 
 func _sound(which: String, pitch := 1.0) -> void:
@@ -215,6 +230,7 @@ func _bed() -> void:
 		m.player.eye = 0.45
 	else:                        # you lie a moment and look up at your roof
 		m.player.eye = 0.6
+		m.pitch = 0.95
 
 # ---- the roof ----
 
@@ -235,6 +251,13 @@ func _mid(hole: int) -> Vector3:
 	return roof_at(HOLE[hole][0], 2.0, HOLE[hole][1] + 0.5, true)
 
 func _roof() -> void:
+	beam = StandardMaterial3D.new()
+	beam.vertex_color_use_as_albedo = true
+	beam.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	beam.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	beam.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	beam.cull_mode = BaseMaterial3D.CULL_DISABLED
+	beam.disable_fog = true
 	for h in HOLE.size():
 		var n := Node3D.new()
 		house.add_child(n)
@@ -282,8 +305,10 @@ func _patch(h: int) -> void:
 		n.add_child(mi)
 	if days.patched(h) and targets.size() > h:
 		targets[h].collision_layer = 0
-		shafts[h].visible = false
 	lit_hour = -1.0
+	var litter: Variant = m.place.buildings.get("litter")      # what fell in, once buildings.gd keeps it apart
+	if litter:
+		litter.visible = not days.whole()
 
 ## One course of straw. Loose, it stands proud and ragged; pegged, it lies flat under two hazel spars.
 func _course(k: RefCounted, h: int, c: int, loose: bool) -> void:
@@ -427,13 +452,22 @@ func _bundle(parent: Node3D, at: Vector3, turn := 0.0, long := 1.1) -> Node3D:
 	n.position = at
 	n.rotation.y = turn
 	parent.add_child(n)
-	Shape.rod(n, Vector3(-long * 0.5, 0, 0), Vector3(-long * 0.1, 0, 0), 0.19, 0.12, STRAW, 8)
-	Shape.rod(n, Vector3(-long * 0.1, 0, 0), Vector3(long * 0.5, 0, 0), 0.12, 0.17, STRAW.darkened(0.08), 8)
-	Shape.rod(n, Vector3(-long * 0.13, 0, 0), Vector3(-long * 0.07, 0, 0), 0.135, 0.135, HAZEL.darkened(0.3), 8)
-	for j in 7:
-		var a := j * TAU / 7.0
-		var from := Vector3(-long * 0.45, sin(a) * 0.15, cos(a) * 0.15)
-		Shape.rod(n, from, from + Vector3(-long * 0.16, sin(a) * 0.06, cos(a) * 0.06), 0.008, 0.002, STRAW.lightened(0.2), 4)
+	n.scale = Vector3.ONE * long
+	if straw_mesh == null:
+		var k := Buildings.Kit.new()
+		k.r.seed = 3
+		k.drum("thatch", STRAW.lightened(0.1), Vector3(-0.5, 0, 0), Vector3(-0.1, 0, 0), 0.19, 0.12, 9)
+		k.drum("thatch", STRAW, Vector3(-0.1, 0, 0), Vector3(0.5, 0, 0), 0.12, 0.17, 9)
+		k.drum("wood", HAZEL.darkened(0.2), Vector3(-0.13, 0, 0), Vector3(-0.08, 0, 0), 0.133, 0.133, 9)
+		for j in 34:              # loose ends
+			var a := j * 2.4
+			var out := Vector3(0, sin(a), cos(a)) * k.r.randf_range(0.06, 0.18)
+			var x := -0.5 if j % 2 else 0.5
+			k.beam(STRAW.lightened(k.r.randf() * 0.25), Vector3(x * 0.94, out.y, out.z), Vector3(x * k.r.randf_range(1.1, 1.35), out.y * 1.25, out.z * 1.25), 0.012, 0.008, "thatch")
+		straw_mesh = k.mesh()
+	var mi := MeshInstance3D.new()
+	mi.mesh = straw_mesh
+	n.add_child(mi)
 	return n
 
 func _yard() -> void:
@@ -443,30 +477,49 @@ func _yard() -> void:
 	stool = Node3D.new()
 	stool.position = Vector3(-5.8, _ground_in_house(-5.8, 5.2), 5.2)
 	house.add_child(stool)
-	for j in 9:                  # an old stool of hazel: thin stuff, and three rods grown long and straight
-		var a := j * 2.4
-		var foot := Vector3(cos(a), 0, sin(a)) * (0.12 + 0.02 * j)
-		var long := j < 3
-		var tip := foot * (2.4 if long else 3.4) + Vector3(0, 2.3 if long else 0.6 + 0.08 * j, 0)
-		var rod := Shape.rod(stool, foot - Vector3(0, 0.1, 0), tip, 0.035 if long else 0.018, 0.014 if long else 0.004, HAZEL if long else HAZEL.darkened(0.2), 5)
-		if long:
-			rod.name = "rod%d" % j
-		for q in 3:
-			Shape.put(stool, Shape.blob(0.3, q), Color(0.36, 0.45, 0.2).lightened(0.06 * q), foot.lerp(tip, 0.75 + 0.12 * q), Vector3(20 * q, 40 * j, 0), Vector3(0.2, 0.12, 0.2) * (1.4 if long else 1.0))
-	Shape.put(stool, Shape.blob(0.25), HAZEL.darkened(0.4), Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(0.6, 0.22, 0.6))
-	_touch(stool, "hazel", Vector3(1.1, 2.0, 1.1), Transform3D(Basis(), Vector3(0, 1.0, 0)))
+	_hazel()
 	sill = Node3D.new()
 	sill.position = Vector3(-2.72, 1.21, -2.35)
 	house.add_child(sill)
 	sill_body = _touch(sill, "coins", Vector3(0.34, 0.24, 0.7), Transform3D(Basis(), Vector3(-0.05, 0.06, 0)))
 	bundles = Node3D.new()
 	m.cam.add_child(bundles)
-	bundles.position = Vector3(0.62, -0.2, -0.85)
+	bundles.position = Vector3(0.74, -0.12, -0.8)
 	bundles.rotation = Vector3(0.25, -1.15, 0.3)
 	for j in 3:
 		_bundle(bundles, Vector3(0, j * 0.1 - 0.08, (j % 2) * 0.16), 0.08 * j, 0.95)
 	bundles.visible = false
 	_pile()
+
+## An old stool of hazel: thin stuff, and three rods grown long and straight. The leaves are not part of what
+## lights up when you point at it, or every spray would show as a square.
+func _hazel() -> void:
+	var leafy: Material = land._leafy()
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var wood := Node3D.new()
+	stool.add_child(wood)
+	for j in 17:
+		var long := j < 3
+		var a := j * 2.4 + r.randf_range(-0.3, 0.3)
+		var foot := Vector3(cos(a), 0, sin(a)) * r.randf_range(0.08, 0.26)
+		var tip := foot * (1.8 if long else r.randf_range(2.0, 4.2)) + Vector3(0, 2.7 if long else r.randf_range(0.8, 1.9), 0)
+		var rod := Shape.rod(wood, foot - Vector3(0, 0.1, 0), tip, 0.03 if long else 0.014, 0.012 if long else 0.004, HAZEL if long else HAZEL.darkened(0.2), 6)
+		var v := PackedVector3Array()
+		var n := PackedVector3Array()
+		var c := PackedColorArray()
+		var uv := PackedVector2Array()
+		for q in (11 if long else 7):
+			var at := foot.lerp(tip, r.randf_range(0.62 if long else 0.35, 1.0)) + Vector3(r.randf_range(-1, 1), r.randf_range(-0.5, 0.5), r.randf_range(-1, 1)) * 0.17
+			land._leaf(v, n, c, at, at - Vector3(0, 0.7, 0), r.randf_range(0.11, 0.17), r, Color(0.5, 0.64, 0.24).lerp(Color(0.38, 0.54, 0.2), r.randf()), 1.15, uv)
+		var leaves := MeshInstance3D.new()
+		leaves.mesh = land._cut(v, n, c, uv)
+		leaves.material_override = leafy
+		stool.add_child(leaves)
+		if long:
+			rods.append([rod, leaves])
+	Shape.put(wood, Shape.blob(0.25), HAZEL.darkened(0.4), Vector3(0, 0.02, 0), Vector3.ZERO, Vector3(0.6, 0.2, 0.6))
+	_touch(stool, "hazel", Vector3(1.1, 2.0, 1.1), Transform3D(Basis(), Vector3(0, 1.0, 0)), wood)
 
 ## What lies ready by the wall.
 func _pile() -> void:
@@ -482,10 +535,9 @@ func _pile() -> void:
 
 func _cut_rod() -> void:
 	_sound("knock", 1.7)
-	for c in stool.get_children():
-		if c.name.begins_with("rod") and c.visible:
-			c.visible = false
-			break
+	if rods:
+		for n: Node3D in rods.pop_back():
+			n.visible = false
 	_pile()
 
 func _take_straw() -> void:
@@ -502,6 +554,22 @@ func _take_straw() -> void:
 # ---- inside ----
 
 func _room() -> void:
+	for x in range(int(house.position.x) - 6, int(house.position.x) + 7):
+		for z in range(int(house.position.z) - 6, int(house.position.z) + 7):
+			var q := house.to_local(Vector3(x, house.position.y, z))
+			if absf(q.x) < 2.9 and absf(q.z) < 4.0:
+				var cell: int = land._cell(x, z)
+				land.way[cell] = maxi(land.way[cell], 90)      # land.gd sows no grass on worn ground
+	var k := Buildings.Kit.new()
+	k.r.seed = 6
+	for x: float in [-0.88, 0.88]:
+		k.box("stone", Color(0.55, 0.51, 0.43), Vector3(0.3, 1.25, 0.62), Vector3(x, 0.66, 3.28))
+	k.box("lime", Color(0.1, 0.085, 0.075), Vector3(1.5, 1.2, 0.04), Vector3(0, 0.66, 3.53))
+	k.box("wood", HAZEL.darkened(0.45), Vector3(2.2, 0.22, 0.66), Vector3(0, 1.38, 3.27))
+	k.box("lime", Color(0.75, 0.7, 0.6), Vector3(1.9, 1.7, 0.5), Vector3(0, 2.32, 3.36))
+	var made := MeshInstance3D.new()
+	made.mesh = k.mesh()
+	house.add_child(made)
 	var bed := Node3D.new()
 	bed.position = Vector3(1.85, 0.06, 2.1)
 	house.add_child(bed)
@@ -680,54 +748,52 @@ func _coins() -> void:
 		_coin(sill, Vector3(-0.02 * ((i / 4) % 2), 0.008 + (i % 4) * 0.01, -0.22 + (i / 4) * 0.085 + 0.006 * (i % 3)), 0.038)
 	sill_body.collision_layer = 16 if owing > 0 else 0
 
-## Light standing in the room under each hole, leaning with the sun, thinner with every course.
+## Light standing in the room under each hole, leaning with the sun, thinner with every course. Each is a few sheets
+## both ways across, clear at their edges, so that no side of it is ever seen.
 func _light() -> void:
 	var sun: DirectionalLight3D = m.weather.sun
 	var way := house.global_basis.inverse() * -sun.global_basis.z
 	way = (way * 0.6 + Vector3.DOWN).normalized()
 	for h in HOLE.size():
-		if days.patched(h):
-			continue
 		var strong: float = clampf(sun.light_energy, 0.0, 1.0) * (1.0 - int(days.done[h]) / float(Days.COURSES)) if sun.visible else 0.0
+		shafts[h].visible = strong > 0.02
+		if strong <= 0.02:
+			continue
 		var s: float = HOLE[h][0]
 		var i: float = HOLE[h][1]
-		var top: Array[Vector3] = [roof_at(s, 0.5, i + 0.12, false), roof_at(s, 0.5, i + 0.88, false), roof_at(s, 3.3, i + 0.88, false), roof_at(s, 3.3, i + 0.12, false)]
-		var foot: Array[Vector3] = []
-		for p in top:
-			var t := (p.y - 0.09) / -way.y
-			for a: Array in [[0, 2.4], [2, 3.5]]:          # as far as the walls
-				var v: float = way[a[0]]
-				if absf(v) > 0.001:
-					var wall: float = (signf(v) * a[1] - p[a[0]]) / v
-					if wall > 0.0:
-						t = minf(t, wall)
-			foot.append(p + way * t)
 		var v := PackedVector3Array()
 		var c := PackedColorArray()
-		var high := Color(1.0, 0.9, 0.66, 0.085 * strong)
-		var low := Color(1.0, 0.9, 0.66, 0.012 * strong)
-		for j in 4:
-			var k := (j + 1) % 4
-			v.append_array(PackedVector3Array([top[j], top[k], foot[k], top[j], foot[k], foot[j]]))
-			c.append_array(PackedColorArray([high, high, low, high, low, low]))
-		v.append_array(PackedVector3Array([foot[0], foot[1], foot[2], foot[0], foot[2], foot[3]]))
-		for j in 6:
-			c.append(Color(1.0, 0.86, 0.56, 0.16 * strong))
+		for j in 5:
+			var t := 0.14 + 0.18 * j
+			_sheet(v, c, roof_at(s, 0.5, i + t, false), roof_at(s, 2.85, i + t, false), way, 0.03 * strong)
+			var k := lerpf(0.7, 2.7, j / 4.0)
+			_sheet(v, c, roof_at(s, k, i + 0.05, false), roof_at(s, k, i + 0.95, false), way, 0.03 * strong)
 		var a := []
 		a.resize(Mesh.ARRAY_MAX)
 		a[Mesh.ARRAY_VERTEX] = v
 		a[Mesh.ARRAY_COLOR] = c
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mat.disable_fog = true
-		mesh.surface_set_material(0, mat)
+		mesh.surface_set_material(0, beam)
 		shafts[h].mesh = mesh
+
+## One sheet of light down from the line a to b, brightest in the middle and gone before it lands.
+func _sheet(v: PackedVector3Array, c: PackedColorArray, a: Vector3, b: Vector3, way: Vector3, strong: float) -> void:
+	var top: Array[Vector3] = []
+	var low: Array[Vector3] = []
+	for u: float in [0.0, 0.3, 0.7, 1.0]:
+		var p := a.lerp(b, u)
+		var t := (p.y - 0.09) / -way.y
+		for w: Array in [[0, 2.4], [2, 3.5]]:          # as far as the walls
+			if absf(way[w[0]]) > 0.001:
+				t = minf(t, maxf(0.0, (signf(way[w[0]]) * float(w[1]) - p[w[0]]) / way[w[0]]))
+		top.append(p)
+		low.append(p + way * t)
+	for k in 3:
+		var l := Color(1.0, 0.9, 0.66, 0.0 if k == 0 else strong)
+		var r := Color(1.0, 0.9, 0.66, 0.0 if k == 2 else strong)
+		v.append_array(PackedVector3Array([top[k], top[k + 1], low[k + 1], top[k], low[k + 1], low[k]]))
+		c.append_array(PackedColorArray([l, r, Color(r, 0.0), l, Color(r, 0.0), Color(l, 0.0)]))
 
 # ---- evening ----
 
@@ -854,12 +920,29 @@ func _meadow() -> void:
 			if not Geometry2D.is_point_in_polygon(p, ring) or p.x > land.cx(p.y) - 10.0 or land.on_path(p.x, p.y):
 				continue
 			var at := Vector3(p.x, land.height(p.x, p.y) + 0.06, p.y)
-			swathes.append(Transform3D(Basis(Vector3.UP, r.randf_range(-0.12, 0.12)).scaled_local(Vector3(1.9, 0.34, 0.7)), at))
+			swathes.append(Transform3D(Basis(Vector3.UP, r.randf_range(-0.12, 0.12)).scaled_local(Vector3(1.0, r.randf_range(0.8, 1.25), 1.0)), at))
 			if row % 2 == 0 and int(x / 1.5) % 4 == 0:
-				cocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled_local(Vector3(1.5, 1.6, 1.5) * r.randf_range(0.85, 1.1)), at + Vector3(0, 0.35, 0.9)))
+				cocks.append(Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled_local(Vector3.ONE * r.randf_range(0.85, 1.1)), at + Vector3(0, 0, 0.9)))
 		z += 2.6
 		row += 1
-	for t: Array in [[swathes, Shape.blob(0.3), Color(0.7, 0.68, 0.34)], [cocks, Shape.blob(0.22, 1), Color(0.74, 0.62, 0.32)]]:
+	var k := Buildings.Kit.new()       # a swathe as the scythe leaves it, and a cock as the rakes do
+	var green := Color(0.5, 0.5, 0.29)
+	for q in 3:
+		var from := q * 0.58 - 0.9
+		var ends := [0.15 + 0.03 * (q % 2), 0.15 + 0.03 * ((q + 1) % 2)]
+		for way: float in [-1.0, 1.0]:
+			k.face("thatch", green.darkened(0.05 * q), [Vector3(from, -0.08, way * 0.3), Vector3(from + 0.6, -0.08, way * 0.3), Vector3(from + 0.6, ends[1], 0), Vector3(from, ends[0], 0)], Vector3(0, 1, way), Vector3(1, 0.3, 0))
+	for q in 26:                       # stalks lying every way, or it looks like roofing
+		var a := q * 2.4
+		var at := Vector3(k.r.randf_range(-0.9, 0.9), 0.07, 0.17 * sin(a))
+		var tip := at + Vector3(cos(a) * 0.32, k.r.randf_range(-0.02, 0.12), sin(a) * 0.32)
+		var wide := Vector3(-sin(a), 0, cos(a)) * 0.022
+		k.face("thatch", green.lightened(k.r.randf() * 0.2), [at - wide, at + wide, tip], Vector3.UP, tip - at)
+	var heap := Buildings.Kit.new()
+	var rings := [[-0.1, 0.62], [0.35, 0.74], [0.8, 0.6], [1.12, 0.32], [1.26, 0.0]]
+	for q in 4:
+		heap.drum("thatch", Color(0.74, 0.65, 0.37).lightened(0.04 * q), Vector3(0, rings[q][0], 0), Vector3(0, rings[q + 1][0], 0), rings[q][1], rings[q + 1][1], 11)
+	for t: Array in [[swathes, k.mesh()], [cocks, heap.mesh()]]:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = t[1]
@@ -868,8 +951,6 @@ func _meadow() -> void:
 			mm.set_instance_transform(i, t[0][i])
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
-		var mat := Shape.mat(t[2]).duplicate() as StandardMaterial3D
-		n.material_override = mat
 		n.visibility_range_end = 260.0
 		add_child(n)
 		meadow.append(n)
@@ -883,7 +964,7 @@ func _hay(dt: float) -> void:
 		var cocks: MultiMeshInstance3D = meadow[1]
 		var cut: float = [0.35, 0.7, 1.0, 1.0][day - Days.HAY_FIRST] if Days.hay(day) else 0.0
 		swathes.multimesh.visible_instance_count = int(cut * swathes.multimesh.instance_count)
-		cocks.multimesh.visible_instance_count = int((0.0 if day < 8 else 0.4 if day == 8 else 1.0) * cocks.multimesh.instance_count)
+		cocks.multimesh.visible_instance_count = int((0.0 if day < 8 else 0.4 if day == 8 else 1.0 if day <= Days.HAY_LAST + 2 else 0.0) * cocks.multimesh.instance_count)
 	if (day == Days.HAY_FIRST - 1) != (leaning != null):
 		_lean_scythe(day == Days.HAY_FIRST - 1)
 	if leaning and _near(m.place.tomas, 14.0) and fmod(clock, 7.0) < dt:
@@ -898,6 +979,8 @@ func _hay(dt: float) -> void:
 			w.scythe.queue_free()
 			f.speed = w.speed
 			f.wade = w.wade
+			if f.rod:
+				f.rod.visible = true
 			f.go(w.home.x, w.home.z)
 		mowing.clear()
 
@@ -914,7 +997,9 @@ func _mow(f: Node3D, i: int, dt: float) -> void:
 	f.wade = false
 	var there := Vector2(f.position.x, f.position.z).distance_to(w.at) < 4.5
 	f.speed = 0.35 if there else w.speed
-	if not f.moving() or Vector2(f.goal.x, f.goal.z).distance_to(w.at) > 4.0:
+	if i > 0:
+		m.crew.lads[i - 1].wait = 0.0      # crew.gd sends a lad home who has stood about unpaid
+	if not f.moving():
 		w.turn = -w.turn if there else w.turn
 		f.go(w.at.x + 3.0 * w.turn, w.at.y)
 	w.scythe.rotation.y = sin(clock * 2.4 + i * 2.0) * 0.55 if there else 0.0
@@ -924,12 +1009,11 @@ func _lean_scythe(on: bool) -> void:
 		leaning.queue_free()
 		leaning = null
 		return
-	var t: Vector2 = land.spot("tomas")
-	leaning = Node3D.new()
-	leaning.position = Vector3(t.x - 0.6, land.height(t.x - 0.6, t.y + 1.3), t.y + 1.3)
-	add_child(leaning)
-	Shape.rod(leaning, Vector3(0.25, -0.05, 0), Vector3(-0.02, 1.62, 0), 0.022, 0.02, Color(0.56, 0.43, 0.27), 5)
-	var edge := [Vector3(-0.02, 1.62, 0), Vector3(-0.32, 1.7, 0), Vector3(-0.62, 1.62, 0), Vector3(-0.82, 1.45, 0)]
+	leaning = Node3D.new()       # stood on its end at his right hand
+	leaning.position = Vector3(0.42, 0, -0.12)
+	m.place.tomas.add_child(leaning)
+	Shape.rod(leaning, Vector3(0.06, -0.05, 0), Vector3(-0.02, 1.62, 0), 0.022, 0.02, Color(0.56, 0.43, 0.27), 5)
+	var edge := [Vector3(-0.02, 1.62, 0), Vector3(0.2, 1.7, 0.16), Vector3(0.45, 1.62, 0.3), Vector3(0.62, 1.45, 0.38)]
 	for i in 3:
 		var r := Shape.rod(leaning, edge[i], edge[i + 1], 0.055 - i * 0.015, 0.04 - i * 0.012, Color(0.6, 0.62, 0.63), 4)
 		r.scale.z = 0.2
