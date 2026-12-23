@@ -7,7 +7,10 @@ forty paces of the jam. There is nothing to find and no reason to walk.
 **Build**
 1. **Distance.** A valley about 900 m long and 450 m wide with real walks: stream to village two or three
    minutes, mill further down, cottage alone up a lane, four jam sites strung upstream with bends and trees
-   between them so you find each one. Keep the first jam at `[0, -2]` and Bram's horse within 15 m of it.
+   between them so you find each one. Add `jams` to `layout.json`: four
+   `[x, z]` sites, the first being `[0, -2]`. The second is deep in a wood on a path too overgrown for a horse, the third
+   under the bog meadow. Add `crossing`, where the manor's gathering stands, and a road that leaves over the hill towards a
+   second river, which is a later job. Keep the first jam at `[0, -2]` and Bram's horse within 15 m of it.
 2. **Things to come upon.** Landmarks seen before they are reached (church tower, mill, a lone oak), and quiet
    finds off the path: a ford with stepping stones, a sunken lane, a sheepfold, a spring, a fallen barn, a
    withy bed, a hollow way, a lookout. Paths should invite, bend and fork. No markers, no collectables.
