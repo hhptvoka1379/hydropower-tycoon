@@ -1,0 +1,195 @@
+extends Node
+## Plays the scene with real key and pointer events and checks what happens.
+## Run: godot --headless --path godot --fixed-fps 30 -- --bare --tour .
+## Without --headless it also saves pictures to the folder named last.
+
+var m: Node3D
+var out := ""
+var bad := 0
+
+func _ready() -> void:
+	m = get_parent()
+	var a := OS.get_cmdline_user_args()
+	out = a[a.find("--tour") + 1]
+	_play.call_deferred()
+
+func wait(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+
+func key(k: Key, held := 0.0) -> void:
+	for down in [true, false]:
+		var e := InputEventKey.new()
+		e.physical_keycode = k
+		e.keycode = k
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(held if down and held > 0.0 else 0.06)
+
+func click() -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		Input.parse_input_event(e)
+		await wait(0.06)
+
+func slide(d: Vector2) -> void:
+	var e := InputEventMouseMotion.new()
+	e.relative = d
+	Input.parse_input_event(e)
+	await wait(0.05)
+
+func shot(name_: String) -> void:
+	if DisplayServer.get_name() == "headless":
+		return
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out.path_join(name_ + ".png"))
+
+func check(what: String, ok: bool) -> void:
+	print(("ok   " if ok else "FAIL ") + what + "  (%d s)" % (Time.get_ticks_msec() / 1000))
+	bad += 0 if ok else 1
+
+func face(p: Vector3) -> void:
+	var d: Vector3 = p - (m.pos + Vector3(0, m.EYE, 0))
+	m.yaw = atan2(-d.x, -d.z)
+	m.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+	await wait(0.25)
+
+func stand(x: float, z: float) -> void:
+	m.pos = Vector3(x, m.land.height(x, z), z)
+	await wait(0.1)
+
+func tool(t: String) -> void:
+	while m.hands.current() != t:
+		await key(KEY_O)
+	await wait(0.6)
+
+func say(words: String) -> void:
+	await key(KEY_U)
+	await wait(0.4)
+	while m.wheel.chosen() != words:
+		await key(KEY_DOWN)
+	await wait(0.5)
+
+func _play() -> void:
+	await wait(1.2)
+	await shot("01-sheet")
+	check("starts with the sheet in hand", m.mode == "sheet")
+	await click()
+	await wait(0.9)
+	check("a click folds it away", m.mode == "")
+	for t in ["rod", "billhook", "lever", "rope"]:
+		await tool(t)
+		await shot("02-" + t)
+	var before: Vector3 = m.pos
+	await key(KEY_W, 0.8)
+	check("W walks", m.pos.distance_to(before) > 0.8)
+	var y: float = m.yaw
+	await slide(Vector2(60, 0))
+	check("the pointer looks about", absf(m.yaw - y) > 0.05)
+	await key(KEY_I)
+	await wait(0.8)
+	await slide(Vector2(-160, 60))
+	await wait(0.5)
+	await shot("03-pockets")
+	check("pockets hold fifteen pence", m.pockets.things[0][1] == "fifteen pence")
+	await key(KEY_P)
+	await wait(0.9)
+	await shot("04-map-early")
+	check("P swaps straight to the map", m.mode == "map" and not m.pockets.open)
+	var early: float = m.paper.drawn()
+	for p in [[14, 5], [18, -8], [24, -8], [16, 20], [6, 28], [6, -20]]:
+		await stand(p[0], p[1])
+	check("the map fills in as you walk", m.paper.drawn() > early * 2.0)
+	await stand(7, 4)
+	await wait(0.4)
+	await shot("05-map-later")
+	await key(KEY_P)
+
+	await stand(12.2, 13)
+	await face(m.place.satchel.global_position)
+	await wait(0.3)
+	await shot("06-stall")
+	check("the satchel can be picked out", m.target_kind == "satchel")
+	await click()
+	await wait(0.5)
+	check("sixpence buys the satchel", m.pockets.satchel and m.pockets.pence == 9)
+	await shot("07-pike")
+	await key(KEY_I)
+	await wait(0.9)
+	await shot("08-satchel")
+	await key(KEY_I)
+
+	await stand(6.3, 1.6)
+	await face(m.place.great.global_position + Vector3(2.5, 0.3, 0.2))
+	await tool("rope")
+	await say("Pull!")
+	await click()
+	check("nothing to pull yet", not m.pulling)
+	await tool("billhook")
+	for i in 40:
+		if m.place.fouling.is_empty():
+			break
+		await face(m.place.fouling[0].global_position)
+		if OS.has_environment("TALK"): print("aim ", m.target_kind, " tool ", m.hands.current(), " left ", m.place.fouling.size(), " ", Time.get_ticks_msec())
+		await click()
+		await wait(0.65)
+	check("the billhook clears the big log", m.place.fouling.is_empty())
+	await tool("rope")
+	await face(m.place.great.global_position + m.place.great.basis.y.normalized() * 3.7)
+	await shot("09-great-log")
+	check("the big log is in reach", m.target_kind == "great")
+	await click()
+	check("no hitch before the horse is hired", not m.tied)
+	await stand(9.5, 2.0)
+	await face(m.place.bram.global_position + Vector3(0, 1.3, 0))
+	await click()
+	await wait(0.4)
+	await shot("10-bram")
+	check("eightpence hires the horse", m.rented and m.pockets.pence == 1)
+	await stand(6.3, 1.6)
+	await face(m.place.great.global_position + m.place.great.basis.y.normalized() * 3.7)
+	await click()
+	check("the log is hitched", m.tied)
+	await stand(6.6, 6.2)
+	await face(Vector3(2.5, 0.0, -1.0))
+	await say("Pull!")
+	await shot("11-wheel")
+	await click()
+	await wait(0.4)
+	await shot("12-refused")
+	check("the horse will not pull with lads below", not m.pulling)
+	await say("Stand clear!")
+	await click()
+	await wait(0.5)
+	await shot("13-stand-clear")
+	await wait(4.5)
+	await say("Pull!")
+	await click()
+	check("now she pulls", m.pulling)
+	for i in 40:
+		await wait(0.25)
+		if m.pulled:
+			break
+	check("the log comes out and the water goes", m.pulled)
+	await wait(1.2)
+	await shot("14-breach")
+	await wait(3.0)
+	await face(m.place.tomas.global_position + Vector3(0, 1.0, 0))
+	await shot("15-tomas")
+	await wait(7.0)
+	await stand(9.0, 6.0)
+	await face(Vector3(12, 0.5, -2))
+	await shot("16-hauled")
+	await stand(8.5, -14)
+	await face(Vector3(0, 0, 10))
+	await shot("17-upstream")
+	await stand(3, 24)
+	await face(Vector3(-6, 2.5, 35))
+	await shot("18-mill")
+	m.hour = 18.6
+	await stand(7.5, 14)
+	await face(Vector3(1, 1.5, -10))
+	await shot("19-evening")
+	print("fps ", Engine.get_frames_per_second(), "  failures ", bad)
+	get_tree().quit(1 if bad else 0)

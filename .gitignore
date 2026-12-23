@@ -4,3 +4,5 @@ dist/
 other model's attempts/
 .claude/mom/log.jsonl
 .claude/settings.json
+
+godot/.godot/

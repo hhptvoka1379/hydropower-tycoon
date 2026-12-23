@@ -1,0 +1,88 @@
+# Log
+
+What was asked, what was done, what was checked and what went wrong. Oldest first, newest at the bottom.
+Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. Codes such as `8cd4a7b` are commits.
+
+## Before this log (from the git history)
+
+- **2026-11-06** The hydropower game was started: setup `83b546f`, shared contract `d02623e`, physics `8be8b32`, climate and market `13ca525`, economy `a7c1076`.
+- **2026-11-26** Standalone free-roam version `0ae5777`; plans and status notes `88e5c8e`; character prototype `6ac3bd7`.
+- **2026-11-27** Shared settings file and a helper tool removed; last merge to the old master `9074ca7`.
+
+## 2026-12-23
+
+### Finding out where the game stands
+- **09:57** You asked how playable the project is, said nothing is usable and the core is not fun, and suggested a goal beyond survival: taking down a dam to restore the environment, paid for by passive income.
+- **09:57 to 09:59** Ran the old versions instead of only reading about them.
+  - Old game: loads with no errors and its 43 self-tests pass, but it plays itself. With no input for 180 days it earns about $445 a day (about $68 on the canyon map) and finishes 4 of 20 quests on day one, then no more.
+  - Walking demo: runs, 17 of its 19 self-checks pass, and there is nothing to do in it.
+  - Newer 3D build: only a placeholder page.
+  - `npm test` failed on this version of Node because of how the test folder was named in the command. Fixed later (see 10:26).
+- **09:59 to 10:03** Asked four questions. You chose: big old dam, walk and do the work, a short full arc first, quiet with people.
+- **10:04** Wrote a first restoration plan. It was never approved: your next message came first.
+
+### The 1670s idea and the plan
+- **10:10** You added the opening gathering, the mill, the path gig for trade horses, the 1670s, a series of debris dams and "not in a boring lame way with like frostbite". You asked for the old plan's content to be kept and offered to answer questions.
+- **10:11 to 10:13** Asked four questions. You chose debris dams only, rural England, a tradesman given the job in return for a home, and help from tools and hands.
+- **10:13 to 10:17** Asked four more. You answered on crews and lads, a home that is yours to repair, a jobbing labourer who learns from neighbours, and both steward and neighbours as the ones who give the job.
+- **10:18** You approved the plan.
+
+### Step 1: a rules test for one jam
+- **10:20** Wrote the jam rules and a solver that finds the quickest clean way through a jam.
+- **10:21** Check failed as a design: tearing out the lowest log took 25 hours with one flood, against 30 for careful play, so rashness paid.
+- **10:22 to 10:30** Made a flood cost working days and searched for a better layout. With it, the best plan takes 22 hours and careful play without a plan about 44.
+- **10:31** A rash pull still nearly tied with careful play, and the ditching skill gave no benefit. Tuned both: rash play now takes 53 hours, and every skill saves time.
+- **10:31** One of eight new tests failed. The test was wrong, not the rules (the pool was already too low to flood). Corrected.
+
+### Clearing master
+- **10:22** You offered to run prompts in other sessions, and asked for master to be copied to `archive/hydropower-tycoon`, checked, and then emptied except for `.gitignore`, with no force-push.
+- **10:23** First push refused (error 403, no write access to the repository). Asked for push access to be added to the session.
+- **10:26** The retry worked. The archive matches the old master exactly: same commit `9074ca7`, 123 files each.
+- **10:26** Emptied master in commit `4f2c370` and pushed it without force. Checked on GitHub: only `.gitignore` is left.
+
+### Design note, prompts and the flat jam page
+- **10:26** Wrote `decisions/restoration.md`, marked the old build plan as superseded, fixed `npm test`, and extended the check that keeps the rules free of screen code.
+- **10:26** Wrote two prompts for other sessions: a 1670s history check and the walkable valley.
+- **10:27** Wrote a flat page to play the one jam.
+- **10:32** You said the UI has to be brainstormed together because you do not want another generic one. Added a "do not design a UI" rule to the valley prompt.
+- **10:33** All 30 tests pass. The jam was played from start to finish in a browser with no errors (34 hours, no floods; best possible 22 hours unskilled, 14.5 with all skills).
+- **10:33** Corrected one line: the first jam is paid by the steward, since the mill wheel is not turning yet. The eight jam tests were run again and pass.
+- **10:33** Committed and pushed as `8cd4a7b` on `claude/practical-pascal-udkcgt`.
+- **10:35** Publishing the flat page was refused by you: "you know I meant a game in 3d right?" It was not published. Explained that it was only a rules test, and asked four questions about the UI.
+- Around this time you also changed the assistant's model setting.
+
+### First person, Mac, UI first
+- **10:53** You answered: first person, no clock, P O I U keys, a message wheel, inventory on I, a satchel bought at the shop, a map, 3D characters, judge things in the game rather than in a web page, a Mac game, Unity if it is not too much of a pain, Blender later. Then: "we need the UI figured out first".
+- **10:54** Checked the engines. Unity's four download and licence sites are blocked from Claude's environment. Your computer is listed, but its folder is not available to cloud sessions, so builds have to travel through the branch or as files.
+- **10:54** Recorded the decisions and put the valley prompt on hold. Commit `da54253`, pushed.
+- **10:54** Proposed Godot and a UI direction: Fell lettering, woodcuts, sun and church bell, the water's sound and Tomas, pockets, a mill-wheel message wheel, a map you draw, tool swapping.
+- **11:00** You agreed to Godot, approved the lettering, the woodcuts and the water sound, added work horses, described his apprenticeships, agreed about the prompts, and asked for both mouse and trackpad to work. You did not comment on the wheel itself, the church bell, the map or the tool key.
+
+### The first-person scene in Godot (not committed yet)
+- **11:01** Downloaded Godot 4.8 and checked it against its published checksum: correct. A test scene drew in about three seconds. The Mac export files were downloaded too; the checksum result for those was not seen directly.
+- **11:04** Added the Fell fonts (free licence), made placeholder sounds (which Claude cannot hear) and drew the first woodcuts and map. Seen: the church ran off the map and the billhook looked like a parrot. Both redrawn later.
+- **11:06 to 11:09** Wrote the land, people, horse, hands, jam, buildings, wheel, map, pockets and walking.
+- **11:08** You sent a picture of the pocket woodcut and asked for a drawstring square of cloth or leather, with a cross section of the contents.
+- **11:10** You said of the ballad sheet: "oh that's not bad I don't mind the style".
+- **11:14 and 11:15** You sent six landscape pictures as references (reeds, marsh, mist, bare trees, dark water), with "and so on".
+- **11:16** The first scripted playthrough was stopped before it finished; drawing is slow because Claude's machine has no graphics card. It had saved pictures as far as calling the lads clear.
+- **11:17** You corrected the reading of the references: bright by day, not brightly lit in the early morning or at dusk.
+- **11:17** Second playthrough: ten checks passed (sheet, folding, walking, looking, fifteen pence, map key, map filling in, picking out the satchel, buying it, nothing to pull yet), then it ran out of time.
+- **11:21** Rebuilt the land, light, sky and finish towards the references, and turned the pocket into a cut-open drawstring pouch, both in the hands and on the sheet. The billhook and the church's place on the map were redrawn.
+- **11:21** You asked for one command to run that also uploads what is needed to git.
+- **11:22** The six test pictures failed on a script error in the pouch. Fixed at 11:23, and the pictures were then made.
+- **11:22** You reminded everyone that this is a first draft, and described a later web tool for drawing the map.
+- **11:23** The Mac download address Claude first tried does not exist. Godot 4.8 has separate files for Apple and Intel Macs.
+- **11:24** Seen in the pictures: the mood and pouch were right, but the grass was too dark, dusk too red, the sky had a seam and the pennies spilled out of the pouch. Changes made for all four, followed by a second round on the sky and the pouch.
+- **11:24** Wrote `godot/try.sh`, the script for your command, and added Godot's working folder to `.gitignore`. The Apple Mac download matches its checksum. The script itself has not been run on a Mac.
+- **11:25** You asked for `decisions.md` and `log.md`, filled in by an agent that reads the earlier conversation.
+- **11:26** Third playthrough: the same ten checks passed, then it ran out of time again. The hired horse, the pull, the rush of water and Tomas's shout have therefore not been confirmed by any completed check.
+- **11:26** Another playthrough and four more pictures were started. Their results came after the part of the conversation this log was made from.
+- **11:27** Wrote `decisions.md` and this log.
+
+- **11:28** Grass and trees are now planted in patches, so what is out of view is not drawn. The sky seam is gone and the satchel is lit inside.
+- **11:30** You asked for a separate agent to make the hands, people and bags more human and better made. Started; it works on those files only.
+- **11:32** Found why the playthroughs ran out of time: Claude's machine draws about four pictures a second. The rules check now runs without drawing and takes two seconds.
+- **11:32** The finished check found a real fault: one clump of brush on the big log was out of reach, so the horse could never be hitched. Moved it. All 18 checks pass, from the sheet in hand to the log coming out and the water dropping. Tomas's shout is not checked by name.
+- **11:35** Rehearsed `godot/try.sh` from start to finish on Claude's Linux machine with a dummy copy of the repository: checks, 14 pictures, a short play, then the upload all worked. Fetching Godot and the Mac's own GitHub sign-in could not be rehearsed.
+- **11:36** Committed and pushed the scene, `decisions.md` and this log to `claude/practical-pascal-udkcgt`.

@@ -1,5 +1,7 @@
 # Clearing the stream, rural England, 1670s: first usable arc
 
+> This is the original design note. Newer decisions are in [`decisions.md`](../decisions.md) at the top of the repository, and where the two differ that file wins.
+
 ## Context
 Nothing is usable as the game you want, and the core loop isn't fun: the old build plays itself
 (classic start, no input: ~$445/day, 4/20 quests on day 1, none more by day 180), the walking demo
