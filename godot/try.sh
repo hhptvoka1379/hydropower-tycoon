@@ -29,6 +29,7 @@ LOG="$SHOTS/log.txt"
 echo "Getting the scene ready..."
 "$APP" --headless --path "$REPO/godot" --import >> "$LOG" 2>&1
 "$APP" --headless --path "$REPO/godot" --fixed-fps 30 -- --bare --tour . 2>&1 | grep -E "^ok|^FAIL|^fps|ERROR" >> "$LOG"
+"$APP" --headless --path "$REPO/godot" --fixed-fps 60 -- --bare --body 2>&1 | grep -E "^ok|^FAIL|ERROR" >> "$LOG"
 echo "Taking pictures. A window will open and shut by itself..."
 "$APP" --path "$REPO/godot" --windowed --resolution 1440x900 -- --look "$SHOTS" all --jpg >> "$LOG" 2>&1
 echo

@@ -50,13 +50,13 @@ func check(what: String, ok: bool) -> void:
 	bad += 0 if ok else 1
 
 func face(p: Vector3) -> void:
-	var d: Vector3 = p - (m.pos + Vector3(0, m.EYE, 0))
+	var d: Vector3 = p - (m.pos + Vector3(0, m.player.eye, 0))
 	m.yaw = atan2(-d.x, -d.z)
 	m.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 	await wait(0.25)
 
 func stand(x: float, z: float) -> void:
-	m.pos = Vector3(x, m.land.height(x, z), z)
+	m.pos = Vector3(x, m.land.height(x, z) + 0.05, z)
 	await wait(0.1)
 
 func tool(t: String) -> void:

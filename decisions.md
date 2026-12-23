@@ -83,6 +83,10 @@ Quotes are your exact words. Started 2026-12-23.
 - **Lads left in the water during a rush are soaked and run out shouting.** Claude, not yet confirmed, 2026-12-23.
 - **Clearing a jam has to be risky, and you can be swept away.** You, 2026-12-23. "the bundles are too easy to remove, i want there to be risky, risk of being swept away"
 - **Below the jam the stream runs considerably lower than behind it.** You, 2026-12-23. "the flow out past the debris should be considerably lower"
+- **If the water comes while you stand in the stream it knocks you down and carries you until it slackens, about 45 m on the first jam; you then have to walk back. On the bank you are safe.** Claude, not yet confirmed, 2026-12-23. Nothing falls out of your pouch, because the string holds it shut.
+- **Timber that is about to let the water go groans when you heave on it, and the spouts in the jam jump.** Claude, not yet confirmed, 2026-12-23. That is the warning; nothing is written on screen.
+- **You can climb onto the jam and work from on top, and you fall if what you stand on is taken away.** Claude, not yet confirmed, 2026-12-23.
+- **Logs that wash away are real floating bodies: they roll, ground on the bed, and knock you over if they hit you.** Claude, not yet confirmed, 2026-12-23.
 - **Logs are procedural, and the physics and collisions have to be much better.** You, 2026-12-23. "procedural logs", "better physics", "the collisions are atrocious"
 - **Clearing a jam has four steps: strip the branches and leaves, prod the base with long rods so the water bleeds away slowly, study the logs and stones and pull them in the right order, then haul the timber off and stake the banks with willow.** Claude, you approved (in the plan; the rods and the branches were your idea), 2026-12-23.
 - **Pulling fast or in the wrong order sends a surge and silt onto the ditches, fields, wheel and fish.** Claude, you approved (in the plan), 2026-12-23.

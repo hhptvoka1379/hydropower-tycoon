@@ -30,7 +30,7 @@ Edit only the files your prompt gives you. Others are being changed at the same 
 
 | Owner | Files in `godot/` |
 |---|---|
-| Original session (rules, physics, walking, collisions, current) | `logic/`, `scripts/main.gd`, `scripts/place.gd`, `scripts/player*.gd`, `tests/tour.gd`, `tests/jam.gd` |
+| Original session (rules, physics, walking, collisions, current) | `logic/`, `scripts/main.gd`, `scripts/place.gd`, `scripts/player.gd`, `scripts/solid.gd`, `scripts/drift.gd`, `tests/tour.gd`, `tests/jam.gd`, `tests/body.gd` |
 | Original session's helper (hands, people, bags) | `scripts/hands.gd`, `scripts/folk.gd`, `scripts/pockets.gd`, `scripts/shape.gd` is read-only for all |
 | 01 valley | `layout.json`, `scripts/land.gd`, `scripts/buildings.gd`, `tools/make_art.cjs`, `art/map.png`, new `scripts/ground.gdshader`, `textures/` |
 | 02 air | `scripts/weather.gd`, `scripts/sky.gdshader`, `scripts/water.gdshader`, `scripts/grass.gdshader`, `scripts/tree.gdshader`, `project.godot`, `scripts/paper.gdshader` |
@@ -61,7 +61,11 @@ godot --headless --path godot -s res://tests/jam.gd
 godot --path godot --windowed --resolution 1440x900 -- --look /tmp/look all
 ```
 
-The second and third must end with no FAIL. The last saves pictures of set views: open them and be critical.
+```bash
+godot --headless --path godot --fixed-fps 60 -- --bare --body
+```
+
+The middle three must end with no FAIL. The last saves pictures of set views: open them and be critical.
 On a machine with no display, put `xvfb-run -a -s "-screen 0 1440x900x24"` in front.
 
 ## Finish

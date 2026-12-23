@@ -7,10 +7,12 @@ const Place := preload("res://scripts/place.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Wheel := preload("res://scripts/wheel.gd")
 const Paper := preload("res://scripts/paper.gd")
+const Player := preload("res://scripts/player.gd")
+const Solid := preload("res://scripts/solid.gd")
+const Drift := preload("res://scripts/drift.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Pockets := preload("res://scripts/pockets.gd")
 
-const EYE := 1.62
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
 const HORSE_COST := 8
@@ -28,7 +30,19 @@ var rope: MeshInstance3D
 var sound := {}
 
 var mode := "sheet"          # sheet, map, pockets, wheel, or "" when your hands are free
-var pos := Vector3.ZERO
+var pos: Vector3:
+	get: return player.position
+	set(p):
+		player.position = p
+		player.velocity = Vector3.ZERO
+		last_pos = p
+		solid.follow(p)
+var player: CharacterBody3D
+var solid: Node3D
+var drift: Node3D
+var last_pos := Vector3.ZERO
+var surge := 0.0             # the rush below the jam, 0 to 1, dying away
+var rush := 0.0
 var yaw := 0.0
 var pitch := -0.08
 var speed := 0.0
@@ -59,6 +73,24 @@ func _ready() -> void:
 	add_child(land)
 	place = Place.new()
 	add_child(place)
+	solid = Solid.new()
+	solid.land = land
+	add_child(solid)
+	solid.wall(place.buildings, [place.satchel, place.mill_wheel])
+	player = Player.new()
+	drift = Drift.new()
+	for b: Node3D in [player, drift]:
+		b.land = land
+		b.flow = flow
+		b.level = water_at
+	add_child(player)
+	drift.player = player
+	add_child(drift)
+	place.drift = drift
+	player.knocked.connect(func() -> void:
+		swap("" if mode == "" else mode)
+		sound.rush.volume_db = -4.0)
+	drift.struck.connect(func(push: Vector3) -> void: player.knock(push))
 	weather = Weather.new()
 	weather.land = land
 	add_child(weather)
@@ -99,7 +131,7 @@ func _ready() -> void:
 	yaw = 0.36
 	if DisplayServer.get_name() != "headless":
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	for t in ["tour", "look"]:
+	for t in ["tour", "look", "body"]:
 		if "--" + t in OS.get_cmdline_user_args():
 			add_child(load("res://tests/%s.gd" % t).new())
 
@@ -185,11 +217,11 @@ func act() -> void:
 
 func _find_target() -> void:
 	var from := cam.global_position
-	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * 4.6)
+	var q := PhysicsRayQueryParameters3D.create(from, from - cam.global_basis.z * 4.6, 1 | 2 | 16)
 	var hit := get_world_3d().direct_space_state.intersect_ray(q)
 	var thing: Node3D = null
 	var kind := ""
-	if hit and mode == "":
+	if hit and mode == "" and hit.collider.has_meta("kind"):
 		kind = hit.collider.get_meta("kind")
 		thing = hit.collider.get_meta("thing")
 		hit_at = hit.position
@@ -199,7 +231,7 @@ func _find_target() -> void:
 		_shine(target, null)
 	target = thing
 	target_kind = kind
-	if thing and kind != "stall":
+	if thing and kind not in ["stall", "stack"]:
 		_shine(thing, glow)
 
 func _shine(n: Node, m: Material) -> void:
@@ -284,12 +316,32 @@ func _heave(id: String, strength: float) -> void:
 				tw.tween_property(c, "rotation:z", 0.12, 0.08)
 				tw.tween_property(c, "rotation:z", 0.0, 0.3)
 		"stuck": place.stir(id, 0.012)
-		"stirs": place.stir(id, 0.07)
+		"stirs":
+			place.stir(id, 0.07)
+			_groan(id)
 		"free": _follow(place.take(id))
+
+func _harm(out: Dictionary) -> float:
+	return out.drop + out.swept.size() * 0.035
+
+## Timber that is about to let the water go tells you: it groans, and the spouts jump.
+func _groan(id: String) -> void:
+	var c: RefCounted = place.jam.copy()
+	var harm := _harm(c.take(id))
+	if harm < 0.12:
+		return
+	sound.knock.pitch_scale = 0.38
+	sound.knock.play()
+	for s: CPUParticles3D in place.spill.slice(0, 5):
+		s.initial_velocity_max = 1.2 + minf(harm, 0.6) * 7.0
+	get_tree().create_timer(1.6).timeout.connect(func() -> void:
+		for s: CPUParticles3D in place.spill.slice(0, 5):
+			s.initial_velocity_max = 1.2)
 
 ## What the water and the neighbours do once a log is out.
 func _follow(out: Dictionary) -> void:
 	target = null
+	surge = maxf(surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
 	if out.fell.size() > 1:
 		for i in mini(out.fell.size(), 4):
 			get_tree().create_timer(0.15 + i * 0.13).timeout.connect(func() -> void: sound.knock.play())
@@ -423,9 +475,9 @@ func _water(dt: float) -> void:
 	if not opened and j.open():
 		opened = true
 		place.tomas.say("She’s running! She’s running!", 6.0)
-	var was := shown
 	shown = lerpf(shown, j.level, 1.0 - exp(-dt * 0.5))
-	var rush := clampf(j.load / j.DITCHES + (was - shown) / maxf(dt, 0.001) * 2.0, 0.0, 1.0)
+	surge = maxf(0.0, surge - dt / 15.0)
+	rush = lerpf(rush, clampf(maxf(surge, j.load / j.DITCHES * 0.35), 0.0, 1.0), 1.0 - exp(-dt * 2.5))
 	land.set_levels(shown, land.layout.stream.trickle + rush * 0.6)
 	sound.rush.volume_db = lerpf(sound.rush.volume_db, lerpf(-45.0, -5.0, sqrt(rush)), 1.0 - exp(-dt * 2.0))
 	for s: CPUParticles3D in place.spill.slice(0, 5):
@@ -443,39 +495,33 @@ func _water(dt: float) -> void:
 
 # ---- every frame ----
 
+func water_at(p: Vector3) -> float:
+	return shown if p.z < land.layout.jam[1] else land.low_y
+
+## How the water runs at a place, in metres a second.
+func flow(p: Vector3) -> Vector3:
+	var way := Vector3(land.cx(p.z + 1.0) - land.cx(p.z), 0, 1).normalized()
+	var side := absf(p.x - land.cx(p.z)) / float(land.layout.stream.bank_half)
+	var slack := clampf(1.25 - side * side, 0.0, 1.0)            # slower by the banks
+	if p.z < land.layout.jam[1]:
+		return way * (0.05 + rush * 1.6 * clampf(1.0 + (p.z - land.layout.jam[1]) / 9.0, 0.0, 1.0)) * slack
+	return way * (0.35 + rush * 5.2) * slack
+
 func _walk(dt: float) -> void:
 	var w := Vector2.ZERO
 	if mode in ["", "map"]:
 		w = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).limit_length()
 	var fast := 4.4 if Input.is_physical_key_pressed(KEY_SHIFT) and mode == "" else 2.5
-	var depth: float = land.water_depth(pos.x, pos.z)
-	speed = lerpf(speed, w.length() * fast * (1.0 - minf(depth, 0.8) * 0.6), 1.0 - exp(-dt * 9.0))
-	if w != Vector2.ZERO:
-		var d := (Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y)).normalized() * speed * dt
-		for part: Vector3 in [Vector3(d.x, 0, 0), Vector3(0, 0, d.z)]:
-			if _can_stand(pos + part):
-				pos += part
-	pos.y = lerpf(pos.y, land.height(pos.x, pos.z), 1.0 - exp(-dt * 12.0))
+	last_pos = player.position
+	player.step(dt, Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y) * fast)
+	solid.follow(player.position)
+	speed = Vector2(player.velocity.x, player.velocity.z).length() if not player.swept else 0.0
 	stepped += speed * dt
-	if stepped > 1.55:
+	if stepped > 1.55 and player.is_on_floor():
 		stepped = 0.0
-		sound.step.pitch_scale = randf_range(0.85, 1.1)
+		sound.step.pitch_scale = randf_range(0.85, 1.1) * (0.8 if player.depth() > 0.1 else 1.0)
 		sound.step.play()
-
-func _can_stand(p: Vector3) -> bool:
-	if absf(p.x) > 112.0 or absf(p.z) > 112.0 or land.water_depth(p.x, p.z) > 1.05:
-		return false
-	if absf(p.z + 1.6) < 2.3 and absf(p.x - land.cx(p.z)) < 7.0:
-		return false
-	for b in [["mill", 6.0], ["cottage", 4.4], ["church", 7.5], ["stall", 1.5]]:
-		if land.spot(b[0]).distance_to(Vector2(p.x, p.z)) < b[1]:
-			return false
-	for f in [place.horse, place.bram, place.tomas, place.pike] + place.lads:
-		var far := Vector2(f.position.x - p.x, f.position.z - p.z).length()
-		if far < (1.1 if f.is_horse else 0.55) and far < Vector2(f.position.x - pos.x, f.position.z - pos.z).length():
-			return false
-	return true
 
 func _process(dt: float) -> void:
 	played += dt
@@ -487,9 +533,10 @@ func _process(dt: float) -> void:
 		float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
 	if arrows != Vector2.ZERO and mode != "wheel":
 		_move_look(arrows * dt * 1.5)
-	_walk(dt)
-	cam.position = pos + Vector3(0, EYE + sin(hands.bob) * 0.012 * minf(speed, 2.5), 0)
-	cam.rotation = Vector3(pitch, yaw, 0)
+	var here := last_pos.lerp(player.position, Engine.get_physics_interpolation_fraction())
+	cam.position = here + Vector3(0, player.eye + sin(hands.bob) * 0.012 * minf(speed, 2.5), 0)
+	var roll := Time.get_ticks_msec() * 0.001
+	cam.rotation = Vector3(pitch + sin(roll * 2.3) * 0.3 * player.tumble, yaw + sin(roll * 1.7) * 0.25 * player.tumble, sin(roll * 2.9) * 0.55 * player.tumble)
 	paper.walk(pos)
 	paper.step(dt, mode)
 	wheel.step(dt)
@@ -523,5 +570,6 @@ func _toll(n: int) -> void:
 		sound.bell.play()
 		await get_tree().create_timer(1.7).timeout
 
-func _physics_process(_dt: float) -> void:
+func _physics_process(dt: float) -> void:
+	_walk(dt)
 	_find_target()

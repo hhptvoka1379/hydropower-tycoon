@@ -17,6 +17,7 @@ const VIEWS := {   # hour, x, z, look at, tool, mode
 	"mill": [9.6, 4.4, 21.0, Vector3(-9, 2.4, 35), "rod", ""],
 	"jam": [11.0, 0.8, 4.2, Vector3(0.2, -0.3, -2), "lever", ""],
 	"rash": [11.0, 0.8, 4.2, Vector3(0.2, -0.5, -2), "lever", ""],
+	"top": [9.0, 3.0, -1.6, Vector3(-2, -1.0, 12), "lever", ""],
 	"log": [10.0, 9.0, 1.4, Vector3(5.5, 0.3, -1.2), "billhook", ""],
 }
 
@@ -34,8 +35,9 @@ func _go() -> void:
 		var v: Array = VIEWS[name_]
 		m.set_process(false)
 		m.hour = v[0]
-		m.pos = Vector3(v[1], m.land.height(v[1], v[2]), v[2])
-		var d: Vector3 = v[3] - (m.pos + Vector3(0, m.EYE, 0))
+		m.set_physics_process(false)
+		m.pos = Vector3(v[1], m.land.height(v[1], v[2]) + (1.7 if name_ == "top" else 0.0), v[2])
+		var d: Vector3 = v[3] - (m.pos + Vector3(0, m.player.eye, 0))
 		m.yaw = atan2(-d.x, -d.z)
 		m.pitch = atan2(d.y, Vector2(d.x, d.z).length())
 		m.mode = v[5] if v[5] else "x"

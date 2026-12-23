@@ -13,6 +13,8 @@ var timber := {}           # log id -> its node
 var brush := {}            # log id -> the clumps caught on it
 var great: Node3D          # the big log the horse can shift
 var stacked := 0
+var buildings: Node3D
+var drift: Node3D          # set by main.gd before anything can move
 var satchel: Node3D
 var mill_wheel: Node3D
 var lads: Array[Node3D] = []
@@ -28,12 +30,14 @@ func _ready() -> void:
 	var b := Buildings.new()
 	b.land = land
 	add_child(b)
+	buildings = b
 	satchel = b.satchel
 	mill_wheel = b.mill_wheel
 	_people()
 
 func _body(parent: Node3D, kind: String, shape: Shape3D, xf := Transform3D()) -> void:
 	var b := StaticBody3D.new()
+	b.collision_layer = 16 if kind in ["brush", "satchel"] else 2      # 16 can be touched but not bumped into
 	b.set_meta("kind", kind)
 	b.set_meta("thing", parent)
 	var c := CollisionShape3D.new()
@@ -172,20 +176,15 @@ func _stack(n: Node3D, was: Array) -> void:
 	tw.tween_method(func(t: float) -> void:
 		var up := Vector3(0, sin(t * PI) * 1.3, 0)
 		_seat(n, was[0].lerp(c + Vector3(0, 0, half), t) + up, was[1].lerp(c - Vector3(0, 0, half), t) + up), 0.0, 1.0, 0.9).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	var cap := CapsuleShape3D.new()
+	cap.radius = was[2]
+	cap.height = half * 2.0
+	tw.tween_callback(_body.bind(n, "stack", cap))
 
-## Loose in the current: down the stream and out of sight.
+## Loose in the current: a real body from here on.
 func _wash(n: Node3D, was: Array) -> void:
 	_unhand(n)
-	var from: Vector3 = (was[0] + was[1]) * 0.5
-	var half: Vector3 = (was[1] - was[0]) * 0.5
-	var tw := n.create_tween()
-	tw.tween_method(func(t: float) -> void:
-		var z := from.z + t * 44.0
-		var mid := Vector3(lerpf(from.x, land.cx(z), minf(t * 4.0, 1.0)), lerpf(from.y, land.low_y - 0.05, minf(t * 6.0, 1.0)) + sin(t * 50.0) * 0.05, z)
-		var h := half.rotated(Vector3.UP, minf(t * 5.0, 1.3))
-		h.y *= 1.0 - minf(t * 6.0, 1.0)
-		_seat(n, mid - h, mid + h), 0.0, 1.0, 11.0).set_ease(Tween.EASE_IN).set_trans(Tween.TRANS_SINE)
-	tw.tween_callback(n.queue_free)
+	drift.add_log(n, was[0], was[1], was[2])
 
 func _unhand(n: Node) -> void:
 	for c in n.get_children():
@@ -240,6 +239,6 @@ func _people() -> void:
 		lads.append(lad)
 	for p in [[bram, "bram"], [horse, "horse"], [pike, "pike"], [tomas, "tomas"], [lads[0], "lad"], [lads[1], "lad"]]:
 		var c := CapsuleShape3D.new()
-		c.radius = 0.75 if p[1] == "horse" else 0.32
-		c.height = 2.1 if p[1] == "horse" else 1.75
-		_body(p[0], p[1], c, Transform3D(Basis(), Vector3(0, 1.0, 0)))
+		c.radius = 0.42 if p[1] == "horse" else 0.3
+		c.height = 2.6 if p[1] == "horse" else 1.75
+		_body(p[0], p[1], c, Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0, 1.1, 0)) if p[1] == "horse" else Transform3D(Basis(), Vector3(0, 0.9, 0)))
