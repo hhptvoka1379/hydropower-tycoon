@@ -1,3 +1,6 @@
+> **ON HOLD, do not run.** The game is moving to first person and a Mac engine, so this prompt is out of
+> date. It will be rewritten once the UI and engine are settled.
+
 Build the walkable valley for my game: step 2 of the design. Work through to the end, then commit and
 push.
 
