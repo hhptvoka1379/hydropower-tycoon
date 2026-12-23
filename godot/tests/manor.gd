@@ -182,6 +182,28 @@ func _asked(w: Hands) -> void:
 	check("Thomas is at the bog by the third jam", manor._at("thomas").distance_to(bog) < 1.0)
 	await w.stand(bog.x + 0.5, bog.y + 5.0)
 	check("and speaks of the channels his father cut", await w.until(func() -> bool: return w.words("thomas") in Talk.BOG, 12.0))
+	# hay time, with the rule of the days part, or one like it until that is here
+	if manor.days == null:
+		var rule := GDScript.new()
+		rule.source_code = "extends RefCounted\nstatic func hay(day: int) -> bool:\n\treturn day >= 6 and day <= 9\n"
+		rule.reload()
+		manor.days = rule
+	m.tale.day = 6
+	m.tale.tell("day", {day = 6})
+	check("on the first hay morning Thomas is home from the bog", manor._at("thomas").distance_to(manor.home.thomas) < 1.5)
+	manor.folk.thomas.position.x -= 5.0
+	var mows: Vector2 = manor._at("thomas")
+	manor._go_home("thomas")
+	manor._snap("thomas", c, c)
+	await w.stand(bog.x + 22.0, bog.y + 20.0)
+	m.yaw = PI
+	await w.wait(2.0)
+	check("and nothing here moves him while he mows", manor._at("thomas").distance_to(mows) < 6.0)
+	m.tale.day = 1
+	var met: int = m.tale.times("met", {who = "edgar"})
+	await w.meet("edgar", Vector2(2.4, 1.6))
+	await w.click()
+	check("a word with Edgar is told, for his purse", m.tale.times("met", {who = "edgar"}) == met + 1)
 	# word from over the hill
 	m.tale.tell("running", {jam = 2})
 	check("Edgar brings news after the third jam runs", await w.until(func() -> bool: return manor.news == "telling", 90.0))

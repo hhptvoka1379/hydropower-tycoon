@@ -13,6 +13,7 @@ const EARSHOT := 26.0
 const HAIL := {"edgar": 8.0, "thomas": 9.0, "perry": 15.0, "joan": 11.0, "bram": 7.0, "pike": 7.0}   # near enough to call to you
 const EVENING := 19.3
 
+var days: Variant = load("res://logic/days.gd") if ResourceLoader.exists("res://logic/days.gd") else null
 var m: Node3D
 var land: Node3D
 var tale: RefCounted
@@ -116,7 +117,13 @@ func _at(who: String) -> Vector2:
 func _far(who: String) -> float:
 	return _you().distance_to(_at(who))
 
+## Hay time: cottage.gd has him in the dry meadow, and nothing here may move him.
+func _mowing(who := "thomas") -> bool:
+	return who == "thomas" and days != null and not tale.beyond and days.hay(tale.day)
+
 func _snap(who: String, p: Vector2, face: Vector2) -> void:
+	if _mowing(who):
+		return
 	var f: Node3D = folk[who]
 	ways.erase(who)
 	f.goal = Vector3.INF
@@ -132,6 +139,8 @@ func _seen(p: Vector2) -> bool:
 
 ## Back to where they belong: on foot while you might be watching.
 func _go_home(who: String, walk := true) -> void:
+	if _mowing(who):
+		return
 	if not walk:
 		_snap(who, home[who], home[who])
 		folk[who].facing = facing[who]
@@ -351,7 +360,7 @@ func _troubles() -> void:
 		hail = maxf(hail, 8.0)
 
 	var bog := _bog()
-	if not tale.has("helped", {who = "thomas"}) and not m.has_node("Channels"):      # there he speaks for himself
+	if not tale.has("helped", {who = "thomas"}) and not m.has_node("Channels") and not _mowing():      # there he speaks for himself
 		if _you().distance_to(bog) < 45.0 and _at("thomas").distance_to(bog) > 45.0 and not _seen(bog) and not _seen(_at("thomas")):
 			_snap("thomas", bog, bog + Vector2(-8, -12))
 			at_bog = true
@@ -494,6 +503,12 @@ func _cry(what: String, seconds := 0.0) -> void:
 func _told(what: String, about: Dictionary) -> void:
 	var his: bool = about.get("jam", 0) == 0 or _far("thomas") < EARSHOT
 	match what:
+		"day":
+			if _mowing() and (at_bog or ways.has("thomas")):     # first hay morning: he sets out from home, and goes back there after
+				at_bog = false
+				ways.erase("thomas")
+				folk.thomas.goal = Vector3.INF
+				folk.thomas.position = Vector3(home.thomas.x, land.height(home.thomas.x, home.thomas.y), home.thomas.y)
 		"log_out":
 			last_out = m.played
 			last_out_day = tale.day
