@@ -1,6 +1,6 @@
 extends SceneTree
 ## Checks loose timber: the rules by themselves, then with real bodies and real keys, then two whole jams.
-## Run: godot --headless --path godot --fixed-fps 60 -s res://tests/haul.gd -- --bare        (add "only <part>" for one)
+## Run: godot --headless --path godot --fixed-fps 60 -s res://tests/haul.gd -- --bare        (add "only <part>" for one, "seed <n>" for other timing)
 
 const Haul := preload("res://logic/haul.gd")
 const Worker := preload("res://tests/worker.gd")
@@ -44,8 +44,8 @@ func _init() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	seed(7)
 	var a := OS.get_cmdline_user_args()
+	seed(int(a[a.find("seed") + 1]) if "seed" in a else 7)
 	var only := a[a.find("only") + 1] if "only" in a else ""
 	if only in ["", "rules"]:
 		_rules()
