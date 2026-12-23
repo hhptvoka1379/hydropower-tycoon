@@ -157,7 +157,7 @@ func _mill(w: Node) -> void:
 		m._follow(m.place.take(low.id))
 		await w.wait(1.5)
 	var many: int = w.drift.loose.size()
-	await w.wait(150.0)
+	await w.wait(360.0)
 	var z: float = m.land.layout.mill[1]
 	var there: int = w.drift.loose.filter(func(b: RigidBody3D) -> bool: return absf(b.global_position.z - z) < 6.0).size()
 	check("loose timber reaches the mill (%d of %d)" % [there, many], there == many)

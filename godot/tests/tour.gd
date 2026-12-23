@@ -105,7 +105,7 @@ func _play() -> void:
 	await shot("04-map-early")
 	check("P swaps straight to the map", m.mode == "map" and not m.pockets.open)
 	var early: float = m.paper.drawn()
-	for p in [[17, 5], [21, -8], [27, -8], [19, 20], [9, 28], [9, -20]]:
+	for p in [[47, 60], [142, 108], [24, 150], [-3, -80], [24, -184], [20, -366]]:
 		await stand(p[0], p[1])
 	check("the map fills in as you walk", m.paper.drawn() > early * 2.0)
 	await stand(10, 4)
@@ -271,7 +271,7 @@ func haul_and_bundle() -> void:
 	await w.drag(got[0], Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
 	await wait(2.5)
 	check("one is dragged to the pile by hand", m.how.values().count("hand") == 1 and m.place.pile.pile.size() == 2)
-	var row := 6.4
+	var row := 8.0                    # the furthest first: each comes up from the stream behind you, and would ride over any nearer
 	var laid := []
 	for b: RigidBody3D in got.slice(1):
 		if laid.size() == 3:
@@ -280,7 +280,7 @@ func haul_and_bundle() -> void:
 		await wait(1.0)
 		if is_instance_valid(b) and b.global_position.x > 8.0:        # one may lie pinned under a heavier; leave it and take the next
 			laid.append(b)
-			row += 0.6
+			row -= 0.6
 	await shot("16-laid")
 	await w.go(9.6, 9.6)
 	await w.twine()

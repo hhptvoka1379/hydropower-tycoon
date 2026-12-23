@@ -616,7 +616,7 @@ func _water(dt: float) -> void:
 # ---- every frame ----
 
 func water_at(p: Vector3) -> float:
-	return shown if p.z < land.layout.jam[1] else land.low_y
+	return land.water_level(p.x, p.z)
 
 ## How the water runs at a place, in metres a second.
 func flow(p: Vector3) -> Vector3:
