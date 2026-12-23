@@ -123,6 +123,7 @@ Decided by the user:
 - The stream waters hay meadows, not grain. Neighbours want access to it so their land has water at all.
   Why: `docs/research/england-1670s.md`. The opening's spoken lines are still to be written, and sharp:
   nobody just says "my wheel's stopped".
+  Tone not settled; samples in `decisions/opening-dialogue.md`.
 
 Not decided: engine, what the other keys do, how the wheel, map and pockets look.
 The flat jam page is only a rules test. A 3D jam needs its rules reworked for a real tangle.
