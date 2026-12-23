@@ -41,6 +41,12 @@ func flat(p: Vector3) -> Vector2:
 
 ## Walk there on your own feet, going round whatever stops you. False if you gave up.
 func go(x: float, z: float, near := 0.5, run := false) -> bool:
+	var s: Node3D = place.site_near(m.player.position)
+	var here := flat(m.player.position)
+	if not s.opened and (here.y - s.at.y) * (z - s.at.y) < 0.0 and absf(z - s.at.y) > 2.0 and maxf(absf(x - s.at.x), absf(here.x - s.at.x)) < 8.0:
+		var bank: float = s.at.x + (9.2 if x > s.at.x else -9.2)      # the jam stands between: round its end by the bank, as anyone would
+		await go(bank, here.y, 0.7)
+		await go(bank, z, 0.7)
 	var to := Vector2(x, z)
 	var from := flat(m.player.position).distance_to(to)
 	var limit := from * 1.4 + 12.0

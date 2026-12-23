@@ -49,7 +49,7 @@ func _run() -> void:
 	var only := a[a.find("only") + 1] if "only" in a else ""
 	if only in ["", "rules"]:
 		_rules()
-	for part: String in ["small", "bunch", "people", "mill", "beside", "upper", "hand", "horse"]:
+	for part: String in ["small", "bunch", "leave", "second", "people", "mill", "beside", "upper", "hand", "horse"]:
 		if only in ["", part]:
 			print("-- ", part)
 			var g: Node3D = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -144,6 +144,41 @@ func _bunch(w: Node) -> void:
 	check("a crooked one can be bound too", b[1] != null and not b[1].get_meta("right"))
 	await w.by_horse(b[1])
 	check("but it slips apart when it is pulled", m.place.pile.pile.size() == 3 and not w.drift.loose.any(func(q: RigidBody3D) -> bool: return q.get_meta("bound")) and not m.crew.tied)
+
+## A long log left beside the pile stays there, however near its other end lies, until you lead it to the pile.
+func _leave(w: Node) -> void:
+	await w.click()
+	await w.wait(0.8)
+	var m: Node3D = w.m
+	var p: Dictionary = m.place.jam.logs.filter(func(q: Dictionary) -> bool: return Haul.heft(q.long, q.r) < 320.0).reduce(func(q: Dictionary, o: Dictionary) -> Dictionary: return o if o.long > q.long else q)
+	var b := _give(w, p)
+	b.remove_meta("shove")
+	b.linear_velocity = Vector3.ZERO
+	b.global_transform = Transform3D(Basis(Vector3.FORWARD, Vector3.RIGHT, Vector3.UP), Vector3(m.place.pile_at.x - 3.0 - p.long * 0.5, 0.6, m.place.pile_at.z + 0.6))
+	await w.wait(5.0)
+	check("a long log left with its end by the pile stays where it is (%.1f m long)" % p.long, m.place.pile.pile.is_empty() and is_instance_valid(b))
+	if is_instance_valid(b):
+		await w.drag(b, Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
+		await w.wait(2.5)
+	check("and goes on to it once you lead it there", m.place.pile.pile.size() == 1)
+
+## The second jam's pile can be reached by hand from the stream below the jam.
+func _second(w: Node) -> void:
+	await w.click()
+	var m: Node3D = w.m
+	var s: Node3D = m.place.sites[1]
+	await w.stand(s.at.x + 3.0, s.at.y + 5.0)
+	await w.wait(1.0)
+	var b := _give(w, _jam_log(w, 100.0, 330.0))
+	await w.wait(4.0)
+	var steps := range(4, int(s.how.pile[0]) + 1, 2).map(func(x: int) -> String: return "%.1f" % (m.land.height(s.at.x + x, s.at.y + 2.0) - s.up))
+	print("   the ground from the stream to the pile: ", steps)
+	var t: float = m.played
+	var ok: bool = await w.drag(b, Vector2(s.pile_at.x - 1.8, s.pile_at.z + 2.4))
+	await w.wait(2.5)
+	check("a log is drawn by hand to the second jam's pile (%.0f s)" % (m.played - t), ok and s.pile.pile.size() == 1)
+	if s.pile.pile.is_empty():
+		_where(w)
 
 ## Let the stream run at this jam, taking the easiest low logs, and leave all of them loose. How many there are.
 func _let_run(w: Node, s: Node3D) -> int:
