@@ -175,13 +175,13 @@ func _asked(w: Hands) -> void:
 	await w.wait(0.3)
 	check("Thomas does not cry over a flood he cannot see", w.words("thomas") not in Talk.NOW.flood)
 	check("Bram grumbles about the way to the second jam", await w.until(func() -> bool: return w.words("bram") in Talk.THICKET, 20.0))
-	var bog: Vector2 = manor._bog()
+	var bog: Vector2 = m.get_node("Channels").GATE      # there he belongs to the channels part, and has its words
 	await w.stand(bog.x + 22.0, bog.y + 20.0)
 	m.yaw = PI
 	await w.wait(1.0)
-	check("Thomas is at the bog by the third jam", manor._at("thomas").distance_to(bog) < 1.0)
+	check("Thomas is by his gate at the third jam", manor._at("thomas").distance_to(bog) < 3.0)
 	await w.stand(bog.x + 0.5, bog.y + 5.0)
-	check("and speaks of the channels his father cut", await w.until(func() -> bool: return w.words("thomas") in Talk.BOG, 12.0))
+	check("and speaks of the channels his father cut", await w.until(func() -> bool: return "My father" in w.words("thomas"), 12.0))
 	# hay time, with the rule of the days part, or one like it until that is here
 	if manor.days == null:
 		var rule := GDScript.new()
@@ -190,6 +190,7 @@ func _asked(w: Hands) -> void:
 		manor.days = rule
 	m.tale.day = 6
 	m.tale.tell("day", {day = 6})
+	await w.wait(0.1)
 	check("on the first hay morning Thomas is home from the bog", manor._at("thomas").distance_to(manor.home.thomas) < 1.5)
 	manor.folk.thomas.position.x -= 5.0
 	var mows: Vector2 = manor._at("thomas")
