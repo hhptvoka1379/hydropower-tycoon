@@ -753,33 +753,41 @@ func _wayside() -> void:
 		return
 	# a dead tree by the bog, and a heron that thinks it is his
 	var p := _ground(at.heron[0], at.heron[1])
-	var crook := p + Vector3(0.3, 3.4, 0.1)
-	var top := p + Vector3(-0.2, 6.6, 0.5)
-	add_child(Timber.log_between(p - Vector3(0, 0.4, 0), crook, 0.3, 3, "drift snapped"))
-	add_child(Timber.log_between(crook - Vector3(0, 0.3, 0), top, 0.19, 5, "drift snapped"))
-	var perch := crook + Vector3(1.9, 1.0, -0.7)
-	add_child(Timber.log_between(crook - Vector3(0.1, 0.25, 0), perch, 0.12, 7, "drift snapped"))
-	add_child(Timber.log_between(p + Vector3(0.1, 2.3, 0), p + Vector3(-1.5, 3.1, -0.9), 0.09, 9, "drift snapped"))
-	add_child(Timber.log_between(p + Vector3(0.0, 5.0, 0.3), p + Vector3(-1.2, 6.1, 1.2), 0.06, 11, "drift snapped"))
-	add_child(Timber.log_between(p + Vector3(2.2, 0.1, 1.6), p + Vector3(4.6, 0.12, 0.2), 0.13, 13, "drift snapped"))
+	var boughs := []
+	var i := MeshInstance3D.new()
+	i.mesh = land.dead_tree(6.5, 0.3, 4, boughs)
+	i.material_override = land.plain()
+	i.position = p
+	add_child(i)
+	# he has the end of a low bough, well out from the rest
+	var out := func(q: Vector3) -> float: return Vector2(q.x, q.z).length() - q.x * 0.4 - absf(q.y - 4.0) * 0.6
+	var perch: Vector3 = boughs.reduce(func(a: Vector3, b: Vector3) -> Vector3: return b if out.call(b) > out.call(a) else a)
+	add_child(Timber.log_between(_ground(p.x + 1.9, p.z + 1.6) + Vector3(0, 0.08, 0), _ground(p.x + 4.4, p.z + 0.2) + Vector3(0, 0.1, 0), 0.12, 13, "drift snapped"))
 	var bird := Heron.new()
-	bird.perches = [perch.lerp(crook, 0.18) + Vector3(0, 0.11, 0), _ground(p.x + 24.0, p.z + 6.0), _ground(p.x + 34.0, p.z - 15.0)]
+	bird.perches = [p + perch + Vector3(0, 0.02, 0), _ground(p.x + 24.0, p.z + 6.0), _ground(p.x + 34.0, p.z - 15.0)]
 	add_child(bird)
-	# the stone at the parish bound, with the cross they cut in it, and what somebody small has left on top
+	# the stone at the parish bound, with the mark they cut in it, and what somebody small has left on top
 	var k := _kit(61)
-	_stand(k, Vector2(at.bound[0], at.bound[1]), 0.25)
-	k.at *= Transform3D(Basis.from_euler(Vector3(0.05, 0, 0.1)), Vector3.ZERO)
-	var grey := STONE.darkened(0.14)
-	k.box("stone", grey, Vector3(0.34, 1.0, 0.62), Vector3(0, 0.3, 0))
-	k.box("stone", grey.lerp(Color(0.38, 0.45, 0.24), 0.45), Vector3(0.3, 0.1, 0.54), Vector3(0, 0.84, 0))
-	for s in [-1.0, 1.0]:
-		k.box("lime", grey.darkened(0.62), Vector3(0.01, 0.34, 0.035), Vector3(s * 0.171, 0.52, 0))
-		k.box("lime", grey.darkened(0.62), Vector3(0.01, 0.035, 0.24), Vector3(s * 0.171, 0.58, 0))
-	for i in 5:
-		var q := Vector3(k.r.randf_range(-0.09, 0.09), 0.9, -0.16 + i * 0.075)
-		k.drum("wood", Color(0.62, 0.4, 0.2).darkened(k.r.randf() * 0.2), q, q + Vector3(0, 0.03, 0), 0.016, 0.006, 6)
-	for q: Array in [[Vector3(0.35, -0.02, 0.4), 0.4], [Vector3(-0.3, 0.0, -0.45), 0.34], [Vector3(-0.4, -0.04, 0.25), 0.26]]:
-		k.box("stone", grey.darkened(k.r.randf() * 0.15), Vector3(q[1], q[1] * 0.6, q[1] * 0.8), q[0], Vector3(k.r.randf_range(-12, 12), k.r.randf() * 90.0, k.r.randf_range(-12, 12)))
+	var grey := STONE.darkened(0.12)
+	_stand(k, Vector2(at.bound[0], at.bound[1]), 0.35)
+	k.at *= Transform3D(Basis.from_euler(Vector3(0.06, 0, 0.08)), Vector3.ZERO)
+	var ring := func(y: float, x: float, z: float, lift: float) -> Array:
+		return [Vector3(-x, y, -z), Vector3(x, y - lift * 0.4, -z * 0.94), Vector3(x * 0.9, y + lift * 0.5, z), Vector3(-x * 1.05, y + lift, z * 0.95)]
+	var rings := [ring.call(-0.4, 0.2, 0.37, 0.0), ring.call(0.45, 0.185, 0.35, 0.05), ring.call(0.98, 0.15, 0.31, 0.12), ring.call(1.12, 0.1, 0.22, 0.09)]
+	for j in 3:
+		for q in 4:
+			var a: Vector3 = rings[j][q]
+			var b: Vector3 = rings[j][(q + 1) % 4]
+			k.face("lime", grey.darkened(0.05 * ((j + q) % 3)), [a, b, rings[j + 1][(q + 1) % 4], rings[j + 1][q]], Vector3(a.x + b.x, 0.15, a.z + b.z))
+	k.face("lime", grey.lerp(Color(0.36, 0.44, 0.22), 0.55), rings[3], Vector3.UP)
+	k.box("lime", grey.darkened(0.42), Vector3(0.03, 0.22, 0.03), Vector3(-0.179, 0.64, 0.0), Vector3(0, 0, -4))
+	k.box("lime", grey.darkened(0.42), Vector3(0.03, 0.03, 0.22), Vector3(-0.179, 0.64, 0.0), Vector3(0, 0, -4))
+	for j in 4:
+		var q := Vector3(-0.02 + j % 2 * 0.045, 1.155, -0.09 + j * 0.05)
+		k.drum("wood", Color(0.62, 0.4, 0.2).darkened(j * 0.05), q, q + Vector3(0, 0.028, 0), 0.014, 0.006, 6)
+	for q: Array in [[0.5, 0.45, 0.5], [-0.35, -0.6, 0.4], [-0.55, 0.35, 0.3]]:
+		var g := _ground(at.bound[0] + q[0], at.bound[1] + q[1])
+		Shape.put(self, Shape.blob(0.2, 1), grey, g, Vector3(0, q[1] * 200.0, 0), Vector3(1.2, 0.6, 0.9) * q[2])
 	# hurdles from some spring's lambing, and the wool still on them
 	var h := Vector2(at.hurdles[0], at.hurdles[1])
 	for t: Array in [[Vector2(0, 0), 0.5, -14.0, 9], [Vector2(1.75, -0.95), 0.62, 20.0, 7], [Vector2(-1.7, 1.5), 1.1, -86.0, 5]]:
@@ -803,7 +811,7 @@ func _hurdle(k: Kit, whole: int) -> void:
 	k.beam(GREY, Vector3(-0.9, 0.12, -0.03), Vector3(0.0, 1.0, -0.03), 0.03, 0.05)
 	for i in 4:
 		var q := Vector3(k.r.randf_range(-0.8, 0.5), 0.2 + (k.r.randi() % 3) * 0.2, 0.05)
-		k.box("lime", Color(0.93, 0.91, 0.84), Vector3(0.09, 0.05, 0.03) * k.r.randf_range(0.6, 1.3), q, Vector3(0, 0, k.r.randf_range(-40, 40)))
+		k.box("lime", Color(0.93, 0.91, 0.84), Vector3(0.07, 0.025, 0.025) * k.r.randf_range(0.6, 1.3), q, Vector3(0, 0, k.r.randf_range(-40, 40)))
 
 ## Stands and looks. Come too near and he goes, slowly, to the bog; once you are well away he is back on his tree.
 class Heron extends Node3D:
@@ -821,10 +829,11 @@ class Heron extends Node3D:
 	func _ready() -> void:
 		position = perches[0]
 		rotation.y = 0.9
+		legs.position.y = 0.48         # they swing from the body
 		add_child(legs)
 		add_child(neck)
 		for s: float in [-1.0, 1.0]:
-			Shape.rod(legs, Vector3(s * 0.04, 0, 0.02), Vector3(s * 0.05, 0.48, 0), 0.007, 0.011, Color(0.5, 0.46, 0.3), 5)
+			Shape.rod(legs, Vector3(s * 0.04, -0.48, 0.02), Vector3(s * 0.05, 0.0, 0), 0.007, 0.011, Color(0.5, 0.46, 0.3), 5)
 		Shape.put(self, Shape.blob(0.05), AIR, Vector3(0, 0.58, 0.05), Vector3(24, 0, 0), Vector3(0.17, 0.19, 0.46))
 		Shape.put(self, Shape.blob(0.05), AIR.darkened(0.5), Vector3(0, 0.5, 0.27), Vector3(32, 0, 0), Vector3(0.1, 0.07, 0.26))
 		neck.position = Vector3(0, 0.64, -0.13)
@@ -838,8 +847,8 @@ class Heron extends Node3D:
 			var w := Node3D.new()
 			w.position = Vector3(s * 0.06, 0.63, 0.0)
 			add_child(w)
-			Shape.box(w, Vector3(0.44, 0.02, 0.3), AIR, Vector3(s * 0.22, 0, 0.06), Vector3(0, s * -8.0, 0))
-			Shape.box(w, Vector3(0.46, 0.015, 0.22), AIR.darkened(0.62), Vector3(s * 0.62, 0, 0.1), Vector3(0, s * -20.0, 0))
+			Shape.box(w, Vector3(0.42, 0.02, 0.22), AIR, Vector3(s * 0.21, 0, 0.04), Vector3(0, s * -8.0, 0))
+			Shape.box(w, Vector3(0.36, 0.015, 0.14), AIR.darkened(0.62), Vector3(s * 0.57, 0, 0.09), Vector3(0, s * -20.0, 0))
 			w.visible = false
 			wings.append(w)
 
@@ -862,7 +871,7 @@ class Heron extends Node3D:
 		var beat := sin(clock * 6.5) * 0.55
 		wings[0].rotation.z = -beat
 		wings[1].rotation.z = beat
-		legs.rotation.x = lerpf(0.0, 1.45, smoothstep(0.0, 0.12, flown) * (1.0 - smoothstep(0.9, 1.0, flown)))
+		legs.rotation.x = lerpf(0.0, -1.4, smoothstep(0.0, 0.12, flown) * (1.0 - smoothstep(0.9, 1.0, flown)))
 		if flown >= 1.0:
 			for w in wings:
 				w.visible = false

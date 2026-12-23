@@ -217,7 +217,7 @@ func _lie(x: float, z: float, mid: float, up: float) -> float:
 				if above > 6.0 and above < 62.0:
 					y -= 0.62 * smoothstep(6.8, 9.6, d) * (1.0 - smoothstep(17.0, 33.0, d + n * 8.0)) * smoothstep(6.0, 16.0, above) * (1.0 - smoothstep(36.0, 62.0, above))
 	if x > 236.0:           # over the hill the land goes down again, to a bigger river
-		return lerpf(y + up, 6.0, smoothstep(236.0, 420.0, x))
+		return lerpf(y + up, 6.0, maxf(smoothstep(236.0, 420.0, x), smoothstep(276.0, 326.0, x)))      # steep past the gate, to see it over the brow
 	return y + up
 
 ## The middle of that second river, only ever seen from the gate on the hill.
@@ -831,16 +831,21 @@ func _plan() -> void:
 		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (far_half(z) + 4.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
 	_stones(r)
 	_thickets()
-	var bare := []             # last, so that nothing planted before stands anywhere else for it
+	var bare := {}             # last, so that nothing planted before stands anywhere else for it
+	var keep_off := func(at: Vector2, far: float) -> void:
+		for z in range(floori(at.y - far), ceili(at.y + far) + 1):
+			for x in range(floori(at.x - far), ceili(at.x + far) + 1):
+				if at.distance_to(Vector2(x, z)) < far:
+					bare[_cell(x, z)] = true
 	for l: Dictionary in layout.lines:
 		if l.has("late"):
 			_hedge(l.points, r)
 		if l.has("drain"):
-			bare.append_array(curve(l.points))
+			for p in curve(l.points):
+				keep_off.call(p, 2.6)
 	for p: Array in layout.get("wayside", {}).values():
-		bare.append(Vector2(p[0], p[1]))
-	trees = trees.filter(func(t: Array) -> bool:
-		return not bare.any(func(p: Vector2) -> bool: return p.distance_squared_to(Vector2(t[1].x, t[1].z)) < 7.0))
+		keep_off.call(Vector2(p[0], p[1]), p[2])
+	trees = trees.filter(func(t: Array) -> bool: return not bare.has(_cell(t[1].x, t[1].z)))
 
 func _wood(a: Dictionary, r: RandomNumberGenerator) -> void:
 	var ring := _ring(a.points)
@@ -1183,6 +1188,23 @@ func _grow(limbs: Array, tips: Array, a: Vector3, dir: Vector3, length: float, t
 	if depth <= 1:
 		tips.append(p)
 
+## A tree years dead: grey, and only its boughs left. `boughs` is given where each of the lower ones ends.
+func dead_tree(tall: float, girth: float, seed_: int, boughs: Array) -> ArrayMesh:
+	var r := RandomNumberGenerator.new()
+	r.seed = seed_
+	var limbs := []
+	_grow(limbs, [], Vector3(0, -0.3, 0), Vector3(0.05, 1, 0.03).normalized(), tall, girth, 3, 0.8, r)
+	var v := PackedVector3Array()
+	var n := PackedVector3Array()
+	var c := PackedColorArray()
+	for l: Array in limbs:
+		if l[4] == 0 and r.randf() < 0.75:
+			continue
+		_limb(v, n, c, l[0], l[1], l[2], maxf(l[3], 0.012), [3, 4, 6, 9][l[4]], Color(0.66, 0.64, 0.59).darkened(r.randf() * 0.2))
+		if l[4] == 2:
+			boughs.append(l[1])
+	return Shape.surface(v, n, c)
+
 ## The same tree three times: whole, then with the twigs left off, then the boughs, and each time fewer, larger sprays.
 ## Then once more to throw its shadow: fewer sprays still, as the light comes through between their leaves.
 ## Each look is [corners, normals, colours, uv], for `_cut`.
@@ -1251,7 +1273,7 @@ func _hedge_mesh() -> Array:
 				v.append(q)
 				n.append(Vector3(signf(x), 0.8, 0).normalized())
 				c.append(core)
-			for i in [14, 5, 0][look]:
+			for i in [34, 9, 0][look]:
 				_leaf(v, n, c, Vector3(x * 1.04, r.randf_range(0.1, 1.35), r.randf_range(-0.45, 0.45)), Vector3(x, 0.4, 0), [0.17, 0.24, 0.4][look], r, Color(0.36, 0.5, 0.18).darkened(r.randf() * 0.2), 1.0, uv if look != 2 else null)
 		for i in [120, 52, 5][look]:
 			var a := r.randf_range(-0.2, PI + 0.2)

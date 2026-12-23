@@ -39,9 +39,9 @@ const VIEWS := {   # hour, x, z, look at, metres above your eyes
 	"ditches": [14.0, -4.0, 24.0, Vector3(-30, -1.0, 24), 9],
 	"across": [11.0, -34.0, -88.0, Vector3(-39, 0.2, -98), 0],
 	"across2": [11.0, 2.0, -226.0, Vector3(-11, 0.8, -212), 0],
-	"heron": [10.0, -97.0, -376.0, Vector3(-86, 7.5, -372), 0],
-	"bird": [10.0, -88.0, -378.5, Vector3(-84.4, 8.0, -372.6), 1.5],
-	"bound": [10.0, 30.0, -236.0, Vector3(33, 2.2, -239), 0],
+	"heron": [10.0, -97.5, -376.5, Vector3(-86, 7.5, -372), 0],
+	"bird": [10.0, -88.0, -378.5, Vector3(-80, 9.0, -372.6), 0],
+	"bound": [15.0, 30.0, -238.5, Vector3(33, 2.6, -238), 0],
 	"hurdles": [16.0, 37.0, 127.0, Vector3(41, 0.8, 131), 0],
 	"dawn": [6.4, 10.0, -12.0, Vector3(-12, 0.6, -60), 0],
 	"dusk": [18.6, 44.0, 112.0, Vector3(10, 1.0, 170), 0],
@@ -199,6 +199,95 @@ func _waters(land: Node3D) -> void:
 		j.build(land.UPPER[i - 1])
 		check("jam %d holds its pool: lowest crest %.2f, water %.2f" % [i + 1, j.crests().min(), j.FULL], j.crests().min() > j.FULL)
 
+## Can something a metre and a fifth wide, that wades no deeper than its knees and takes no slope steeper than 6 in 10,
+## come to the second jam's pile from anywhere round about? `open` is how many streams run.
+func _horse_ways(open: int) -> Vector2:
+	var land: Node3D = m.land
+	for i in 4:
+		land.set_levels(-0.8 if i < open else -0.2, -0.8 if i < open else -1.12, i)
+	const S := 0.5
+	var box := Rect2(-130, -262, 190, 280)
+	var w := int(box.size.x / S)
+	var h := int(box.size.y / S)
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = CapsuleShape3D.new()
+	q.shape.radius = 0.6
+	q.shape.height = 1.25
+	q.collision_mask = 1
+	var space := m.get_world_3d().direct_space_state
+	var free := func(k: int) -> bool:
+		var x: float = box.position.x + (k % w) * S
+		var z: float = box.position.y + (k / w) * S
+		q.transform = Transform3D(Basis(), Vector3(x, land.height(x, z) + 1.22, z))
+		return land.water_depth(x, z) <= 0.55 and space.intersect_shape(q, 1).is_empty()
+	var goal: Vector2 = Vector2(m.place.sites[1].pile_at.x, m.place.sites[1].pile_at.z)
+	var seen := PackedByteArray()
+	seen.resize(w * h)
+	var todo: Array[int] = []
+	for k in w * h:
+		if (k % w in [0, w - 1] or k / w in [0, h - 1]) and free.call(k):
+			seen[k] = 1
+			todo.append(k)
+	var i := 0
+	while i < todo.size():
+		var k := todo[i]
+		i += 1
+		var at := box.position + Vector2(k % w, k / w) * S
+		if at.distance_to(goal) < 9.0:
+			return at
+		for step: int in [-1, 1, -w, w]:
+			var n := k + step
+			if n < 0 or n >= w * h or absi(n % w - k % w) > 1 or seen[n]:
+				continue
+			var to := box.position + Vector2(n % w, n / w) * S
+			if absf(land.height(to.x, to.y) - land.height(at.x, at.y)) < 0.6 * S and free.call(n):
+				seen[n] = 1
+				todo.append(n)
+	return Vector2.INF
+
+func _second_jam(land: Node3D) -> void:
+	for open: int in [1, 2, 4]:
+		var in_ := _horse_ways(open)
+		check("a horse cannot come to the second jam round the old way, with %d of the jams open %s" % [open, "" if in_ == Vector2.INF else in_], in_ == Vector2.INF)
+	for i in 4:
+		land.set_levels(-0.2, -1.12, i)
+	for f: Array in land.layout.fallen:       # you climb over at the bank, going up the stream
+		var a := Vector2(f[0], f[1]).lerp(Vector2(f[2], f[3]), 0.86)
+		m.pos = Vector3(a.x, land.height(a.x, a.y + 3.0) + 0.05, a.y + 3.0)
+		for i in 300:
+			await physics_frame
+			m.player.step(1.0 / 60.0, Vector3(0, 0, -2.5))
+		check("you can climb over the fallen tree at %s (to %.1f)" % [a.round(), m.pos.z], m.pos.z < a.y - 1.5)
+		var least := INF        # and timber goes under
+		for i in 21:
+			var x: float = land.cx(a.y) - 5.0 + i * 0.5
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, land.fall(a.y) - 0.9, a.y - 4), Vector3(x, land.fall(a.y) - 0.9, a.y + 4), 1)
+			for y in 30:
+				q.from.y = land.fall(a.y) - 0.8 + y * 0.05
+				q.to.y = q.from.y
+				if not m.get_world_3d().direct_space_state.intersect_ray(q).is_empty():
+					least = minf(least, y * 0.05)
+					break
+		check("timber floats under it: %.2f m clear of the running stream" % least, least >= 0.45)
+
+## The meadows by the first jam come back over a day or two, by the tale's own clock.
+func _come_back(land: Node3D) -> void:
+	var t: RefCounted = m.tale
+	check("the parched meadow starts dry", land.eased.parched == 0.0 and land._drains.size() == 3 and land._drains.all(func(d: Array) -> bool: return d[1].mesh == null))
+	m.hour = 12.0
+	t.tell("running", {jam = 0})
+	land._come_back()
+	m.hour = 13.5
+	land._come_back()
+	var far: float = land._drains[0][2] / land._drains[0][0].size()
+	check("an hour and a half after the stream runs, water is some way along the ditches (%.2f)" % far, far > 0.2 and far < 0.9)
+	t.day += 1
+	land._come_back()
+	check("a day later they are full, and the grass is over half way (%.2f, %.2f)" % [land.eased.parched, land.eased.drowned], land._drains.all(func(d: Array) -> bool: return d[2] == d[0].size()) and land.eased.parched > 0.5 and land.eased.parched < 1.0 and land.eased.drowned > 0.5)
+	t.day += 1
+	land._come_back()
+	check("and after two days both meadows are whole", land.eased.parched == 1.0 and land.eased.drowned == 1.0)
+
 func _check() -> void:
 	var land: Node3D = m.land
 	m.set_process(false)
@@ -256,6 +345,8 @@ func _check() -> void:
 			check("the %s at %s has a gate or stile (%d)" % [a.kind, a.points[0], ways_in], ways_in > 0)
 	print("%d gates, %d stiles" % [land.gates.size(), land.stiles.size()])
 	_waters(land)
+	await _second_jam(land)
+	_come_back(land)
 	for i in land.thickets.size():
 		var t: Transform3D = land.thickets[i][1]
 		m.pos = t.origin
