@@ -6,12 +6,10 @@ const Body := preload("res://scripts/body.gd")
 const SKIN := Color(0.62, 0.45, 0.355)
 const LINEN := Color(0.62, 0.575, 0.48)
 const LEATHER := Color(0.3, 0.215, 0.15)
-const PAPER := Color(0.8, 0.74, 0.6)
-const GREY := Color(0.56, 0.53, 0.49)
 const HAIR := [Color(0.3, 0.215, 0.15), Color(0.42, 0.31, 0.19), Color(0.24, 0.185, 0.145), Color(0.45, 0.4, 0.35), Color(0.45, 0.27, 0.15)]
 
 # Bones. Paired ones go left then right. Every bone is moved on its own by _stand().
-enum { HIPS, CHEST, HEAD, THIGH, _R1, SHIN, _R2, FOOT, _R3, ARM, _R4, FORE, _R5, PALM, _R6, FIST, _R7, FLAP_FRONT, FLAP_BACK, COUNT }
+enum { HIPS, CHEST, HEAD, THIGH, _R1, SHIN, _R2, FOOT, _R3, ARM, _R4, FORE, _R5, PALM, _R6, FIST, _R7, COUNT }
 const HIP := Vector3(0.095, 0.87, 0.0)
 const KNEE := Vector3(0.1, 0.475, -0.012)
 const ANKLE := Vector3(0.1, 0.085, 0.012)
@@ -38,13 +36,9 @@ var beat := randf() * 10.0
 var bones: Skeleton3D
 var gait := 0.0            # 0 standing, 1 walking
 var habit := 0             # how the arms are held when idle
-var kind := ""             # "", "woman", "steward" or "old"
-var stoop := 0.0           # how far the back is bent with years
-var pace := 0.33           # how far a foot is flung forward, in metres
 var look := 0.0            # which way the head is turned
 
 static var _face := []     # the head everyone's is made from
-static var _mat: ShaderMaterial
 
 static func at(land_: Node3D, x: float, z: float) -> Node3D:
 	var f: Node3D = load("res://scripts/folk.gd").new()
@@ -55,51 +49,22 @@ static func at(land_: Node3D, x: float, z: float) -> Node3D:
 
 # ---- people ----
 
-## `how` may hold kind = "woman", "steward" or "old". For a woman `coat` is the waistcoat, `breeches` the
-## petticoat and `hat` the felt hat over her coif (a hat of no alpha leaves it off); how.apron colours the apron.
-func person(coat: Color, breeches: Color, hat: Color, tall_ := 1.7, how := {}) -> void:
+func person(coat: Color, breeches: Color, hat: Color, tall_ := 1.7) -> void:
 	tall = tall_
 	scale = Vector3.ONE * tall / 1.7
-	kind = how.get("kind", "")
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash(coat.to_html() + hat.to_html() + kind)
-	var lad := tall < 1.6 and kind == ""
-	var stout := 0.9 if lad else 1.14 if tall < 1.7 and kind == "" else rng.randf_range(0.97, 1.06)
+	rng.seed = hash(coat.to_html() + hat.to_html())
+	var lad := tall < 1.6
+	var stout := 0.9 if lad else 1.14 if tall < 1.7 else rng.randf_range(0.97, 1.06)
 	var coated := not lad and rng.randf() < 0.65      # a full coat, or a jerkin over shirt sleeves
 	habit = [0, 2, 0, 1, 0][roundi(tall * 100.0) % 5]
-	if kind == "woman":
-		habit = 2
-		stout = 0.94
-		pace = 0.2
-		coated = false
-	elif kind == "steward":
-		habit = 0
-		coated = true
-	elif kind == "old":
-		habit = 0
-		stoop = 0.24
-		pace = 0.22
-		speed = 1.25
 	var clay := Body.Clay.new()
 	_legs(clay, breeches, stout, lad)
-	_arms(clay, coat if coated or kind == "woman" else LINEN, coat, stout, coated)
-	if kind == "woman":
-		_gown(clay, coat, breeches, how.get("apron", LINEN.lightened(0.08)))
-	else:
-		_trunk(clay, coat, stout, lad)
+	_arms(clay, coat if coated else LINEN, coat, stout, coated)
+	_trunk(clay, coat, stout, lad)
 	var hair: Color = HAIR[rng.randi() % HAIR.size()]
-	if kind == "old":
-		hair = GREY
 	_head(clay, hair, hat, lad, rng)
-	if kind == "steward":
-		_roll(clay)
-	elif kind == "old":
-		_stick(clay)
 	bones = Body.skeleton(self, clay.mesh(true), COUNT)
-	if _mat == null:
-		_mat = ShaderMaterial.new()
-		_mat.shader = load("res://scripts/folk.gdshader")
-	bones.get_child(0).material_override = _mat
 	_stand(0.0)
 
 func _legs(clay: Body.Clay, breeches: Color, stout: float, lad: bool) -> void:
@@ -112,14 +77,13 @@ func _legs(clay: Body.Clay, breeches: Color, stout: float, lad: bool) -> void:
 	for q in [[0.49, 0.052, 0.056, 0.056, -0.008], [0.43, 0.051, 0.05, 0.062, -0.004], [0.36, 0.055, 0.046, 0.074, 0.0], [0.29, 0.05, 0.043, 0.064, 0.004], [0.2, 0.038, 0.038, 0.045, 0.008], [0.12, 0.033, 0.036, 0.04, 0.01], [0.07, 0.036, 0.042, 0.044, 0.01]]:
 		rows.append([Vector3(0.1, q[0], q[4]), Vector3(q[1], q[2], q[3]) * g, hose, SHIN, FOOT, smoothstep(0.13, 0.08, q[0])])
 	clay.tube(rows, 9, Vector3.FORWARD, 1, Callable(), 2.0, 0)
-	# Breeches, full in the thigh and tied below the knee. Under a petticoat none are seen.
+	# Breeches, full in the thigh and tied below the knee.
 	rows = []
 	for q in [[0.93, 0.08, 0.088, 0.1, 0.0, 0.085], [0.84, 0.084, 0.094, 0.104, 0.0, 0.09], [0.73, 0.084, 0.092, 0.094, 0.0, 0.098], [0.6, 0.08, 0.088, 0.084, -0.004, 0.103], [0.5, 0.075, 0.084, 0.078, -0.012, 0.102], [0.445, 0.07, 0.07, 0.074, -0.008, 0.1], [0.425, 0.054, 0.056, 0.063, -0.005, 0.1]]:
 		rows.append([Vector3(q[5], q[0], q[4]), Vector3(q[1], q[2], q[3]) * g, breeches, THIGH, SHIN, smoothstep(0.53, 0.43, q[0])])
 	var sag := func(a: float, t: float) -> float: return 1.0 + 0.045 * sin(a * 4.0 + t * 7.0) * t
-	if kind != "woman":
-		clay.tube(rows, 10, Vector3.FORWARD, 1, sag, 2.0, 0)
-		clay.tube([[Vector3(0.1, 0.434, -0.006), Vector3(0.057, 0.061, 0.067) * g, breeches.darkened(0.3), SHIN], [Vector3(0.1, 0.412, -0.005), Vector3(0.0545, 0.056, 0.0655) * g, breeches.darkened(0.3), SHIN]], 9, Vector3.FORWARD, 1, Callable(), 2.0, 0)
+	clay.tube(rows, 10, Vector3.FORWARD, 1, sag, 2.0, 0)
+	clay.tube([[Vector3(0.1, 0.434, -0.006), Vector3(0.057, 0.061, 0.067) * g, breeches.darkened(0.3), SHIN], [Vector3(0.1, 0.412, -0.005), Vector3(0.0545, 0.056, 0.0655) * g, breeches.darkened(0.3), SHIN]], 9, Vector3.FORWARD, 1, Callable(), 2.0, 0)
 	# Shoes, with a heel, a tongue and a buckle.
 	rows = []
 	for q in [[0.066, 0.05, 0.02, 0.028], [0.058, 0.052, 0.032, 0.042], [0.01, 0.052, 0.036, 0.05], [-0.05, 0.043, 0.045, 0.042], [-0.1, 0.034, 0.05, 0.033], [-0.15, 0.028, 0.043, 0.026], [-0.178, 0.022, 0.025, 0.018]]:
@@ -171,7 +135,7 @@ func _arms(clay: Body.Clay, sleeve: Color, coat: Color, stout: float, coated: bo
 
 func _trunk(clay: Body.Clay, coat: Color, stout: float, lad: bool) -> void:
 	var from := clay.v.size()
-	var hem := 0.7 if lad else 0.46 if kind == "steward" else 0.56
+	var hem := 0.7 if lad else 0.56
 	var rows := []
 	# [height, half width, front, back, middle]: skirts, hips, waist, chest, shoulders, neck
 	for q in [[hem, 0.226, 0.178, 0.192, 0.0], [lerpf(hem, 0.92, 0.5), 0.213, 0.158, 0.174, 0.0], [0.92, 0.189, 0.13, 0.146, 0.0], [1.03, 0.15, 0.108, 0.106, 0.0], [1.13, 0.164, 0.122, 0.108, 0.0], [1.24, 0.178, 0.128, 0.116, 0.004], [1.33, 0.182, 0.11, 0.116, 0.008],
@@ -186,7 +150,10 @@ func _trunk(clay: Body.Clay, coat: Color, stout: float, lad: bool) -> void:
 	clay.tube(rows, 22, Vector3.FORWARD, 1, skirt, 2.35, 0)
 	# The lining, so the hem has an inside.
 	clay.tube([[Vector3(0, hem, 0), Vector3(0.226, 0.178, 0.192) * stout * 0.985, coat.darkened(0.45), HIPS], [Vector3(0, hem + 0.12, 0), Vector3(0.13, 0.08, 0.1), coat.darkened(0.5), HIPS]], 22, Vector3.FORWARD, 1, Callable(), 2.35, 2)
-	_hang(clay, from, hem)
+	clay.bind(from, func(p: Vector3) -> Array:      # skirts go partly with the legs
+		if p.y > 0.93:
+			return [HIPS, CHEST, smoothstep(0.96, 1.2, p.y)]
+		return [HIPS, THIGH + (1 if p.x > 0.0 else 0), smoothstep(0.94, 0.68, p.y) * 0.85 * smoothstep(0.0, 0.08, absf(p.x))])
 	clay.paint(from, func(p: Vector3, c: Color) -> Color:
 		return c.darkened(0.16 * smoothstep(0.75, 0.55, p.y) + 0.1 * clampf(sin(p.y * 41.0 + p.x * 23.0) * sin(p.x * 37.0 - p.y * 11.0), 0.0, 1.0)))
 	# Front edge, buttons, belt and buckle.
@@ -204,11 +171,10 @@ func _trunk(clay: Body.Clay, coat: Color, stout: float, lad: bool) -> void:
 		for x in [-0.012, 0.0, 0.016]:
 			strip.append(Vector3(x, y, front.call(y) - (0.0095 if x < 0.01 else 0.002)))
 	var placket := clay.sheet(strip, 3, coat.darkened(0.3), 0, true)
-	var steward := kind == "steward"
-	for i in (11 if steward else 6):
-		var y := (0.74 + i * 0.053) if steward else (1.09 + i * 0.053)
-		clay.ball(Vector3(0.0, y, front.call(y) - 0.0105), Vector3(0.0085, 0.0085, 0.006), Color(0.7, 0.6, 0.38) if steward else Color(0.52, 0.45, 0.32), 5, 3)
-	_hang(clay, placket, hem)        # the lower buttons go with the skirts
+	for i in 6:
+		var y := 1.09 + i * 0.053
+		clay.ball(Vector3(0.0, y, front.call(y) - 0.0105), Vector3(0.0085, 0.0085, 0.006), Color(0.52, 0.45, 0.32), 5, 3)
+	clay.bind(placket, func(p: Vector3) -> Array: return [HIPS, CHEST, smoothstep(0.96, 1.2, p.y)])
 	var w: Vector3 = rows[3][1]
 	clay.tube([[Vector3(0, 1.008, 0), w * 1.045, LEATHER, HIPS, CHEST, 0.12], [Vector3(0, 1.012, 0), w * 1.07, LEATHER, HIPS, CHEST, 0.12], [Vector3(0, 1.046, 0), w * 1.065, LEATHER, HIPS, CHEST, 0.25], [Vector3(0, 1.05, 0), w * 1.03, LEATHER, HIPS, CHEST, 0.25]], 20, Vector3.FORWARD, 1, Callable(), 2.35, 0)
 	clay.block(Vector3(0.0, 1.029, -w.y * 1.07 - 0.002), Vector3(0.04, 0.036, 0.008), Color(0.58, 0.5, 0.33), HIPS)
@@ -222,130 +188,6 @@ func _trunk(clay: Body.Clay, coat: Color, stout: float, lad: bool) -> void:
 		collar.append(Vector3(0, 1.462 - point_ * 0.012, 0.014) + d * Vector3(0.082, 0, 0.082))
 		collar.append(Vector3(0, 1.418 - point_ * 0.042, 0.01) + d * Vector3(0.115, 0, 0.09 + point_ * 0.012))
 	clay.sheet(collar, 3, LINEN.lightened(0.06), CHEST, true)
-	if kind == "steward":       # a cravat: two falls of white linen from the knot at the throat
-		var fall := PackedVector3Array()
-		for q in [[1.445, 0.022], [1.4, 0.034], [1.34, 0.046], [1.28, 0.052]]:
-			for x in [-1.0, -0.15, 0.15, 1.0]:
-				fall.append(Vector3(x * q[1], q[0] - (0.014 if absf(x) < 0.5 else 0.0), front.call(q[0]) - 0.03 - 0.004 * absf(x)))
-		clay.sheet(fall, 4, Color(0.82, 0.8, 0.74), CHEST, true)
-		clay.ball(Vector3(0, 1.448, front.call(1.43) - 0.026), Vector3(0.022, 0.016, 0.014), Color(0.82, 0.8, 0.74), 7, 5, CHEST)
-
-## Everything below the belt hangs from the hips and is swung out by whichever leg is forward or back,
-## all of a piece round the hem, so that it never creases down the middle. The rest goes with the back.
-func _hang(clay: Body.Clay, from: int, hem: float) -> void:
-	for i in range(from, clay.v.size()):
-		var p := clay.v[i]
-		var w := [HIPS, CHEST, FLAP_FRONT, FLAP_BACK]
-		var share := [0.0, 0.0, 0.0, 0.0]
-		if p.y > 0.95:
-			share[1] = smoothstep(0.96, 1.2, p.y)
-			share[0] = 1.0 - share[1]
-		else:
-			var down := smoothstep(0.95, lerpf(0.93, hem, 0.45), p.y)
-			var fore := smoothstep(0.11, -0.09, p.z)
-			share[2] = down * fore
-			share[3] = down * (1.0 - fore)
-			share[0] = 1.0 - down
-		for k in 4:
-			clay.bone[i * 4 + k] = w[k]
-			clay.weight[i * 4 + k] = share[k]
-
-## A woman of the 1670s: petticoat to the ankle, short fitted waistcoat, big apron, neck cloth.
-func _gown(clay: Body.Clay, bodice: Color, petticoat: Color, apron: Color) -> void:
-	var from := clay.v.size()
-	# [height, half width, front, back, middle]
-	var rows := []
-	for q in [[0.085, 0.27, 0.23, 0.25, 0.0], [0.25, 0.248, 0.205, 0.228, 0.0], [0.5, 0.222, 0.172, 0.2, 0.0], [0.75, 0.2, 0.142, 0.178, 0.0], [0.93, 0.17, 0.116, 0.15, 0.0], [1.04, 0.122, 0.09, 0.098, 0.0]]:
-		rows.append([Vector3(0, q[0], q[4]), Vector3(q[1], q[2], q[3]), petticoat, HIPS])
-	var folds := func(a: float, t: float) -> float: return 1.0 + 0.07 * smoothstep(1.0, 0.2, t) * sin(a * 11.0 + 0.6 * sin(a * 3.0))
-	clay.tube(rows, 44, Vector3.FORWARD, 2, folds, 2.2, 0)
-	clay.paint(from, func(p: Vector3, c: Color) -> Color: return c.darkened(0.14 * smoothstep(0.4, 0.1, p.y)))
-	clay.tube([[Vector3(0, 0.09, 0), Vector3(0.265, 0.225, 0.245), petticoat.darkened(0.5), HIPS], [Vector3(0, 0.22, 0), Vector3(0.12, 0.08, 0.1), petticoat.darkened(0.55), HIPS]], 22, Vector3.FORWARD, 1, Callable(), 2.2, 2)
-	# The apron lies over the front of it, gathered at the waist.
-	var pts := PackedVector3Array()
-	for i in 10:
-		var y := lerpf(1.04, 0.24, i / 9.0)
-		var at := _half(rows, y)
-		for k in 13:
-			var u := k / 6.0 - 1.0
-			var a := PI * 0.5 + u * lerpf(0.85, 1.12, i / 9.0)
-			var c := signf(cos(a)) * pow(absf(cos(a)), 2.0 / 2.2)
-			var sn := pow(sin(a), 2.0 / 2.2)
-			var pleat := 1.085 + 0.025 * sin(k * 2.4) * smoothstep(0.0, 0.5, i / 9.0)
-			pts.append(Vector3(c * at.x * pleat, y, -sn * at.y * pleat - 0.006))
-	var cloth := clay.sheet(pts, 13, apron, HIPS, true)
-	clay.paint(cloth, func(p: Vector3, c: Color) -> Color: return c.darkened(0.07 * clampf(sin(p.x * 55.0 + sin(p.y * 9.0)), 0.0, 1.0) + 0.12 * smoothstep(0.45, 0.24, p.y)))
-	_hang(clay, from, 0.09)
-	# The waistcoat, with its short skirts over the hips.
-	var up := clay.v.size()
-	rows = []
-	for q in [[0.93, 0.182, 0.128, 0.16, 0.0], [1.05, 0.13, 0.097, 0.104, 0.0], [1.14, 0.142, 0.11, 0.096, 0.0], [1.235, 0.162, 0.136, 0.104, 0.002], [1.32, 0.168, 0.112, 0.106, 0.006],
-			[1.385, 0.155, 0.08, 0.09, 0.012], [1.43, 0.1, 0.06, 0.07, 0.014], [1.455, 0.056, 0.048, 0.052, 0.014]]:
-		rows.append([Vector3(0, q[0], q[4]), Vector3(q[1], q[2], q[3]), bodice, HIPS])
-	clay.tube(rows, 24, Vector3.FORWARD, 1, Callable(), 2.3, 0)
-	clay.tube([[Vector3(0, 1.035, 0), Vector3(0.138, 0.105, 0.112), apron.darkened(0.12), HIPS], [Vector3(0, 1.065, 0), Vector3(0.136, 0.103, 0.11), apron.darkened(0.12), HIPS]], 20, Vector3.FORWARD, 1, Callable(), 2.3, 0)
-	_hang(clay, up, 0.93)
-	# A neck cloth folded to a point before and behind.
-	var cloth_ := PackedVector3Array()
-	for i in 33:
-		var a := TAU * i / 32.0
-		var d := Vector3(sin(a), 0, -cos(a))
-		var peak := pow(maxf(0.0, cos(a)), 6.0) + 0.8 * pow(maxf(0.0, -cos(a)), 6.0)
-		cloth_.append(Vector3(0, 1.488, 0.014) + d * Vector3(0.056, 0, 0.055))
-		cloth_.append(Vector3(0, 1.448 - peak * 0.03, 0.012) + d * Vector3(0.112, 0, 0.098 + peak * 0.018))
-		cloth_.append(Vector3(0, 1.385 - peak * 0.115, 0.01) + d * Vector3(0.176 - peak * 0.05, 0, 0.114 + peak * 0.036))
-	clay.sheet(cloth_, 3, LINEN.lightened(0.14), CHEST, true)
-
-## Half width and front of the petticoat at this height.
-static func _half(rows: Array, y: float) -> Vector2:
-	for i in rows.size() - 1:
-		var lo: Array = rows[i]
-		var hi: Array = rows[i + 1]
-		if y <= hi[0].y:
-			var t := clampf((y - lo[0].y) / (hi[0].y - lo[0].y), 0.0, 1.0)
-			return Vector2(lerpf(lo[1].x, hi[1].x, t), lerpf(lo[1].y, hi[1].y, t))
-	return Vector2(rows[-1][1].x, rows[-1][1].y)
-
-## A linen coif: close over the crown, round the ears and tied under the chin, with a little hair at the brow.
-func _coif(clay: Body.Clay, low: Vector3, hair: Color) -> void:
-	var linen := Color(0.84, 0.81, 0.72)
-	var pts := PackedVector3Array()
-	var across := 21
-	for i in 9:
-		var t := i / 8.0
-		for k in across:
-			var u := 2.0 * k / (across - 1) - 1.0
-			var open := lerpf(2.75, 2.3, sin(t * PI * 0.62))       # how far round towards the face it comes
-			var a := PI + u * open
-			var d := Vector3(sin(a), 0, -cos(a))
-			var el := lerpf(PI * 0.49, -0.25, t)
-			var y := 0.118 + sin(el) * (0.095 if el > 0.0 else 0.2)
-			var r := maxf(cos(el), 0.02)
-			var puff := 1.0 + 0.05 * exp(-pow((t - 0.45) * 4.0, 2.0)) * maxf(0.0, -d.z * -1.0)
-			pts.append(low + Vector3(d.x * 0.085 * r * puff, y, 0.014 + d.z * 0.104 * r * puff))
-	var from := clay.sheet(pts, across, linen, HEAD, true)
-	for i in range(from, clay.v.size()):
-		if (i - from) % across in [0, across - 1]:
-			clay.c[i] = linen.darkened(0.18)
-	for s in [-1.0, 1.0]:
-		clay.tube([[low + Vector3(s * 0.052, 0.172, -0.066), Vector3(0.016, 0.008, 0.008), hair, HEAD], [low + Vector3(s * 0.069, 0.13, -0.052), Vector3(0.01, 0.01, 0.01), hair, HEAD], [low + Vector3(s * 0.072, 0.085, -0.03), Vector3(0.006, 0.006, 0.006), hair, HEAD]], 6, Vector3.FORWARD, 2)
-		clay.tube([[low + Vector3(s * 0.072, 0.07, 0.004), Vector3(0.005, 0.004, 0.004), linen.darkened(0.1), HEAD], [low + Vector3(s * 0.04, 0.008, -0.03), Vector3(0.004, 0.004, 0.004), linen.darkened(0.1), HEAD], [low + Vector3(0, -0.01, -0.062), Vector3(0.006, 0.006, 0.006), linen, HEAD]], 5, Vector3.UP, 2)
-
-## A roll of paper in the right hand, tied with tape.
-func _roll(clay: Body.Clay) -> void:
-	var mid := KNUCKLE + Vector3(-0.012, -0.012, -0.012)
-	for q in [[-0.14, 0.15, 0.022, PAPER], [-0.012, 0.012, 0.0235, Color(0.5, 0.12, 0.1)]]:
-		clay.tube([[mid + Vector3(0, 0, q[0]), Vector3.ONE * q[2], q[3], PALM + 1], [mid + Vector3(0, 0, q[1]), Vector3.ONE * q[2], q[3], PALM + 1]], 10, Vector3.UP, 1, Callable(), 2.0, 3)
-	clay.ball(mid + Vector3(0, 0, -0.141), Vector3(0.012, 0.012, 0.004), PAPER.darkened(0.45), 8, 4, PALM + 1)
-
-## A thumb stick, from the right hand to the ground.
-func _stick(clay: Body.Clay) -> void:
-	var top := KNUCKLE + Vector3(-0.006, 0.09, -0.02)
-	var wood := Color(0.43, 0.31, 0.19)
-	clay.tube([[top, Vector3.ONE * 0.016, wood.lightened(0.2), PALM + 1], [top + Vector3(0.004, -0.2, -0.01), Vector3.ONE * 0.015, wood, PALM + 1], [top + Vector3(0.012, -0.5, -0.05), Vector3.ONE * 0.014, wood.darkened(0.1), PALM + 1],
-		[top + Vector3(0.016, -0.83, -0.08), Vector3.ONE * 0.012, wood.darkened(0.2), PALM + 1]], 7, Vector3.FORWARD, 2)
-	for s in [-1.0, 1.0]:
-		clay.tube([[top, Vector3.ONE * 0.012, wood, PALM + 1], [top + Vector3(0, 0.05, s * 0.03), Vector3.ONE * 0.009, wood.lightened(0.15), PALM + 1]], 6, Vector3.RIGHT)
 
 ## One head, wrapped over lumps for skull, brow, cheeks, nose, lips and jaw. Chin at nought, facing -z.
 static func _skull() -> Body.Lump:
@@ -388,11 +230,10 @@ static func _heads() -> Array:
 func _head(clay: Body.Clay, hair: Color, hat: Color, lad: bool, rng: RandomNumberGenerator) -> void:
 	var from := clay.v.size()
 	var low := Vector3(0, 1.487, 0.0)           # the chin
-	var she := kind == "woman"
-	var jaw := rng.randf_range(0.93, 1.1) * (0.92 if lad else 0.86 if she else 1.0)
-	var nose := rng.randf_range(0.7, 1.35) * (0.65 if lad else 0.7 if she else 1.0)
+	var jaw := rng.randf_range(0.93, 1.1) * (0.92 if lad else 1.0)
+	var nose := rng.randf_range(0.7, 1.35) * (0.65 if lad else 1.0)
 	var long := rng.randf_range(0.97, 1.04) * (0.95 if lad else 1.0)
-	var brow := 0.35 if lad or she else 1.0
+	var brow := 0.35 if lad else 1.0
 	var fit := func(p: Vector3) -> Vector3:
 		p.x *= lerpf(jaw, 1.0, smoothstep(0.03, 0.1, p.y))
 		var bridge := smoothstep(0.02, 0.006, absf(p.x)) * smoothstep(0.068, 0.078, p.y) * smoothstep(0.122, 0.09, p.y) * smoothstep(-0.075, -0.09, p.z)
@@ -411,10 +252,8 @@ func _head(clay: Body.Clay, hair: Color, hat: Color, lad: bool, rng: RandomNumbe
 			c = c.lerp(Color(0.6, 0.35, 0.29), 0.6 * smoothstep(0.012, 0.004, absf(p.y - 0.0455)) * smoothstep(0.026, 0.014, x))
 			c = c.lerp(Color(0.43, 0.29, 0.23), 0.5 * smoothstep(0.022, 0.01, Vector2(x - 0.031, (p.y - 0.111) * 1.6).length()))
 			c = c.lerp(hair.darkened(0.15), 0.8 * smoothstep(0.0062, 0.002, absf(p.y - 0.1285 + (x - 0.02) * 0.05)) * smoothstep(0.006, 0.013, x) * smoothstep(0.05, 0.042, x))
-		if she:
-			c = c.lerp(Color(0.63, 0.33, 0.29), 0.3 * smoothstep(0.012, 0.004, absf(p.y - 0.046)) * smoothstep(0.024, 0.012, x) * float(p.z < -0.06))
-		if not lad and not she and p.y < 0.07 and p.z < 0.03:      # a day or two of beard; an old man lets it be
-			c = c.lerp(hair.lerp(SKIN, 0.35), (0.8 if kind == "old" else 0.42) * smoothstep(0.072, 0.05, p.y) * (0.5 if x < 0.012 and p.y > 0.055 else 1.0))
+		if not lad and p.y < 0.07 and p.z < 0.03:      # a day or two of beard
+			c = c.lerp(hair.lerp(SKIN, 0.35), 0.42 * smoothstep(0.072, 0.05, p.y) * (0.5 if x < 0.012 and p.y > 0.055 else 1.0))
 		clay.point(fit.call(p), c, HEAD)
 		var k := i % AROUND
 		if i >= AROUND:
@@ -429,17 +268,8 @@ func _head(clay: Body.Clay, hair: Color, hat: Color, lad: bool, rng: RandomNumbe
 		var e: Vector3 = fit.call(Vector3(s * 0.0305, 0.108, -0.0796))
 		_eye(clay, e, s, hair)
 		clay.ball(low + Vector3(s * 0.0745 * lerpf(jaw, 1.0, 0.8), 0.098, 0.008), Vector3(0.0085, 0.03, 0.017), SKIN.lerp(cheek, 0.4), 7, 5, HEAD, Basis(Vector3.UP, s * 0.35) * Basis(Vector3.RIGHT, 0.2))
-	for i in range(from, clay.v.size()):        # skin, for the light it keeps
-		clay.c[i].a = 0.0
-	if she:
-		_coif(clay, low, hair)
-		if hat.a > 0.0:
-			_hat(clay, low + Vector3(0, 0.168 * long, 0.012), hat, false, rng)
-	else:
-		_hair(clay, low, hair, lad, long, rng)
-		_hat(clay, low + Vector3(0, 0.152 * long, 0.004), hat, lad, rng)
-	if kind == "old":      # a short grey beard round the jaw
-		clay.tube([[low + Vector3(-0.058 * jaw, 0.048, -0.022), Vector3.ONE * 0.006, hair, HEAD], [low + Vector3(-0.04 * jaw, 0.016, -0.058), Vector3(0.014, 0.016, 0.014), hair, HEAD], [low + Vector3(0, -0.002, -0.07), Vector3(0.022, 0.022, 0.016), hair.lightened(0.06), HEAD], [low + Vector3(0.04 * jaw, 0.016, -0.058), Vector3(0.014, 0.016, 0.014), hair, HEAD], [low + Vector3(0.058 * jaw, 0.048, -0.022), Vector3.ONE * 0.006, hair, HEAD]], 8, Vector3.FORWARD, 3)
+	_hair(clay, low, hair, lad, long, rng)
+	_hat(clay, low + Vector3(0, 0.152 * long, 0.004), hat, lad, rng)
 	var big := 1.09 if lad else 1.0
 	for i in range(from, clay.v.size()):
 		clay.v[i] = low + (clay.v[i] - low) * big
@@ -490,7 +320,7 @@ func _hat(clay: Body.Clay, p: Vector3, hat: Color, lad: bool, rng: RandomNumberG
 		clay.tube([[p + Vector3(0, -0.004, 0.014), Vector3(0.082, 0.1, 0.102), hat.darkened(0.12), HEAD], [p + Vector3(0, 0.012, 0.014), Vector3(0.0875, 0.106, 0.108), hat.darkened(0.12), HEAD], [p + Vector3(0, 0.028, 0.014), Vector3(0.084, 0.101, 0.104), hat.darkened(0.05), HEAD], [p + Vector3(0, 0.06, 0.018), Vector3(0.074, 0.084, 0.09), hat, HEAD], [p + Vector3(0.004, 0.085, 0.024), Vector3(0.04, 0.045, 0.05), hat, HEAD], [p + Vector3(0.004, 0.092, 0.026), Vector3(0.008, 0.008, 0.008), hat, HEAD]], 14, Vector3.FORWARD, 1,
 			func(a: float, _t: float) -> float: return 1.0 + 0.012 * sin(a * 7.0))
 		return
-	var wide := 0.15 if lad else 0.178 if kind in ["steward", "old"] else 0.15 if kind == "woman" else 0.163
+	var wide := 0.163 if not lad else 0.15
 	var crown := [[0.0, 0.0, 0.0, 0.88], [0.0, 1.0, 1.0, 0.97], [0.006, 1.0, 1.0, 1.0], [0.007, 0.0, 0.0, 1.0], [0.045, 0.0, 0.0, 0.965], [0.085, 0.0, 0.0, 0.9], [0.105, 0.0, 0.0, 0.76], [0.1, 0.0, 0.0, 0.35], [0.099, 0.0, 0.0, 0.05]]
 	var rows := []
 	for q in crown:
@@ -698,7 +528,7 @@ func _stand(dt: float) -> void:
 	hips.origin += Vector3(shift, rise, -0.05 * thrust)
 	bones.set_bone_pose(HIPS, hips)
 	var breath := sin(beat * 1.5)
-	var lean := 0.05 * g + 0.2 * working + 0.14 * thrust + 0.012 * breath + stoop
+	var lean := 0.05 * g + 0.2 * working + 0.14 * thrust + 0.012 * breath
 	var chest := hips * Body.about(Vector3(0, 1.0, 0.01), Basis(Vector3.UP, -twist * 1.9 - 0.32 * (1.0 if rod else 0.0)) * Basis(Vector3.BACK, -roll * 1.5) * Basis(Vector3.RIGHT, -lean))
 	var swell := Vector3(1.0 + 0.008 * breath, 1.0 + 0.004 * breath, 1.0 + 0.016 * breath)
 	bones.set_bone_pose(CHEST, chest * Transform3D(Basis.from_scale(swell), Vector3(0, 1.25, 0) * (Vector3.ONE - swell)))
@@ -713,16 +543,14 @@ func _stand(dt: float) -> void:
 			nod = clampf((1.58 - to.y) * 0.35, -0.2, 0.25)
 	look = lerpf(look, want, 1.0 - exp(-dt * 3.0))
 	bones.set_bone_pose(HEAD, chest * Body.about(NECK, Basis(Vector3.UP, look + 0.32 * (1.0 if rod else 0.0)) * Basis(Vector3.RIGHT, lean * 0.8 - nod)))
-	var thigh := [0.0, 0.0]
 	for i in 2:
 		var side := Vector3(-1.0 if i == 0 else 1.0, 1, 1)
 		# Leg: the foot is placed first and the knee follows.
 		var hip := hips * (HIP * side)
-		var foot := _step(round_ + i * 0.5, pace / scale.y, 0.07, 0.6) * g
+		var foot := _step(round_ + i * 0.5, 0.33 / scale.y, 0.07, 0.6) * g
 		var ankle := ANKLE * side + Vector3(side.x * (0.03 + 0.03 * working) * still, foot.y, foot.x + (side.x * 0.035 - 0.2 * side.x * working) * still)
 		var pole := Vector3(side.x * 0.22, 0, -1)
 		var knee := Body.elbow(hip, ankle, HIP.distance_to(KNEE), KNEE.distance_to(ANKLE), pole)
-		thigh[i] = atan2(hip.z - knee.z, hip.y - knee.y)
 		_limb(THIGH + i, HIP * side, KNEE * side, hip, knee, Vector3.FORWARD, pole)
 		_limb(SHIN + i, KNEE * side, ANKLE * side, knee, ankle, Vector3.FORWARD, pole)
 		var tread := Basis(Vector3.UP, -side.x * 0.17) * Basis(Vector3.RIGHT, foot.z)
@@ -764,10 +592,6 @@ func _stand(dt: float) -> void:
 		if not rod:
 			bones.set_bone_pose(PALM + i, fore)
 			bones.set_bone_pose(FIST + i, fore * Body.about(KNUCKLE * side, Basis(Vector3.BACK, -side.x * (0.25 if habit != 2 or g > 0.5 else 0.9))))
-	# The skirts of a coat or petticoat: the front goes with the leg that is forward, the back with the other.
-	var hinge := Vector3(0, 0.93, 0)
-	bones.set_bone_pose(FLAP_FRONT, hips * Body.about(hinge, Basis(Vector3.RIGHT, maxf(maxf(thigh[0], thigh[1]), 0.0) * 0.9)))
-	bones.set_bone_pose(FLAP_BACK, hips * Body.about(hinge, Basis(Vector3.RIGHT, minf(minf(thigh[0], thigh[1]), 0.0) * 0.75)))
 
 func _amble(_dt: float) -> void:
 	if bones == null:
