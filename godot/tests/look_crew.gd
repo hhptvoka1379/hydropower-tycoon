@@ -71,15 +71,18 @@ func _go() -> void:
 	for i in [1, 2, 3]:
 		var s: Node3D = place.sites[i]
 		s.dress()
+		crew._untie()
+		place.bram.say("")
 		var to: Vector2 = crew._stand_at(i)
 		crew._put(place.horse, to)
 		crew._put(place.bram, to + Vector2(1.4, -1.3))
 		crew._arrived(i)
 		for k in 2:
+			crew._down_tools(k)
 			crew.lads[k].yard = i
 			crew._put(place.lads[k], crew._clear(i, k))
 			place.lads[k].wade = false
-		stand(to.x + 6.0, to.y + 11.0, Vector3(to.x - 2.0, s.up + 1.0, to.y))
+		stand(to.x + (1.0 if i == 1 else 6.0), to.y + (8.0 if i == 1 else 11.0), Vector3(to.x + (2.0 if i == 1 else -2.0), s.up + 1.0, to.y))
 		await wait(2.0)
 		if i == 1:
 			for p: Dictionary in s.jam.logs:
