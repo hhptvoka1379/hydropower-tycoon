@@ -12,7 +12,7 @@ index 14bfb31..0f4eec3 100644
  	return false
  
 diff --git a/godot/scripts/main.gd b/godot/scripts/main.gd
-index 2dafa10..4b2683d 100644
+index ffb5689..e0ac065 100644
 --- a/godot/scripts/main.gd
 +++ b/godot/scripts/main.gd
 @@ -48,13 +48,12 @@ var pos: Vector3:
