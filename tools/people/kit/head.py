@@ -1,9 +1,13 @@
-"""Joan's head, from scratch. Local units mm: +x her left, -y front, z up, origin eye level."""
+"""Any head. Local units mm: +x their left, -y front, z up, origin at eye level.
+The mesh is always laid out on the same plan (angle round the skull, height), so paint and shape keys land in the
+same places on everyone; a face becomes its own by what `me.face` adds to the surface and by `warp` at the end."""
 import numpy as np, math
 from mathutils import Vector
 from mathutils.geometry import delaunay_2d_cdt
 from scipy.interpolate import PchipInterpolator, CubicSpline
 from lib import gauss, smoothstep
+from person import me
+FA=me.face; NO=FA["nose"]; EY=FA["eyes"]; MO=FA["mouth"]
 
 TH=[0,20,40,60,90,130,180]
 T={ #z : radius at TH
@@ -37,18 +41,32 @@ for i in range(len(_zf)):
     _G[i]=CubicSpline(_full_th,full,bc_type='periodic')(_thf)
 _G=gaussian_filter1d(_G,3,axis=1,mode='mirror')
 
+def _own(a,z):
+    """what this person's bones do to the table: jaw corners, cheekbones, neck"""
+    k=1+(FA['jaw']-1)*np.exp(-((a-62)/34)**4)*smoothstep(-42,-72,z)*smoothstep(-116,-100,z)
+    n=smoothstep(-98,-128,z)
+    k=k*(1+(me.body['neck']-1)*n)
+    add=FA['cheek']*np.exp(-((a-52)/22)**2-((z+20)/13)**2)
+    if FA['cords']:   # from behind the ear down to the pit of the throat
+        ca=np.interp(z,[-176,-160,-120,-80],[7,17,58,98]); w=np.interp(z,[-176,-120],[6.5,10])
+        add=add+FA['cords']*np.exp(-((a-ca)/w)**2)*smoothstep(-90,-112,z)
+        add=add-FA['cords']*1.0*np.exp(-(a/9)**2)*smoothstep(-158,-174,z)-0.5*FA['cords']*np.exp(-((a-ca-20)/11)**2)*n
+    if FA['apple']: add=add+FA['apple']*np.exp(-(a/12)**2-((z+134)/8)**2)
+    return k,add
 def radius(th,z):
     a=np.clip(np.abs(np.degrees(th)),0,180); zz=np.clip(z,-176,108)+176
     i=np.clip(np.floor(zz).astype(int),0,len(_zf)-2); j=np.clip(np.floor(a).astype(int),0,len(_thf)-2)
     fz=zz-i; fa=a-j
-    return (_G[i,j]*(1-fz)*(1-fa)+_G[i+1,j]*fz*(1-fa)+_G[i,j+1]*(1-fz)*fa+_G[i+1,j+1]*fz*fa)
+    r=(_G[i,j]*(1-fz)*(1-fa)+_G[i+1,j]*fz*(1-fa)+_G[i,j+1]*(1-fz)*fa+_G[i+1,j+1]*fz*fa)
+    k,add=_own(a,zz-176); return r*k+add
 
 # ---- mouth curves
 MX=np.array([-25,-20,-14,-7,-3,0,3,7,14,20,25.],float)
 def zmouth(x):   # line between the lips; her left corner (+x) sits higher
-    return np.interp(x,[-32,-25,-18,-9,0,9,18,25,32],[-74.6,-73.2,-72.1,-71.4,-72.3,-71.3,-71.4,-70.4,-69.6])
-def hup(x): return np.interp(x,[-26,-25,-20,-14,-6,0,6,14,20,25,26],[0,0.15,2.4,4.8,7.0,5.7,7.0,4.8,2.4,0.15,0])
-def hlo(x): return np.interp(x,[-26,-25,-20,-14,-7,0,7,14,20,25,26],[0,0.2,4.0,8.0,10.6,11.0,10.8,8.2,4.2,0.2,0])
+    m=np.interp(x,[-32,-25,-18,-9,0,9,18,25,32],[-74.6,-73.2,-72.1,-71.4,-72.3,-71.3,-71.4,-70.4,-69.6])
+    return m+np.where(np.asarray(x)>0,MO['corners'][0],MO['corners'][1])*np.clip(np.abs(x)/25,0,1.2)**2
+def hup(x): return (0.45+0.55*MO['up'])*np.interp(x,[-26,-25,-20,-14,-6,0,6,14,20,25,26],[0,0.15,2.4,4.8,7.0,5.7,7.0,4.8,2.4,0.15,0])
+def hlo(x): return (0.45+0.55*MO['low'])*np.interp(x,[-26,-25,-20,-14,-7,0,7,14,20,25,26],[0,0.2,4.0,8.0,10.6,11.0,10.8,8.2,4.2,0.2,0])
 
 # ---- eyes
 EYE_C={1:np.array([30.3,-66.8,0.0]),-1:np.array([-30.0,-66.8,-0.4])}
@@ -60,32 +78,41 @@ def lid_z(side,dxo,upper):
     base=ZUP if upper else ZLO
     v=CubicSpline(AX,base,bc_type='natural')(np.clip(dxo,-13.9,13.9))
     if upper and side==1: v=v-0.35*np.clip(1-(dxo/13.9)**2,0,1)
-    return v
+    flat=np.interp(np.clip(dxo,-13.9,13.9),[-13.9,13.9],[-1.3,0.1])
+    v=flat+(v-flat)*(EY['open'][0 if side==1 else 1] if upper else EY['under'])
+    return v-EY['droop']*np.clip((np.clip(dxo,-13.9,13.9)+4)/17.9,0,1)**2
 
 def base_dy(x,z):
     """feature displacement along +y (back); negative = forward"""
     x=np.asarray(x,float); z=np.asarray(z,float)
-    ax=np.abs(x)
+    ax=np.abs(x); x0=x
     d=np.zeros_like(x)
     # eye sockets
     for s in (1,-1):
         cx=EYE_C[s][0]
-        d+=6.8*np.exp(-((np.abs(x-cx-s*1.0)/16.0)**2.6+(np.abs(z-0.5)/13.0)**2.6))
+        d+=FA['deep']*np.exp(-((np.abs(x-cx-s*1.0)/16.0)**2.6+(np.abs(z-0.5)/13.0)**2.6))
+        dx=(x-cx)*s
+        d-=EY['hood']*np.exp(-((dx-4)/12)**2-((z-9.5)/4.0)**2)          # skin that hangs over the lid
+        d-=EY['bags']*np.exp(-((dx-1)/11)**2-((z+12)/3.4)**2)
+        d+=0.6*EY['bags']*np.exp(-((dx-1)/12)**2-((z+17.5)/2.6)**2)
     # brow ridge, arched; left brow a touch higher
-    bz=17.0+4.5*np.sin(np.clip((ax-6)/46,0,1)*math.pi)+np.where(x>0,0.9,0)
-    d-=1.5*gauss((z-bz)/8.0)*smoothstep(3,16,ax)*(1-smoothstep(44,60,ax))
+    bz=17.0+4.5*np.sin(np.clip((ax-6)/46,0,1)*math.pi)+np.where(x>0,0.9+FA['brow_up'][0],FA['brow_up'][1])
+    d-=FA['brow']*gauss((z-bz)/8.0)*smoothstep(3,16,ax)*(1-smoothstep(44,60,ax))
     # nose
     nz=[-58,-54.5,-51,-47,-43,-38.5,-33,-25,-15,-6,2,9,16]
     prot=np.interp(z,nz,[0,0.5,4.5,13.5,19.5,21.5,19,13.5,10,7,3.4,0.8,0])
     wid=np.interp(z,nz,[9,9,9.5,10.2,10.8,10.2,8.6,7.2,6.6,6.2,6.5,7.5,8])
     cx=np.interp(z,nz,[0,0,-0.4,-0.9,-1.0,-0.7,0,1.2,2.2,1.4,0.4,0,0])   # crooked
-    prot=prot*0.83
+    cx=cx*NO['crook']; wid=wid*NO['wide']
+    prot=prot*NO['out']+NO['hump']*gauss((z+13)/9)+NO['tip']*gauss((z+39)/7)
     d-=prot*np.exp(-np.abs((x-cx)/wid)**2.3)
     # wings of nostrils
+    x=x/np.where(z<-30,1+(NO['wide']-1)*np.exp(-(x/26)**4),1)
     for s,az in ((1,-45.0),(-1,-45.8)):
         d-=7.2*np.exp(-(((x-s*11.6+0.6)/5.6)**2+((z-az)/5.2)**2))
         d+=1.7*np.exp(-(((x-s*18.3+0.6)/3.0)**2+((z-az+0.3)/7.0)**2))   # alar groove
         d+=2.6*np.exp(-(((x-s*5.8+0.8)/3.0)**2+((z+50.5)/2.4)**2))     # nostril
+    x=x0
     # philtrum
     band=smoothstep(-68.5,-64,z)*(1-smoothstep(-56,-52,z))
     d+=band*(1.1*gauss(x/2.8)-0.7*(gauss((x-5.4)/2.4)+gauss((x+5.4)/2.4)))
@@ -94,8 +121,10 @@ def base_dy(x,z):
     win=np.sqrt(np.clip(1-(x/27.0)**2,0,1))
     t=(z-zm)/np.maximum(hu,1.5)
     up=np.interp(t,[0,0.12,0.4,0.75,1.0,1.35,1.9],[1.7,-0.7,-3.1,-2.5,-1.4,-0.2,0])
+    up=np.where(up<0,up*MO['up'],up)
     t2=(zm-z)/np.maximum(hl,1.5)
     lo=np.interp(t2,[0,0.12,0.45,0.75,1.0,1.3,1.9],[1.7,-1.4,-4.7,-3.7,-0.8,1.0,0])
+    lo=np.where(lo<0,lo*MO['low'],lo)
     d+=np.where(z>=zm,up,lo)*win
     for s in (1,-1):   # corners tucked
         d+=2.4*np.exp(-(((x-s*26.3)/4.2)**2+((z-zmouth(s*25.0))/3.6)**2))
@@ -108,10 +137,14 @@ def base_dy(x,z):
     fw=smoothstep(-84,-70,z)*(1-smoothstep(-48,-42,z))
     for s in (1,-1):
         u=s*x-fx
-        d+=fw*(0.85*gauss((u-0.5)/2.2)-0.7*gauss((u-5.5)/4.0))
+        d+=FA["folds"]*fw*(0.85*gauss((u-0.5)/2.2)-0.7*gauss((u-5.5)/4.0))
         # cheekbone lift and hollow under it
         d-=1.8*np.exp(-(((x-s*48)/13)**2+((z+20)/9)**2))
-        d+=1.7*np.exp(-(((x-s*43)/13)**2+((z+57)/13)**2))
+        d+=1.7*FA['hollow']*np.exp(-(((x-s*43)/13)**2+((z+57)/13)**2))
+        d-=FA['jowl']*np.exp(-(((x-s*42)/9)**2+((z+90)/9)**2))
+        d-=FA['chin_wide']*np.exp(-(((x-s*13)/8)**2+((z+97)/9)**2))
+    d-=FA['chin']*np.exp(-(x/17)**2-((z+97)/10)**2)
+    d+=0.5*FA['chin']*np.exp(-(x/20)**2-((z+84)/4)**2)
     return d
 
 def zwarp(z):   # shorten nose and lower face
@@ -124,6 +157,28 @@ def surf(th,z):
     y=y+base_dy(x,z)*front
     return np.stack([x,y,zwarp(z+0*x)],-1)
 
+def _wz(z):
+    """lengths of forehead, nose and lower face"""
+    a,b=FA['nose_long']*FA['long'],FA['long']
+    k=[-200,-176,-125,-104,-49,-6,16,60,112,200]
+    v=[0]*len(k); v[5],v[6]=-6,16
+    v[4]=v[5]-43*a; v[3]=v[4]-55*b; low=v[3]+104
+    v[2]=-125+low*0.8; v[1]=-176+low*0.2; v[0]=-200
+    v[7]=16+44*FA['forehead']; v[8]=v[7]+52; v[9]=v[8]+88
+    return PchipInterpolator(k,v)(z)
+def warp(X):
+    """length, width, eyes and mouth to this person's measure. Round each eye it only shifts and scales, so the
+    lids still fit the ball."""
+    X=np.asarray(X,float); x,y,z=X[...,0],X[...,1],X[...,2]
+    front=smoothstep(10,-25,y)
+    mw=(MO['wide']-1)*np.exp(-(x/36)**4-((z+68)/17)**4)*front
+    W=np.stack([x*FA['wide']*(1+mw),y,_wz(z)],-1)
+    W[...,2]-=NO['drop']*np.exp(-(x/11)**4-((z+37)/9)**2)*front
+    for s in (1,-1):
+        c=EYE_C[s]; to=np.array([c[0]*FA['wide']+s*EY['apart'],c[1],c[2]])
+        w=np.exp(-(((x-c[0])/21)**4+((z-c[2])/15)**4))*(y<-20)
+        W=W*(1-w)[...,None]+(to+(X-c)*EY['size'])*w[...,None]
+    return W
 def theta_of(x,z):
     lo,hi=-math.pi/2*0.98, math.pi/2*0.98
     for _ in range(40):
@@ -289,7 +344,7 @@ def build(spacing=1.0):
         if abs(ar)<1e-4: continue
         if ar<0: ids=ids[::-1]
         F.append(ids)
-    X=np.array(X); P=np.array(P)
+    X=np.array(X); P=np.array(P)      # still on the plan: the caller warps
     mouth=dict(upper=[cl]+upper+[cr], lower=[cl]+lower+[cr], eyes=eyerings, cu=cu, cd=cd, bu=bu, bd=bd)
     return X,P,F,tags,mouth
 
@@ -305,6 +360,8 @@ def cavity(X,mouth):
             if len(g)>2: F.append(g)
     return np.array(V),F
 
+def warp_eye(s,V):
+    c=EYE_C[s]; return np.array([c[0]*FA['wide']+s*EY['apart'],c[1],c[2]])+(V-c)*EY['size']
 def eyeball(s,target_local,nseg=16):
     """front cap of an eyeball, turned so the iris looks at target (head-local mm).
     UV is planar in eye space: iris centred at (0.5,0.5), uv span = 24mm"""
@@ -327,41 +384,32 @@ def eyeball(s,target_local,nseg=16):
         a0=1+k*nseg; a1=a0+nseg
         for j in range(nseg):
             F.append([a0+j,a1+j,a1+(j+1)%nseg,a0+(j+1)%nseg])
-    return np.array(V),F,UV
+    return warp_eye(s,np.array(V)),F,UV
 
-def ear(s):
-    n=14
-    V=[];F=[]
-    cen=np.array([s*68.5, 13.0, -17.0])
-    ay=math.radians(13)  # lean back
-    up=np.array([0,math.sin(ay),math.cos(ay)]); back=np.array([0,math.cos(ay),-math.sin(ay)])
-    out=np.array([s*1.0,0,0])
-    def outline(t):
-        c,sn=math.cos(t),math.sin(t)
-        a=15.0*c*(1.0 if c>0 else 0.72)    # back / front
-        h=29.0*sn*(1.0 if sn>0 else 0.95)
-        if sn<-0.4: a*=1-0.35*min(1,(-sn-0.4)/0.6)
-        return a+ (2.0 if sn>0.3 else 0), h
-    # rings: (scale, outward)
-    rings=[(0.28,0.5),(0.52,1.5),(0.70,5.5),(0.87,9.5),(1.0,8.0),(0.93,3.0),(0.62,-4.0)]
-    for k,(sc,o) in enumerate(rings):
-        for j in range(n):
-            a,h=outline(2*math.pi*j/n)
-            flare=(a+15)/30.0  # back stands off the head
-            V.append(cen+back*a*sc+up*h*sc+out*(o+3.5*flare*sc-3.5))
-    for k in range(len(rings)-1):
-        for j in range(n):
-            f=[k*n+j,(k+1)*n+j,(k+1)*n+(j+1)%n,k*n+(j+1)%n]
-            F.append(f if s<0 else f[::-1])
-    V.append(cen+out*0.5); ci=len(V)-1
-    for j in range(n):
-        f=[ci,j,(j+1)%n]
-        F.append(f if s<0 else f[::-1])
-    return np.array(V),F
+def ear_fn(s):
+    """T: 0 hollow of the ear, over the inner ridge and the rolled rim, 1 behind it on the skull. S goes round from the back."""
+    size,out_=FA['ears']['size'],FA['ears']['out']
+    cen=np.array([0,14.0,-17.0]); lean=math.radians(12)
+    up=np.array([0,math.sin(lean),math.cos(lean)]); back=np.array([0,math.cos(lean),-math.sin(lean)]); out=np.array([s*1.0,0,0])
+    def f(S,T):
+        t=S*2*math.pi; c,sn=np.cos(t),np.sin(t)
+        a=np.where(c>0,17.0+2.5*np.maximum(sn,0),11.0)*c; h=np.where(sn>0,30.0,31.0)*sn
+        a=a*(1-0.42*smoothstep(-0.45,-1.0,sn))+3.0*np.maximum(sn,0)
+        rear=smoothstep(-0.55,0.35,c+0.35*np.maximum(sn,0)); lobe=smoothstep(-0.55,-0.9,sn)
+        sc=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.05,0.30,0.50,0.66,0.88,1.0,0.94,0.62])
+        o_b=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.5,1.0,7.5,6.0,9.5,10.5,5.0,-7.0])
+        o_f=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.5,1.0,3.0,5.0,4.0,1.0,-3.0,-9.0])
+        o_l=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.5,1.0,3.0,4.0,4.6,3.4,0.5,-6.0])
+        o=(o_b*rear+o_f*(1-rear))*(1-lobe)+o_l*lobe
+        flare=np.clip((a*sc+12)/29,0,1.2)*8.0*out_*smoothstep(1.0,0.8,T)
+        r=radius(np.full(np.shape(T),math.radians(100.0)),np.full(np.shape(T),-15.0))
+        P=cen+back*(a*sc*size)[...,None]+up*(h*sc*size)[...,None]+out*(r-1.0+(o-1.0)*size+flare)[...,None]
+        return warp(P)
+    return f
 
 def normal(th,z,e=1.6):
     r=radius(th,z); dth=e/np.maximum(r,8)
-    a=surf(th+dth,z)-surf(th-dth,z); b=surf(th,z+e)-surf(th,z-e)
+    a=warp(surf(th+dth,z))-warp(surf(th-dth,z)); b=warp(surf(th,z+e))-warp(surf(th,z-e))
     n=np.cross(a,b); return n/np.maximum(np.linalg.norm(n,axis=-1,keepdims=True),1e-9)
 
 def custom_normals(X,P,F,tags):
@@ -391,3 +439,10 @@ def custom_normals(X,P,F,tags):
             N[i]=(1-k)*N[i]+k*a
     N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
     return N
+
+def mouth_open_delta(X,lower=()):
+    """how far each point drops when the jaw does: everything below the line of the lips, near the front"""
+    xx,yy,zz=X[:,0],X[:,1],X[:,2]; lipz=zwarp(zmouth(np.clip(xx,-26,26)))
+    a=7.5*smoothstep(-116,-96,zz)*smoothstep(48,20,np.abs(xx))*smoothstep(10,-45,yy)
+    low=(zz<lipz-0.02); low[list(lower)]=True
+    a=np.where(low&(zz>-118),a,0); return np.stack([0*a,a*0.25,-a],1)
