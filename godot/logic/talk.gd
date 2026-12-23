@@ -1,7 +1,10 @@
 extends RefCounted
 ## Everything the neighbours say, as plain lines, and the rules for which of it is said. Nothing drawn.
 ## All of it is a trial. Rewrite the words freely; the code only looks at the names on the left.
+## What is said back and forth with the three keys is in words.gd; the rules for it are at the end here.
 ## who: edgar (the steward), thomas (dry meadow), perry (bogged meadow), joan (the miller), bram, pike.
+
+const Words := preload("res://logic/words.gd")
 
 # ---- the first gathering: [who, words, seconds of quiet after] ----
 
@@ -283,7 +286,7 @@ static func times_word(n: int) -> String:
 static func number_word(n: int) -> String:
 	return ["none", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"][n] if n < 13 else str(n)
 
-## The last gathering, from what really happened: [who, words] in turn. `facts`: {satchel: bool}
+## The last gathering, from what really happened: [who, words] in turn. `facts`: {satchel: bool, name: -1 to 1, tongue: bool}
 func closing(tale: RefCounted, facts := {}) -> Array:
 	var floods: int = tale.times("flood")
 	var his: int = tale.times("flood", {jam = 0})      # over Thomas's own grass
@@ -301,8 +304,202 @@ func closing(tale: RefCounted, facts := {}) -> Array:
 	out.append(["bram", CLOSE.path if tale.has("helped", {who = "bram"}) else CLOSE.no_path])
 	out.append(["bram", CLOSE.clean if lost == 0 else CLOSE.lost % number_word(lost)])
 	out.append(["pike", CLOSE.satchel if facts.get("satchel", false) else CLOSE.no_satchel])
-	var grumble := floods >= 2 or lost >= 3
+	var name: int = facts.get("name", 0)
+	for who: String in ended:
+		if Words.CLOSE_WITH[ended[who]].has(who):
+			out.append([who, Words.CLOSE_WITH[ended[who]][who]])
+	if name != 0 or facts.get("tongue", false):
+		out.append_array(Words.CLOSE_NAME["ill" if name < 0 else "tongue" if facts.get("tongue", false) else "well"])
+	var grumble := floods >= 2 or lost >= 3 or name < 0
 	out.append(["edgar", CLOSE.grumble if grumble else CLOSE.good])
 	out.append(["edgar", CLOSE.grumble_end if grumble else CLOSE.good_end])
 	out.append(["joan", CLOSE.last])
 	return out
+
+# ---- talk you steer ----
+
+const OVER := ["ferryman", "foreman"]      # over the hill, where you do not stay for days on end
+const SOON := 0.25           # so with them the next step is only this much of a day off
+
+var open := {}               # what lies between you and somebody now: {who, what: step, ask or over, ex, i, last}
+var step := {}               # who -> how many steps of their story have gone by
+var stepped := {}            # who -> when the last one did, in days
+var tones := {}              # who -> {kind, dry, rude}, in their own story only
+var ended := {}              # who -> "well" or "ill"
+var spoken := {}             # who -> the news you have already been over with them
+var topics := {}             # who, topic and tone -> true
+var asked := {}              # who -> true, once they have asked their favour
+var promised := {}           # who -> the day it is due by
+var greeted := {}            # who -> the last day they did
+var owed := {}               # who -> [what they mean to say to you about it]
+
+## The one that goes on from day to day, and over the hill.
+static func of(tale: RefCounted) -> RefCounted:
+	if not tale.kept.has("talk"):
+		tale.kept.talk = new()
+	return tale.kept.talk
+
+## Which topic holds with this person.
+func topic(who: String, tale: RefCounted, facts := {}) -> String:
+	if who in OVER:
+		return "good" if tale.has("finished", {jam = 4}) else "slow"
+	var mood: String = moods(tale, facts)[0]
+	return mood if mood in ["flood", "lying"] else "good" if mood in ["well", "running", "wheel"] else "slow"
+
+func _news(who: String, tale: RefCounted, facts: Dictionary) -> String:
+	return topic(who, tale, facts) + (str(_latest(tale, ["flood"])) if who not in OVER else "")
+
+func _flag(what: String, tale: RefCounted) -> bool:
+	match what:
+		"wheel": return tale.has("finished", {jam = 0})
+		"channels": return tale.has("helped", {who = "thomas"})
+		"great": return tale.has("finished", {jam = 4})
+	return false
+
+func _opening(words: Variant, tale: RefCounted) -> String:
+	if words is String:
+		return words
+	for k: String in words:
+		if _flag(k, tale):
+			return words[k]
+	return words[""]
+
+## You have been hard on them, taking one time with another.
+func sour(who: String) -> bool:
+	var t: Dictionary = tones.get(who, {})
+	return t.get("rude", 0) >= 2 and t.get("rude", 0) > t.get("kind", 0)
+
+## The next step of their own story, or nothing if it is not time for it. `at` is the day, and how much of it is gone.
+func next_step(who: String, tale: RefCounted, at: float) -> Dictionary:
+	if ended.has(who) or not Words.THREADS.has(who):
+		return {}
+	if stepped.has(who):
+		var was: float = stepped[who]
+		if (at - was < SOON) if who in OVER else (int(at) <= int(was)):
+			return {}
+	var story: Dictionary = Words.THREADS[who]
+	var n: int = step.get(who, 0)
+	if n < story.steps.size() and not (who in OVER and _flag("great", tale)):
+		return story.steps[n]
+	if story.has("needs") and not ended.has(story.needs):
+		return {}
+	return story["ill" if sour(who) else "well"]
+
+func _begin(who: String, s: Dictionary, tale: RefCounted) -> String:
+	open = {who = who, what = "step", ex = s.ex, i = 0, last = "ill" if s == Words.THREADS[who].ill else "well" if s == Words.THREADS[who].well else ""}
+	last[who] = _opening(s.open, tale)
+	return last[who]
+
+func _step_done(who: String, at: float) -> void:
+	stepped[who] = at
+	step[who] = int(step.get(who, 0)) + 1
+	if open.last != "":
+		ended[who] = open.last
+
+func can_ask(who: String, tale: RefCounted) -> bool:
+	if asked.has(who) or not Words.ASKS.has(who):
+		return false
+	var a: Dictionary = Words.ASKS[who]
+	return tale.has(a.from[0], a.from[1]) and (a.kept_by.is_empty() or not tale.has(a.kept_by[0], a.kept_by[1])) and not (who == "perry" and ended.has(who))
+
+## They have something to say to you without being asked. "" if not.
+func call_out(who: String, tale: RefCounted, at: float) -> String:
+	if owed.has(who):
+		var words: String = owed[who]
+		owed.erase(who)
+		return words
+	if can_ask(who, tale):
+		asked[who] = true
+		open = {who = who, what = "ask", ex = [Words.ASKS[who].ex], i = 0, last = ""}
+		return Words.ASKS[who].open
+	var s := next_step(who, tale, at)
+	return _begin(who, s, tale) if not s.is_empty() else ""
+
+func has_call(who: String, tale: RefCounted, at: float) -> bool:
+	return owed.has(who) or can_ask(who, tale) or not next_step(who, tale, at).is_empty()
+
+## You say something to them, in one of three ways. {you, them, then (what they go on to of themselves, or ""), mark}
+func speak(who: String, how: String, tale: RefCounted, facts := {}, at := 1.0) -> Dictionary:
+	if open.get("who", "") != who:
+		open = {}
+	if open.get("what", "over") != "over":
+		var pair: Array = open.ex[open.i][how]
+		if open.what == "step":
+			var t: Dictionary = tones.get_or_add(who, {kind = 0, dry = 0, rude = 0})
+			t[how] += 1
+		elif how == "kind":
+			promised[who] = tale.day + int(Words.ASKS[who].days)
+		open.i += 1
+		if open.i >= open.ex.size():
+			if open.what == "step":
+				_step_done(who, at)
+			open = {who = who, what = "over"}
+		return _said(who, pair)
+	var on: String = topic(who, tale, facts)
+	var news := _news(who, tale, facts)
+	var of_it: Dictionary = Words.TOPICS[who].get(on, {})
+	var next := next_step(who, tale, at) if open.is_empty() else {}
+	if open.is_empty() and spoken.get(who) != news and not of_it.is_empty() and not topics.has(who + on + how):
+		spoken[who] = news
+		topics[who + on + how] = true
+		var out := _said(who, of_it[how])
+		open = {who = who, what = "over"}
+		if not next.is_empty():
+			out.then = _begin(who, next, tale)
+		return out
+	if not next.is_empty():
+		return {you = pick("you", "hello" + how, Words.HELLO[how]), them = _begin(who, next, tale), then = "", mark = ""}
+	open = {who = who, what = "over"}
+	return {you = pick("you", "part" + how, Words.PART[how]), them = pick(who, "pass" + how, Words.PASS[who][how]), then = "", mark = ""}
+
+func _said(who: String, pair: Array) -> Dictionary:
+	last[who] = pair[1]
+	last.you = pair[0]
+	return {you = pair[0], them = pair[1], then = "", mark = pair[2] if pair.size() > 2 else ""}
+
+## You went off, or said nothing: they make do without. Returns what they say of it.
+func dropped(who: String, walked: bool, at: float) -> String:
+	if open.get("who", "") != who or open.what == "over":
+		return ""
+	if open.what == "step":
+		if open.i > 0:
+			_step_done(who, at)      # as much of it as you wanted
+		else:
+			stepped[who] = at        # another day
+	open = {}
+	last[who] = (Words.LEFT if walked else Words.QUIET)[who]
+	return last[who]
+
+func close() -> void:
+	open = {}
+
+## The first word of the day from someone your name has reached. "" if it has not, or they have said it.
+func greeting(who: String, name: int, day: int) -> String:
+	if name == 0 or greeted.get(who, 0) == day:
+		return ""
+	greeted[who] = day
+	last[who] = Words.GREET["well" if name > 0 else "ill"][who]
+	return last[who]
+
+## Your word, kept or broken by now: [who, "kept" or "broken"]. They will bring it up when next they see you.
+func reckon(tale: RefCounted, morning := false, lying := false) -> Array:
+	var out := []
+	for who: String in promised.keys():
+		var a: Dictionary = Words.ASKS[who]
+		var how := ""
+		if a.kept_by.is_empty():
+			how = ("broken" if lying else "kept") if morning else ""
+		elif tale.has(a.kept_by[0], a.kept_by[1]):
+			how = "kept"
+		elif tale.day > int(promised[who]):
+			how = "broken"
+		if how != "":
+			promised.erase(who)
+			owed[who] = a[how]
+			out.append([who, how])
+	return out
+
+## A price as folk say it.
+static func pence(n: int, small := false) -> String:
+	var words: String = Words.PENCE[n] if n < Words.PENCE.size() else str(n) + " pence"
+	return words.to_lower() if small else words
