@@ -127,3 +127,9 @@ Decisions are in `decisions.md`. "You" is the owner of the game. Times are UTC. 
 - Timber had been quiet on your other setup without a report, so an agent here is finishing it, as you asked.
 - You played 960 seconds at 60 frames a second and took 11 pictures: first log out after 3.7 minutes, stream running after 9.5, never finished, no bunch bound. You could not work out binding, found no jobs or waypoints, few people, and too much walking. An agent builds commands, teleport, a little man who tells you the keys, jobs on the map, waypoints and villagers (`handoff/cast/guide.md`), not the lead session, as you asked.
 - The figures agent reports that you find Joan's face very hard to look at. The kit agent reshapes the faces before anyone else is built.
+- You said yes to Hob the gnome, numbered jobs on the map and the pole with a red rag, and asked for Tab suggestions, the gnome at the binding and at the straw, and more jolly women. Passed on to the guide agent.
+- Work goes on overnight, as you said. Talk is on the main work branch after all its checks passed.
+- Before the night you answered three questions: finish all the jams, rebuild the faces from the skull up, keep the stories. The jams agent starts as soon as one of the five running agents is done.
+- You answered eight more questions before the night; they are in `decisions.md`. Waiting for a free place among the five: the jams agent, and a second round for the talk agent (you are a woman, Juno, the ending, plainer jobs, villagers).
+- Before sleeping you said you were at your last percent of usage. Running: figures, kit, season, timber2, guide. Waiting for a place: jams (`handoff/cast/jams.md`), talk's second round (`talk2.md`), Pike's head. Then two reviewers.
+- The usage limit stopped all five agents at about 22:25 UTC. After the reset at 23:50 their unfinished work was pushed and all five carried on. Last good main version before the night: `f389284`.
