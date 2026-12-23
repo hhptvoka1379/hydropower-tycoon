@@ -48,7 +48,7 @@ var gates: Array[Transform3D] = []
 var stiles: Array[Transform3D] = []
 var stones: Array[Transform3D] = []
 var heaps: Array[ArrayMesh] = []    # the jams further up
-var thickets := []                  # [mesh, where, which side of it the gap is not]
+var thickets := []                  # [-, where, which side of it the gap is not], told by scripts/thicket.gd
 var clear := []                     # [middle, radius] kept free of trees
 
 func _init() -> void:
@@ -656,7 +656,6 @@ func _plan() -> void:
 		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (18.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
 	_stones(r)
 	_heaps()
-	_thickets()
 
 func _wood(a: Dictionary, r: RandomNumberGenerator) -> void:
 	var ring := _ring(a.points)
@@ -761,42 +760,6 @@ func _heaps() -> void:
 					_leaf(v, n, c, a.lerp(b, r.randf()) + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0.0, 0.7), r.randf_range(-0.5, 0.5)), Vector3(0, 1, 0.4), 0.24, r, Color(0.42, 0.36, 0.18).lerp(Color(0.3, 0.26, 0.15), r.randf()))
 		heaps.append(Shape.surface(v, n, c))
 
-## What has grown and fallen across the old way to the second jam. A person can squeeze by; a horse cannot.
-## Each is a piece by itself, in the order of `layout.thickets`, so a later job can clear them one at a time.
-func _thickets() -> void:
-	var way_in: PackedVector2Array
-	for l: Dictionary in layout.lines:
-		if l.kind == "overgrown":
-			way_in = curve(l.points)
-	for i in layout.thickets.size():
-		var t := Vector2(layout.thickets[i][0], layout.thickets[i][1])
-		var k := 0
-		for j in way_in.size():
-			if way_in[j].distance_squared_to(t) < way_in[k].distance_squared_to(t):
-				k = j
-		var dir := (way_in[mini(k + 1, way_in.size() - 1)] - way_in[maxi(k - 1, 0)]).normalized()
-		var side := 1.0 if i % 2 else -1.0
-		var p := way_in[k] + dir.orthogonal() * side * 0.75
-		var at := Transform3D(Basis(Vector3.UP, atan2(dir.x, dir.y)), Vector3(p.x, height(p.x, p.y) - 0.1, p.y))
-		var r := RandomNumberGenerator.new()
-		r.seed = 60 + i
-		var v := PackedVector3Array()
-		var n := PackedVector3Array()
-		var c := PackedColorArray()
-		for b in 40:            # arching bramble stems either side of the one gap
-			var mid := 0.0 if b < 26 else -side * 3.1
-			var half := 1.15 if b < 26 else 0.65
-			var foot := Vector3(mid + r.randf_range(-half, half), 0, r.randf_range(-0.9, 0.9))
-			var top := foot + Vector3(r.randf_range(-0.5, 0.5), r.randf_range(0.8, 1.5), r.randf_range(-0.5, 0.5))
-			var tip := Vector3(clampf(top.x + r.randf_range(-0.9, 0.9), mid - half - 0.3, mid + half + 0.3), r.randf_range(0.2, 0.9), top.z + r.randf_range(-0.8, 0.8))
-			_limb(v, n, c, foot, top, 0.018, 0.013, 3, Color(0.42, 0.27, 0.22))
-			_limb(v, n, c, top, tip, 0.013, 0.006, 3, Color(0.42, 0.3, 0.2))
-			for q in 11:
-				var u := r.randf()
-				_leaf(v, n, c, (foot.lerp(top, u * 2.0) if u < 0.5 else top.lerp(tip, u * 2.0 - 1.0)) + Vector3(0, r.randf_range(-0.1, 0.1), 0), Vector3(r.randf_range(-1, 1), 1, r.randf_range(-1, 1)), r.randf_range(0.08, 0.15), r, Color(0.37, 0.5, 0.2).lerp(Color(0.52, 0.44, 0.2), r.randf() * r.randf()))
-		_limb(v, n, c, Vector3(-side * 1.6 - 2.2, 0.16, -0.4), Vector3(-side * 1.6 + 2.2, 0.26, 0.5), 0.17, 0.11, 7, Color(0.38, 0.33, 0.27))      # a bough down across it all
-		thickets.append([Shape.surface(v, n, c), at, side])
-
 ## Everything of the land's that you cannot walk through, gathered into one shape for each square of ground.
 ## Buildings are not here: solid.gd takes those from their own meshes.
 func solids() -> Array:
@@ -835,11 +798,6 @@ func solids() -> Array:
 		s.backface_collision = true
 		s.set_faces(squares[key])
 		out.append({shape = s, transform = Transform3D.IDENTITY})
-	for t: Array in thickets:       # one each, because these are meant to be cleared away
-		for b: Array in [[0.0, 2.9], [-t[2] * 3.1, 1.6]]:
-			var s := BoxShape3D.new()
-			s.size = Vector3(b[1], 1.5, 1.3)
-			out.append({shape = s, transform = t[1] * Transform3D(Basis(), Vector3(b[0], 0.75, 0))})
 	for way_: Vector3 in [Vector3.LEFT, Vector3.RIGHT, Vector3.FORWARD, Vector3.BACK]:     # the end of the world, inside the outer woods
 		var wall := WorldBoundaryShape3D.new()
 		var at := Vector3(EDGE.position.x if way_.x < 0 else EDGE.end.x, 0, EDGE.position.y if way_.z < 0 else EDGE.end.y)
@@ -1190,13 +1148,6 @@ func _growth() -> void:
 		i.mesh = h
 		i.material_override = still
 		i.visibility_range_end = 230.0
-		add_child(i)
-	for t: Array in thickets:
-		var i := MeshInstance3D.new()
-		i.mesh = t[0]
-		i.transform = t[1]
-		i.material_override = bark
-		i.visibility_range_end = 90.0
 		add_child(i)
 	_grass = _paint("grass")
 	for k in SOWN.size():
