@@ -176,8 +176,8 @@ func _yours(words: String, to: Node3D) -> void:
 	var eye: Vector3 = m.cam.global_position
 	var way := (to.global_position - eye).slide(Vector3.UP).normalized()
 	var off := minf(1.7, _far(to) * 0.6)
-	yours.global_position = eye + way * off + Vector3(0, -0.42 * off, 0)
-	yours.pixel_size = off * FAR_OFF * 1.1
+	yours.global_position = eye + way * off + way.cross(Vector3.DOWN) * 0.2 * off + Vector3(0, -0.36 * off, 0)      # clear of your hands
+	yours.pixel_size = off * FAR_OFF * 1.3
 	yours.text = words
 	hang = 1.4 + _reading(words)
 
