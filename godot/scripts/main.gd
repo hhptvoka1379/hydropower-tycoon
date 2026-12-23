@@ -20,7 +20,8 @@ const Tale := preload("res://logic/tale.gd")
 ##   use(kind, thing) -> bool             you clicked it with nothing particular in mind; true if that was for you
 ##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
 ##   shout(words) -> bool                 true if nobody else should answer
-const PARTS := ["manor", "thicket", "channels", "cottage", "far"]
+##   tone(how, kind, thing) -> bool       1, 2 or 3 was pressed: "kind", "dry" or "rude", to whatever is before you
+const PARTS := ["manor", "thicket", "channels", "cottage", "far", "talker"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
@@ -63,7 +64,7 @@ var target: Node3D
 var target_kind := ""
 var held := {}               # the timber you have hold of
 var twine: Node3D            # the ball of twine, when it is in your hand
-var glow: StandardMaterial3D
+var glow: ShaderMaterial
 var hit_at := Vector3.ZERO
 var opened: bool:            # these four are those of the jam you are at; every jam in place.sites has its own
 	get: return place.site.opened
@@ -141,10 +142,15 @@ func _ready() -> void:
 	paper.setup(land.layout)
 	pockets = Pockets.new()
 	cam.add_child(pockets)
-	glow = StandardMaterial3D.new()
-	glow.albedo_color = Color(1.0, 0.86, 0.5, 0.2)
-	glow.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	glow = ShaderMaterial.new()      # what you point at catches a little light along its edges
+	glow.shader = Shader.new()
+	glow.shader.code = """shader_type spatial;
+render_mode unshaded, blend_add, depth_draw_never;
+void fragment() {
+	float edge = 1.0 - abs(dot(NORMAL, VIEW));
+	ALBEDO = vec3(1.0, 0.82, 0.5);
+	ALPHA = 0.04 + 0.34 * edge * edge * edge;
+}"""
 	for s in ["stream", "rush", "bell", "knock", "step", "rustle"]:
 		var a := AudioStreamPlayer.new()
 		var w: AudioStreamWAV = load("res://audio/%s.wav" % s)
@@ -209,6 +215,9 @@ func _unhandled_input(e: InputEvent) -> void:
 				else:
 					swap("")
 			KEY_ENTER, KEY_SPACE, KEY_E: act()
+			KEY_1, KEY_2, KEY_3:
+				if mode == "":
+					ask("tone", [["kind", "dry", "rude"][e.physical_keycode - KEY_1], target_kind, target])
 			KEY_K: _picture()
 			KEY_ESCAPE:
 				if mode != "": swap("")

@@ -6,3 +6,7 @@ other model's attempts/
 .claude/settings.json
 
 godot/.godot/
+tools/people/*/out/
+tools/people/*/renders/
+tools/people/out/
+__pycache__/
