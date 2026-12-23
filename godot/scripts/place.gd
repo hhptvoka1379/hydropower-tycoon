@@ -157,7 +157,10 @@ func race(p: Vector3) -> Vector3:
 		to = Vector2(land.cx(z) - 5.3, z - 1.0)
 	else:
 		return flow(p)
-	return flow(p).lerp(Vector3(to.x - p.x, 0, to.y - p.z).limit_length(1.0), smoothstep(z - 12.0, z - 4.0, p.z))
+	var near := smoothstep(z - 12.0, z - 4.0, p.z)
+	if s and s.how.has("catch"):
+		near *= 1.0 - smoothstep(z + 12.0, z + 20.0, p.z)      # further down, in the next pool, it does not draw things back up
+	return flow(p).lerp(Vector3(to.x - p.x, 0, to.y - p.z).limit_length(1.0), near)
 
 func _people() -> void:
 	var h: Vector2 = land.spot("horse")
