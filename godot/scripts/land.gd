@@ -51,6 +51,10 @@ var heaps: Array[ArrayMesh] = []    # the jams further up
 var thickets := []                  # [mesh, where, which side of it the gap is not]
 var clear := []                     # [middle, radius] kept free of trees
 
+var _kept := {}                     # what is slow to work out, by name, kept on disk from one launch to the next
+var _stamp := ""                    # what it was worked out from
+var _fresh := false
+
 func _init() -> void:
 	layout = JSON.parse_string(FileAccess.get_file_as_string(sheet))
 	pool_y = layout.stream.pool
@@ -58,10 +62,57 @@ func _init() -> void:
 	_site = layout.jam[1]
 	noise.seed = 5
 	noise.frequency = 0.045
-	_bake()
+	_recall()
+	var b: Array = _once("ground", func() -> Array:
+		_bake()
+		return [high, way, cover, splat, tint, clear.duplicate(), layout.pools.map(func(p: Array) -> float: return p[3])])
+	high = b[0]
+	way = b[1]
+	cover = b[2]
+	splat = b[3]
+	tint = b[4]
+	clear = b[5].duplicate()
+	for i in layout.pools.size():
+		layout.pools[i][3] = b[6][i]
 
 func spot(name_: String) -> Vector2:
 	return Vector2(layout[name_][0], layout[name_][1])
+
+# ---- kept from last time ----
+
+func _file() -> String:
+	return "user://valley-%s.bin" % sheet.get_file().get_basename()
+
+## Anything kept is thrown away when this script, the sheet or Godot changes. Nothing is kept if they cannot be read.
+func _recall() -> void:
+	var from := FileAccess.get_file_as_string("res://scripts/land.gd")
+	if from.is_empty():
+		return
+	_stamp = (from + FileAccess.get_file_as_string(sheet) + str(Engine.get_version_info())).md5_text()
+	if not FileAccess.file_exists(_file()):
+		return
+	var f := FileAccess.open_compressed(_file(), FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
+	var was: Variant = f.get_var() if f else null
+	if was is Dictionary and was.get("stamp") == _stamp:
+		_kept = was
+
+func _once(name_: String, make: Callable) -> Variant:
+	if not _kept.has(name_):
+		_kept[name_] = make.call()
+		_fresh = true
+	return _kept[name_]
+
+## Written aside and then moved into place, as several games may be starting at once. Then the memory is given back.
+func _keep() -> void:
+	if _fresh and _stamp != "":
+		var aside := "%s.%d" % [_file(), OS.get_process_id()]
+		var f := FileAccess.open_compressed(aside, FileAccess.WRITE, FileAccess.COMPRESSION_ZSTD)
+		if f:
+			_kept.stamp = _stamp
+			f.store_var(_kept)
+			f.close()
+			DirAccess.rename_absolute(aside, _file())
+	_kept = {}
 
 # ---- the shape of the valley ----
 
@@ -402,10 +453,11 @@ func _ready() -> void:
 	_plan()
 	if "--bare" in OS.get_cmdline_user_args():     # for tests that do not look at anything
 		_water()
-		return
-	_ground()
-	_water()
-	_growth()
+	else:
+		_ground()
+		_water()
+		_growth()
+	_keep()
 
 # ---- the ground as drawn ----
 
@@ -445,14 +497,16 @@ func _ground() -> void:
 	m.set_shader_parameter("from", Vector2(X0, Z0))
 	m.set_shader_parameter("size", Vector2(W, D))
 	var across := (W - 1) / TILE
-	var tiles := []
-	tiles.resize(across * ((D - 1) / TILE))
-	var build := func(k: int) -> void:
-		var made := []
-		for step: int in STEPS:
-			made.append(_tile(X0 + k % across * TILE, Z0 + k / across * TILE, step))
-		tiles[k] = made
-	WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(build, tiles.size(), -1, true))
+	var tiles: Array = _once("tiles", func() -> Array:
+		var all := []
+		all.resize(across * ((D - 1) / TILE))
+		var build := func(k: int) -> void:
+			var made := []
+			for step: int in STEPS:
+				made.append(_tile(X0 + k % across * TILE, Z0 + k / across * TILE, step))
+			all[k] = made
+		WorkerThreadPool.wait_for_group_task_completion(WorkerThreadPool.add_group_task(build, all.size(), -1, true))
+		return all)
 	for i in STEPS.size():
 		var side: int = TILE / STEPS[i] + 3
 		var index := _weave(side, side)
@@ -1001,6 +1055,7 @@ func _grow(limbs: Array, tips: Array, a: Vector3, dir: Vector3, length: float, t
 
 ## The same tree three times: whole, then with the twigs left off, then the boughs, and each time fewer, larger sprays.
 ## Then once more to throw its shadow: fewer sprays still, as the light comes through between their leaves.
+## Each look is [corners, normals, colours, uv], for `_cut`.
 func _tree(kind: String, seed_: int) -> Array:
 	var k: Dictionary = KINDS[kind]
 	var r := RandomNumberGenerator.new()
@@ -1039,7 +1094,7 @@ func _tree(kind: String, seed_: int) -> Array:
 				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35, 0.6][look]
 				var tone: Color = k.leaf[0].lerp(k.leaf[1], r.randf() if kind not in ["thorn", "apple"] else float(r.randf() < 0.45))
 				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.2), 1.6, 3.9, 1.25][look], r, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), k.get("slim", 1.0), uv if look != 2 else null)
-		made.append(_cut(v, n, c, uv))
+		made.append([v, n, c, uv])
 	return made
 
 func _hedge_mesh() -> Array:
@@ -1174,7 +1229,8 @@ func _growth() -> void:
 		made[t[0]][0].append(Transform3D(Basis(Vector3.UP, t[3]).scaled(Vector3(1, r.randf_range(0.9, 1.12), 1) * t[2]), t[1]))
 		made[t[0]][1].append(Color.WHITE.darkened(r.randf() * 0.18))
 	for kind: String in made:
-		_by_distance(_tree(kind, kind.hash() % 1000), made[kind][0], made[kind][1], leafy, bark, 90.0 if kind == "great" else 40.0, 115.0)
+		var looks: Array = _once(kind, _tree.bind(kind, kind.hash() % 1000)).map(func(a: Array) -> ArrayMesh: return _cut(a[0], a[1], a[2], a[3]))
+		_by_distance(looks, made[kind][0], made[kind][1], leafy, bark, 90.0 if kind == "great" else 40.0, 115.0)
 	var white := []
 	white.resize(hedges.size())
 	white.fill(Color.WHITE)
