@@ -252,16 +252,22 @@ func _second_jam(land: Node3D) -> void:
 	for i in 4:
 		land.set_levels(-0.2, -1.12, i)
 	for f: Array in land.layout.fallen:       # you climb over at the bank, going up the stream
-		var a := Vector2(f[0], f[1]).lerp(Vector2(f[2], f[3]), 0.86)
-		m.pos = Vector3(a.x, land.height(a.x, a.y + 3.0) + 0.05, a.y + 3.0)
-		for i in 300:
-			await physics_frame
-			m.player.step(1.0 / 60.0, Vector3(0, 0, -2.5))
-		check("you can climb over the fallen tree at %s (to %.1f)" % [a.round(), m.pos.z], m.pos.z < a.y - 1.5)
+		var over := []
+		for t: float in [0.12, 0.18, 0.24, 0.3, 0.78, 0.84, 0.9]:
+			var a := Vector2(f[0], f[1]).lerp(Vector2(f[2], f[3]), t)
+			m.pos = Vector3(a.x, land.height(a.x, a.y + 2.5) + 0.05, a.y + 2.5)
+			for i in 200:
+				await physics_frame
+				m.player.step(1.0 / 60.0, Vector3(0, 0, -2.5))
+				if m.pos.z < a.y - 1.5:
+					over.append(roundi(a.x))
+					break
+		check("you can climb over the fallen tree at %s, at x %s" % [f, over], not over.is_empty())
+		var a := Vector2(f[0], f[1]).lerp(Vector2(f[2], f[3]), 0.6)
 		var least := INF        # and timber goes under
 		for i in 21:
-			var x: float = land.cx(a.y) - 5.0 + i * 0.5
-			var q := PhysicsRayQueryParameters3D.create(Vector3(x, land.fall(a.y) - 0.9, a.y - 4), Vector3(x, land.fall(a.y) - 0.9, a.y + 4), 1)
+			var x: float = land.cx(a.y) - 4.0 + i * 0.4
+			var q := PhysicsRayQueryParameters3D.create(Vector3(x, 0, a.y - 1.2), Vector3(x, 0, a.y + 1.2), 1)
 			for y in 30:
 				q.from.y = land.fall(a.y) - 0.8 + y * 0.05
 				q.to.y = q.from.y

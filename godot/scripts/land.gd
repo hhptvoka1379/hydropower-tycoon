@@ -483,6 +483,7 @@ func _paint_row(j: int) -> void:
 
 func _ready() -> void:
 	_plan()
+	_plan_late()
 	if "--bare" in OS.get_cmdline_user_args():     # for tests that do not look at anything
 		_water()
 	else:
@@ -831,7 +832,12 @@ func _plan() -> void:
 		_tree_at(_wild(["alder", "elm", "pollard"], r), far_cx(z) + (far_half(z) + 4.0 + absf(r.randfn(0.0, 26.0))) * (-1.0 if r.randf() < 0.6 else 1.0), z, 1.1, r)
 	_stones(r)
 	_thickets()
-	var bare := {}             # last, so that nothing planted before stands anywhere else for it
+
+## Hedges and bare places that came later. By themselves and last, so that nothing planted before stands anywhere else.
+func _plan_late() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 13
+	var bare := {}
 	var keep_off := func(at: Vector2, far: float) -> void:
 		for z in range(floori(at.y - far), ceili(at.y + far) + 1):
 			for x in range(floori(at.x - far), ceili(at.x + far) + 1):
