@@ -6,6 +6,7 @@ extends RefCounted
 const TIMBER := 600.0        # a cubic metre of wood; water is 1000
 const LIGHT := 140.0         # a lad can carry this much alone
 const MOST := 330.0          # the most one person can drag over the ground
+const GOING := 1.2           # once you have it in hand you keep this much more moving than you could start
 const FEW := 3               # fewer than this is not a bunch
 const MANY := 6              # and the twine goes round no more than this
 const BESIDE := 0.45         # how far apart logs may lie and still be drawn together
@@ -26,6 +27,10 @@ static func felt(kg: float, afloat: float) -> float:
 static func pace(kg: float, afloat := 0.0) -> float:
 	var w := felt(kg, afloat)
 	return 0.0 if w > MOST else lerpf(0.95, 0.24, w / MOST)
+
+## Will it still come, now that you have hold of it? Lifting its end takes it half out of the water that carried it.
+static func comes(kg: float, afloat := 0.0) -> bool:
+	return pace(kg / GOING, afloat) > 0.0
 
 ## How far one heave of the lever shifts it along the ground.
 static func pry(kg: float, afloat := 0.0) -> float:

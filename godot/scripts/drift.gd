@@ -330,7 +330,7 @@ func _drag(g: Dictionary) -> void:
 		var way := d.normalized()
 		pull = way * maxf(0.0, minf((d.length() - g.reach) * 6.0, 2.0) - v.dot(way)) * 14.0
 	else:
-		if Haul.pace(kg(body), afloat(body)) <= 0.0:
+		if not Haul.comes(kg(body), afloat(body)):
 			return
 		pull = ((d * 6.0).limit_length(2.6) - v) * 10.0
 	body.apply_force(pull.limit_length(18.0) * body.mass, arm)

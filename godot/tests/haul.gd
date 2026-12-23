@@ -24,6 +24,7 @@ func _rules() -> void:
 	check("two are not a bunch", not Haul.set_right(lie.call([0.0, 0.0], [0.0, 0.0])))
 	check("the light ones come easily, the heavy slow you, the biggest will not move", Haul.pace(90.0) > 0.7 and Haul.pace(300.0) < 0.4 and Haul.pace(300.0) > 0.0 and Haul.pace(700.0) == 0.0)
 	check("water carries the weight", Haul.pace(700.0, 1.0) > 0.0)
+	check("what you got hold of afloat still comes when its end is up, unless it is far too heavy", Haul.pace(378.0, 0.2) > 0.0 and Haul.pace(378.0, 0.1) == 0.0 and Haul.comes(378.0, 0.1) and not Haul.comes(500.0, 0.1))
 	check("the horse will not take one small log", not Haul.fit_for_horse(100.0, 1) and Haul.fit_for_horse(700.0, 1) and Haul.fit_for_horse(300.0, 3))
 	var h := Haul.new()
 	var held := true
