@@ -466,7 +466,7 @@ func _paint_row(j: int) -> void:
 		var c: Color = g[0].lerp(g[1], clampf(0.5 + n * 0.7 + broad * 0.8, 0.0, 1.0))
 		var better := c
 		var much := 0.0
-		if kind == DRY or (kind == BOG and z > layout.jams[1][1]):      # what the first jam parched, and what it drowned
+		if kind == DRY or (kind == BOG and layout.jams.size() > 1 and z > layout.jams[1][1]):      # what the first jam parched, and what it drowned
 			better = GREENS[MEADOW][0].lerp(GREENS[MEADOW][1], clampf(0.5 + n * 0.7 + broad * 0.8, 0.0, 1.0))
 			much = smoothstep(-0.75, -0.35, y)
 		if kind == PASTURE and z > layout.jam[1]:      # no water below the jam
@@ -1405,7 +1405,8 @@ func _growth() -> void:
 	for k in SOWN.size():
 		var s: Array = SOWN[k]
 		tufts.append([_clump(s[0], s[1], s[2], s[3], s[4], s[5], k + 3), _clump(s[6], 1, s[2] * 2.6, s[3] * 1.7, 0, 0, k + 30)])
-	_great_jam(still)
+	if not layout.get("beyond", false):
+		_great_jam(still)
 
 ## What stops the river over the hill: from the gate a dark mark across the pale water, and too far off to tell.
 func _great_jam(m: Material) -> void:
