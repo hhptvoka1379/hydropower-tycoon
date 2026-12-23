@@ -13,6 +13,7 @@ const PATH := 48             # how many places in a step are worked out beforeha
 
 static var _known := {}      # what is worked out once for each name
 static var _pace := {}
+static var _scenes := {}
 
 class Clip:
 	var anim: Animation
@@ -73,6 +74,7 @@ var walked := false
 var gripping := [0.0, 0.0]
 var grips := [[], []]
 var labour := 0.0
+var aside := 0.0
 var bow := 0.0
 var regard := 0.0            # how much of the look is at you
 var gaze := Vector2.ZERO     # where the head is turned: round, and up
@@ -86,7 +88,15 @@ var lq: Array[Quaternion] = []
 var size_ := PackedVector3Array()
 
 static func has(who: String) -> bool:
-	return ResourceLoader.exists("res://models/%s.glb" % who)
+	return ResourceLoader.exists(_file(who))
+
+static func _file(who: String) -> String:
+	return "res://models/%s.glb" % who
+
+static func _scene(who: String) -> PackedScene:
+	if not _scenes.has(who):
+		_scenes[who] = load(_file(who))
+	return _scenes[who]
 
 static func wear(who: String, folk_: Node3D) -> Node3D:
 	var f: Node3D = load("res://scripts/figure.gd").new()
@@ -99,7 +109,7 @@ static func wear(who: String, folk_: Node3D) -> Node3D:
 # ---- what each body is like ----
 
 func _put_on() -> void:
-	var scene: Node3D = (load("res://models/%s.glb" % name_) as PackedScene).instantiate()
+	var scene: Node3D = _scene(name_).instantiate()
 	scene.rotation.y = PI
 	add_child(scene)
 	bones = scene.find_children("*", "Skeleton3D", true, false)[0]
@@ -428,7 +438,12 @@ func _bend(dt: float, g: float, longer: float, away: float, eyes: Vector3) -> vo
 	_heed(dt, here, away, eyes, g)
 	var held_: float = maxf(gripping[0], gripping[1])
 	var lean: float = 0.2 * labour + 0.14 * thrust + 0.5 * bow + 0.06 * wading
-	var twist: float = -0.32 * (gripping[1] if folk.rod and grips[1] and grips[1][0] == folk.rod else 0.0) + turned * regard
+	var toward := Vector3.ZERO                 # the middle of what the hands are on
+	for i in 2:
+		if gripping[i] > 0.0 and is_instance_valid(grips[i][0]):
+			toward += here * (grips[i][0] as Node3D).to_global(grips[i][1]) * 0.5
+	aside = lerpf(aside, clampf(atan2(toward.x, maxf(toward.z, 0.25)) * 0.65, -0.6, 0.6), 1.0 - exp(-dt * 5.0))
+	var twist: float = aside * held_ + turned * regard * (1.0 - held_)
 	for b in range(hips + 1, lq.size()):
 		_on(b)
 		if b == k.spine or b == k.chest:

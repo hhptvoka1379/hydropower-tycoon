@@ -30,7 +30,7 @@ func _go() -> void:
 	cam.look_at_from_position(Vector3(0, 1.6, -6), Vector3(0, 1, 0))
 	await process_frame
 	var t0 := Time.get_ticks_usec()
-	load("res://models/joan.glb")
+	Figure._scene("joan")
 	print("     reading Joan from the disk: %.0f ms" % ((Time.get_ticks_usec() - t0) / 1000.0))
 	var names: Array = Folk.WHO.keys()
 	var made := names.filter(func(n: String) -> bool: return Figure.has(n))

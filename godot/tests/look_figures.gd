@@ -1,8 +1,8 @@
 extends SceneTree
 ## Pictures of the modelled people. Arguments: a folder, then
-##   stage <name> [any of: stand look talk walk rod carry lean]     by themselves on bare ground, quick
+##   stage <name> [any of: stand look talk walk rod carry lean mow turn]     by themselves on bare ground, quick
 ##   crowd                                                         fourteen of them, and what they cost to draw
-##   <name>                                                         in the game, from 1 to 30 m, at morning, noon and dusk
+##   <name> [home]                                                  in the game, from 1 to 30 m, at morning, noon and dusk
 
 const Folk := preload("res://scripts/folk.gd")
 const Shape := preload("res://scripts/shape.gd")
@@ -62,7 +62,7 @@ func _stage(who: String, only: Array) -> void:
 	var step := func(f: Node3D, secs: float) -> void:
 		for i in int(secs * 60):
 			f._process(1.0 / 60.0)
-	for what: String in (only if only else ["stand", "look", "talk", "walk", "rod", "carry", "lean"]):
+	for what: String in (only if only else ["stand", "look", "talk", "walk", "rod", "carry", "lean", "mow", "turn"]):
 		var f := Folk.at(land, 0, 0)
 		f.be(who)
 		f.set_process(false)
@@ -95,11 +95,23 @@ func _stage(who: String, only: Array) -> void:
 				var l := Shape.rod(land, Vector3(0, 1.0, -0.26), Vector3(0, 0.2, -3.4), 0.1, 0.12, Color(0.4, 0.3, 0.2), 9)
 				f.carry(l, l.global_transform.affine_inverse() * Vector3(0, 0.97, -0.38), (l.global_basis.inverse() * Vector3(0, -0.24, -1)).normalized(), 0.1)
 				f.set_meta("prop", l)
+			"mow":
+				var c: Node3D = load("res://scripts/cottage.gd").new()
+				var scythe: Node3D = c._scythe()
+				c.free()
+				f.add_child(scythe)
+				f.hold(scythe, [Vector3(0.27, 1.07, 0.0), Vector3(-0.06, -0.48, -0.4)], [Vector3(0.31, 0.845, -0.19), Vector3(0.12, 0.04, 0.02)])
+				views = [["front", Vector3(-1.2, 1.4, -2.9), Vector3(0, 0.88, 0)], ["left", Vector3(-3.1, 1.2, -0.3), Vector3(0, 0.88, 0)], ["right", Vector3(2.8, 1.5, -1.2), Vector3(0, 0.88, 0)]]
+			"turn":
+				f.facing = 2.0
+				views = []
+				for i in 5:
+					views.append(["%d" % i, Vector3(-0.8, 1.2, -3.0), Vector3(0, 0.85, 0)])
 			"lean":
 				f.lean = 1.0
 		for v: Array in views:
 			_from(v[1] + f.position, v[2] + f.position)
-			step.call(f, 2.2 if what != "walk" else 2.2 if v[0] == "0" else 0.19)
+			step.call(f, 0.25 if what == "turn" else 2.2 if what != "walk" or v[0] == "0" else 0.19)
 			_from(v[1] + f.position, v[2] + f.position)
 			await wait(2)
 			await shot("%s_%s_%s" % [who, what, v[0]])
@@ -119,6 +131,9 @@ func _game(who: String) -> void:
 	cam = m.cam
 	var f: Node3D = m.parts.filter(func(p: Node3D) -> bool: return p.name == "Manor")[0].folk[who]
 	f.goal = Vector3.INF
+	var home: Vector2 = m.parts.filter(func(p: Node3D) -> bool: return p.name == "Manor")[0].home[who]
+	if "home" in OS.get_cmdline_user_args():
+		f.position = Vector3(home.x, m.land.height(home.x, home.y), home.y)
 	for hour: float in [7.0, 12.0, 19.6]:
 		m.weather.show_hour(hour)
 		for far: float in [1.0, 3.0, 10.0, 30.0]:
