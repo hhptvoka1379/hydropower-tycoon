@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://b6jerjqmxd5mf"
-path="res://.godot/imported/knock.wav-de7ef3d88d5804caa8a84a1b391b5efe.sample"
+uid="uid://dh7orf5klla7l"
+path="res://.godot/imported/timber2.wav-9c981397ea7f86cc1d9d6bd45ab386dc.sample"
 
 [deps]
 
-source_file="res://audio/knock.wav"
-dest_files=["res://.godot/imported/knock.wav-de7ef3d88d5804caa8a84a1b391b5efe.sample"]
+source_file="res://audio/timber2.wav"
+dest_files=["res://.godot/imported/timber2.wav-9c981397ea7f86cc1d9d6bd45ab386dc.sample"]
 
 [params]
 
