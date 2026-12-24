@@ -8,7 +8,7 @@ All three are in `godot/models/` with textures inside and their walks in `figure
 against living women or men, within two standard deviations (those averages are from memory of the usual surveys, not looked up). `skull.py <name> bone` shows it.
 Joan is no longer a copy of the first one, as agreed: about 46, tired and amused, grey-green eyes, flour, the same clothes.
 
-**Checked.** `run.sh manor` 49 ok, `run.sh tour` 34 ok, before the last change to the walk. `run.sh figures` 73 ok, 5 bad, after it:
+**Checked.** `run.sh manor` 49 ok, `run.sh tour` 34 ok. `run.sh figures` 73 ok, 5 bad:
 - Three say the walk is slower than `figures.json` (1.31 for 1.40, 1.24 for 1.35, 1.30 for 1.40). `figure.gd` times the ankle, which lags as the foot rolls; the sole, measured from the
   file, does the full speed. In the game their feet slide 0.0 cm.
 - Two are a foot turning fast: Thomas setting off with the rod (67 degrees in a frame), Pike stopping (35). Joan's is cured.
