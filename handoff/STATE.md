@@ -5,6 +5,7 @@ For the main session, after a break or a compaction. Read this first, then `deci
 | Where | Who | Job | Branch |
 |---|---|---|---|
 | here | agent **guide** | `handoff/cast/work.md`: one strong stroke every 2 s, lads who help you drag, skills from side jobs | `claude/cast-work` |
+| here | agent **kit** | `handoff/cast/cloth.md`: Hob's body put right, ceramic skin and woven cloth by code for everybody | `claude/cast-cloth` |
 | other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, real sounds and a proper bell (`handoff/cast/sound.md`), cheap grass (`handoff/cast/grass.md`), then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
 
 Agents here are woken by name with SendMessage; they keep their memory. Their copies are in `.claude/worktrees/`.
@@ -13,7 +14,7 @@ Agents here are woken by name with SendMessage; they keep their memory. Their co
 
 ## Next, in this order
 1. Listen to what the person says after playing.
-2. **After the person has played,** the other characters, one Opus agent each at medium effort, five at most at once: Perry, Edgar, Bram, Will, Dick, Ann, ferryman, foreman, Juno, merry village women, your own hands (a woman's).
+2. **After the person has played, and once cloth and ceramic are in,** the other characters, one Opus agent each at medium effort, five at most at once: Perry, Edgar, Bram, Will, Dick, Ann, ferryman, foreman, Juno, merry village women, your own hands (a woman's).
    They start from `tools/people/README.md` and `handoff/cast/COMMON.md`. Joan, Thomas and Pike are in the game. Agent kit made them and can be woken.
 3. Side session has joined something: read it, make the changes listed there under "For the main session", merge `claude/side-joined`, every check, push.
 4. **The person plays it themselves later today (24 December).** No agents playing it through: "too many tokens". Until then the work is the game's logic: what is in must work and pass every check. Few pictures.
