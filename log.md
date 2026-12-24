@@ -27,7 +27,6 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 - You chose to play a woman; the key sheet still says "a Man".
 - You chose "every last log"; a jam still counts as done with logs wedged in it.
 - Jams two to four have trial layouts.
-- No change from cold spring to warm weather yet.
 - Juno walks through the withies (willow beds). A log on the rope can snag a tree, and Bram lets it go.
 - Loose logs can pass through the jam. Roots and stubs on logs are not solid.
 - Lads cutting brush make no cutting movement, and leave the fallen boughs to you.
@@ -48,7 +47,8 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 | 16 min | stream running after 9½ min; not finished | binding, jobs, waypoints, few people, too much walking, straw on your shoulder unexplained | too much walking: yes. The rest: only through `\how` and `\jobs` |
 
 ## What changed (newest first)
-- **Since you last played:** commands you can type, teleport, quicker walking and running. The rope binds: click a log with two others by it, click the bunch to tie it to Juno.
+- **Since you last played:** the year opens in a raw early spring, with bare trees, thick mist and short corn, and warms into hay time by day 6. Type `\day 6` to see the difference.
+- Commands you can type, teleport, quicker walking and running. The rope binds: click a log with two others by it, click the bunch to tie it to Juno.
 - Joan in her own body, looking at you as you come near. Shadows start at people's feet, so nobody seems to hover.
 - Talking in three tones, a story for each neighbour, favours, your name in the valley.
 - Gathering, Bram's way, channels, wages, bed, roof, hay time, second valley, lads and Juno finding their way round things.
