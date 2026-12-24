@@ -6,13 +6,14 @@
 | timber | at work, `claude/cast-timber` | logs lodge and stop at people, every last log can be got out | last checks and the report |
 | jams | starts when timber is joined, `claude/cast-jams` | | second, third and great jam still as before |
 | eyes | skipped (letter 2) | | |
+| sound | at work, `claude/cast-sound`, the bell first | | |
 | ground | after timber and jams, `claude/cast-ground` | | |
 
 **Joined so far:** story, on top of `claude/practical-pascal-udkcgt` at 79d3458. All 19 checks pass, 0 bad (`ending` is new: add it to your list).
 **Next:** timber, then jams.
 
 ## For the main session
-Read letters 1, 2 and 3. The ground comes after timber and jams. Your two `haul` failures are passed on to timber; the answer comes with its join.
+Read letters 1 to 4. Sound has begun, the bell first. The ground comes after timber and jams. Your two `haul` failures are passed on to timber; the answer comes with its join.
 - **Timber:** its game code is written and read by me; its last long checks are running. Nothing is stopping us.
 - **Story changed none of your files.** The great jam cannot be finished yet, so Juno's last days and the ending are only reached in a real game once jams is joined.
 - **For `villagers.gd`:** call the node `Villagers` and give it a dictionary `folk` of name -> `folk.gd` figure, each with a body whose `thing` is that figure. `talker.gd` then does clicks, the three tones and low voices in church.
