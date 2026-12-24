@@ -29,9 +29,10 @@ def _hat():
     h=dict(HATS[W['hat'].get('shape','round')]); h.update(dye='felt',band='hide',lean=0.0,wear=0.5,feather=None); h.update({k:v for k,v in W['hat'].items() if k!='shape'}); return h
 def ring(th,h):   # height of the hat's lower edge: tipped back, or to one side (lean, + down over their left)
     return h['sit']-h['tilt']*(1-np.cos(th))-h['lean']*np.sin(th)
+from scipy.interpolate import PchipInterpolator
+_ce=PchipInterpolator([0,20,38,50,62,74,86,98,114,135,160,180],[71,69,60,46,24,-8,-42,-56,-52,-42,-37,-36])
 def coif_edge(th):
-    a=np.abs(np.degrees(th))
-    e=np.interp(a,[0,20,38,50,62,74,84,96,112,135,160,180],[70,68,59,45,24,-8,-48,-66,-56,-42,-36,-34])
+    a=np.abs(np.degrees(th)); e=_ce(np.clip(a,0,180))
     return e+np.where(th>0,1.5,-0.5)*np.exp(-((a-45)/30)**2)*2
 def hairline(th):
     a=np.abs(np.degrees(th)); l=H['line']; thin=H['style']=='thin'
@@ -118,8 +119,8 @@ def build_hair():
         for i in range(n):
             sd=1 if i%2 else -1; t=sd*(r.uniform(66,82) if i%5==0 else r.uniform(112,178)); e=float(hairline(rad(t)))
             z0=min(e+r.uniform(18,34),hatz(t)); end=min(e-r.uniform(4,16),L+r.uniform(-8,8)) if abs(t)>100 else e-r.uniform(2,9); o=vol*0.55
-            c=[(t+sd*r.uniform(-3,3)*k,z0+(end-z0)*k/3,(1.5+o,2.5+o,2.2+o*0.6,2.5+o*0.5+r.uniform(0,3))[k]) for k in range(4)]
-            lock(c,r.uniform(0.0085,0.0135)*(0.8 if st=='thin' else 1),n=4,shape=(0.6,1.0,0.7,0.06))
+            c=[(t+sd*r.uniform(-1.5,1.5)*k,z0+(end-z0)*k/3,(0.5+o,1.4+o,1.0+o*0.7,0.8+o*0.4+r.uniform(0,1.6))[k]) for k in range(4)]
+            lock(c,r.uniform(0.012,0.018),n=4,shape=(0.75,1.0,0.75,0.12),cup=0.18)
     for c in H['wisps']: lock(c[1],c[0],'wisp')
 
 def tucked():
@@ -200,9 +201,9 @@ def build_hat():
             col=mix(col,dye('earth')[1]*1.2,smoothstep(0.54,0.7,T)*smoothstep(0.5,0.75,fbm(P,30,138))*0.3*soft)
         return col,h_,rg
     pt=lambda s:Paint(h['dye'],felt,weave=0.00005,rough=0.95,bake=0.8,seed=s)
-    p=grid('crown','hat',crown,lin(17),[0,0.15,0.36,0.56,0.74,0.88,1.0],HEAD,px=(256,128),closed=True,lod=((9,4),(6,3)),paint=pt(31))
+    p=grid('crown','hat',crown,lin(23),[0,0.15,0.36,0.56,0.74,0.88,1.0],HEAD,px=(256,128),closed=True,lod=((9,4),(6,3)),paint=pt(31))
     if p is not None: k=len(np.unique(p.st[:,0])); p.V[-k:]=p.V[-k:].mean(0)
-    grid('brim','hat',brim,lin(21),[0,0.24,0.46,0.5,0.54,0.76,1.0],HEAD,px=(256,128),closed=True,lod=((11,4),(8,3)),paint=pt(32))
+    grid('brim','hat',brim,lin(27),[0,0.46,0.5,0.54,1.0],HEAD,px=(256,128),closed=True,lod=((11,4),(8,3)),paint=pt(32))
     if h['feather']:
         th0=rad(100); b=on_head(np.array(th0),ring(np.array(th0),h),np.array(vol+5.0)); g=[head_world(b+np.array([x,y,z]),1.0) for x,y,z in ((0,-6,6),(6,16,40),(9,46,66),(12,86,70),(14,118,46))]
         def fp(part,S,T,P,col,h_,rg): r=np.sin((T*70)+np.abs(S-0.5)*26); return col*(1+0.16*r)[...,None],h_+0.0008*r,rg
@@ -226,22 +227,19 @@ def build_cap():
 
 # ------------------------------------------------------------------ a woman's linen cap
 def coif_pt(th,z,off):
-    th=np.asarray(th,float); z=np.asarray(z,float); zc=np.clip(z,-70,103); r=head.radius(th,zc); a=np.abs(np.degrees(th))
-    ear=13.0*np.exp(-((a-93)/24)**2-((zc+14)/36)**2)                                           # cloth bridges the ears
-    ear=ear+9.0*np.exp(-((a-80)/22)**2-((zc+44)/26)**2)+5.0*np.exp(-((a-45)/35)**2-((zc-82)/22)**2)
-    back=34*np.exp(-((a-180)/62)**2-((zc-26)/46)**2); low=np.maximum(0,(-zc-18))*0.34*smoothstep(95,125,a)
-    r=r+off+ear+back+low; x=r*np.sin(th); y=-r*np.cos(th)
-    zz=np.where(z>92,92+(112+off-92)*np.sin(np.clip((z-92)/22,0,1)*math.pi/2),z); k=np.where(z>92,np.maximum(np.cos(np.clip((z-92)/22,0,1)*math.pi/2),0.0),1.0)
-    r2=head.radius(th,np.minimum(z,92.0))+off+ear+back+low
-    return head.warp(np.stack([np.where(z>92,r2*k*np.sin(th),x),np.where(z>92,-r2*k*np.cos(th)+6*(1-k),y),zz],-1))
+    """cloth over the head: it bridges the ears, holds the knot of hair behind, and does not go in with the neck"""
+    th=np.asarray(th,float); z=np.asarray(z,float); a=np.abs(np.degrees(th)); zc=np.clip(z,-18,106); P=on_head(th,zc,np.asarray(off,float)*0+off)
+    ear=12.0*np.exp(-((a-94)/26)**2-((z+12)/34)**2)+7.0*np.exp(-((a-82)/24)**2-((z+42)/26)**2)+3.5*np.exp(-((a-45)/35)**2-((z-80)/24)**2)
+    knot=30*np.exp(-((a-180)/66)**2-((z-24)/50)**2); out=ear+knot-np.maximum(-18-z,0)*0.16
+    return P+np.stack([np.sin(th)*out,-np.cos(th)*out,z-zc],-1)
 def build_coif():
     c=dict(dye='white',strings=(0.040,0.028)); c.update(W['coif'])
     def fn(S,T):
-        th=-math.pi+S*2*math.pi; e=coif_edge(th); b=np.clip((T-0.16)/0.84,0,1); z=e+(113-e)*b; a=np.abs(np.degrees(th)); caul=smoothstep(0.30,0.55,b)
-        off=6.0+6.0*caul*(0.5+0.5*smoothstep(20,90,a))+2.4*np.sin(th*19+1)*np.exp(-((b-0.40)/0.14)**2)          # pleated into the band
+        th=-math.pi+S*2*math.pi; e=coif_edge(th); b=np.clip((T-0.16)/0.84,0,1); z=e+(106-e)*b; a=np.abs(np.degrees(th)); caul=smoothstep(0.30,0.55,b)
+        off=7.5+5.0*caul*(0.5+0.5*smoothstep(20,90,a))+2.4*np.sin(th*19+1)*np.exp(-((b-0.40)/0.14)**2)          # pleated into the band
         off+=1.8*np.sin(th*9+z*0.07)*caul*smoothstep(1,0.7,b)+2.2*np.sin(z*0.13+a*0.02)*smoothstep(120,175,a)
         off+=3.0*np.sin(th*17)*np.exp(-((z+28)/16)**2)*smoothstep(120,160,a)                                   # gathers at the nape
-        off=off+7.5*np.clip((0.34-T)/0.18,0,1)*(T>=0.16)-3.0*np.exp(-((b-0.27)/0.05)**2)                         # the turned-back front
+        off=off+7.5*np.clip((0.34-T)/0.18,0,1)*(T>=0.16)-1.5*np.exp(-((b-0.27)/0.05)**2)                         # the turned-back front
         inner=np.clip((0.16-T)/0.16,0,1); P=np.where((inner>0)[...,None],coif_pt(th,e+4*inner,11.5-9.0*inner),coif_pt(th,z,off))
         return head_world(P,np.ones(S.shape))
     def deco(part,S,T,P,col,h,rg):
@@ -251,8 +249,8 @@ def build_coif():
         col*=(1-0.13*np.exp(-((T-0.40)/0.045)**2)*(0.5+0.5*np.sin(S*2*math.pi*19+1)))[...,None]
         h=h-0.001*np.exp(-(band/0.002)**2)+0.0011*np.sin(S*2*math.pi*38+3*fbm(P,30,97))*np.exp(-((T-0.45)/0.08)**2)+0.001*(fbm(P,50,98)-0.5)
         return col,h,rg
-    ss=(np.array([-180,-160,-140,-120,-98,-82,-68,-52,-36,-18,0,18,36,52,68,82,98,120,140,160,180])+180)/360
-    p=grid('coif','coif',fn,ss,[0,0.16,0.22,0.34,0.44,0.60,0.76,0.90,1.0],HEAD,px=(256,256),closed=True,lod=((13,6),(8,4)),paint=Paint(c['dye'],deco,weave=0.00018,wool=False,bake=0.45,seed=11))
+    ss=(np.array([-180,-164,-148,-132,-116,-102,-88,-75,-62,-48,-32,-16,0,16,32,48,62,75,88,102,116,132,148,164,180])+180)/360
+    p=grid('coif','coif',fn,ss,[0,0.16,0.22,0.34,0.44,0.58,0.72,0.86,1.0],HEAD,px=(256,256),closed=True,lod=((13,6),(8,4)),paint=Paint(c['dye'],deco,weave=0.00018,wool=False,bake=0.45,seed=11))
     k=len(np.unique(p.st[:,0])); p.V[-k:]=p.V[-k:].mean(0)
     for s,ln in ((1,c['strings'][0]),(-1,c['strings'][1])):
         a0=head_world(coif_pt(rad(87*s),-57,9.5),1.0); b=head_world(coif_pt(rad(79*s),-70,13),1.0)

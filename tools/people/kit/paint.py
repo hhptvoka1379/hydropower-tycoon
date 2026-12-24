@@ -183,7 +183,7 @@ def paint_head(cv,part):
     # sun and wind, with the brow kept pale by a hat; the back and sides of the neck darkest
     tan=K['sun']*(1-(0.85*smoothstep(30,46,z+4*(n4-0.5)) if hatted else 0.2*smoothstep(40,60,z)))
     neck=smoothstep(-100,-120,z)
-    col=mix(col,np.array(C(158,100,72)),tan*(0.62+0.2*neck*smoothstep(0.9,2.0,np.abs(th))+0.2*(n1-0.5)))
+    col=mix(col,np.array(C(160,110,82)),tan*(0.50+0.16*neck*smoothstep(0.9,2.0,np.abs(th))+0.2*(n1-0.5)))
     # wind-reddened cheeks, nose, chin
     red=C(192,108,88)
     cheeks=blob(39,-31,20,15)+blob(-38,-32,20,15)
@@ -213,7 +213,7 @@ def paint_head(cv,part):
     # brows: short strokes along an arch, uneven; where they sit is what the face is thinking
     rng=np.random.default_rng(11+rng0%97); bt=K['brow_thick']
     brow=np.zeros(x.shape); grey=np.zeros(x.shape); bc,bg=HAIR[K['brows']][0]*0.8+HAIR[K['brows']][1]*0.2,HAIR[K['brows']][3]
-    greyness=0.13+0.5*(K['brows'] in('grey','white'))
+    greyness=0.13+0.17*(K['brows'] in('grey','white'))
     for s in (1,-1):
         lift=1.1 if s>0 else 0.0; upb=me.face['brow_up'][0 if s>0 else 1]; fr_=me.face['frown']
         arch_x=[11,18,27,35,43,49]; arch_z=np.array([14.2,16.6,19.2,20.4,18.6,14.6])+lift*0.3
@@ -299,9 +299,9 @@ def paint_head(cv,part):
     if K['stubble']>0:
         h1,h2=HAIR[K['stubble_colour']][0],HAIR[K['stubble_colour']][3]
         patchy=0.65+0.5*fbm(P3,70,44); n5=noise(P3,1150,45); n6=noise(P3*np.array([1,1,0.45]),1500,46)
-        col=mix(col,C(120,100,92),zone*K['stubble']*0.30*patchy)
+        col=mix(col,C(126,108,100),zone*K['stubble']*0.34*patchy)
         stub=smoothstep(0.52,0.78,n6)*zone*patchy*K['stubble']; dk=smoothstep(0.58,0.8,n5)*zone*patchy*K['stubble']
-        col=mix(col,h1,dk*0.45); col=mix(col,h2,stub*0.75)
+        col=mix(col,h1,dk*0.38); col=mix(col,h2,stub*0.46)
     # hair at the edge of a cap, or roots where the hair begins
     col,under=headwear.paint_roots(col,x,z,th,P3)
     # ---- relief

@@ -300,10 +300,10 @@ def build_arm(sd,frm=None,mirror=None):
     a=ARM[sd]; end=UPPER+FORE+0.012; frm=UPPER-0.03 if frm is None else frm
     def ff(S,T): u=frm+(end-frm)*T; q=S*360; return a.at(q,u,arm_r(sd,q,u))
     m=(UPPER-0.03-frm)/(end-frm)
-    ts=[0,0.13,0.27,0.42,0.58,0.74,0.86,0.94,1.0]
+    ts=[0,0.14,0.30,0.50,0.72,0.88,1.0]
     if m>0.02: ts=list(np.linspace(0,m,3 if m<0.3 else 4))[:-1]+[m+(1-m)*t for t in ts]
     from paint import paint_arm
-    p=grid('arm'+sd,'arm',ff,lin(11),ts,arm_weights(sd),px=(128,192),closed=True,lod=((6,4),(5,3)),paint=paint_arm(sd,frm,end))
+    p=grid('arm'+sd,'arm',ff,lin(10),ts,arm_weights(sd),px=(128,192),closed=True,lod=((6,4),(5,3)),paint=paint_arm(sd,frm,end))
     return p
 def build_hand(sd):
     W=J['hand_'+sd]; a,b,_=HAND_AXIS[sd]; th=thumb_side(sd); k=BO['hands']; arm=ST['arm_'+sd]; sp=arm['spread']
@@ -333,9 +333,9 @@ def build_hand(sd):
         def rd(t,r=r):
             v=np.interp(t,[0,0.19,0.34,0.50,0.60,0.70,0.79,0.90,0.965,1],[1.06,1.14,0.93,1.03,0.86,0.91,0.84,0.82,0.55,0.12])
             return (r*v*k,r*v*0.92*k)
-        tube('f%d%s'%(i,sd),'hand',pts,rd,fw,ns=5,up=tuple(b),ts=[0,0.22,0.50,0.62,0.80,0.93,1.0],key='hand',uvw=(0.5+0.125*i,0.5+0.125*(i+1),0,0.62),lod=((4,3),None))
+        tube('f%d%s'%(i,sd),'hand',pts,rd,fw,ns=5,up=tuple(b),ts=[0,0.22,0.52,0.80,0.94,1.0],key='hand',uvw=(0.5+0.125*i,0.5+0.125*(i+1),0,0.62),lod=((4,3),None))
     q=arm['thumb']      # 0 beside the hand, 1 folded across the palm
     pts=[L(0.012,0.016,-0.004),L(0.036,0.038-0.010*q,-0.010-0.008*q),L(0.060,0.052-0.024*q,-0.012-0.018*q),L(0.082,0.054-0.036*q,-0.014-0.026*q),L(0.100,0.051-0.046*q,-0.017-0.030*q)]
     tx=[0,0.25,0.5,0.65,0.76,0.9,0.965,1]
     tube('th'+sd,'hand',pts,lambda t:(np.interp(t,tx,[0.016,0.0175,0.0125,0.0128,0.0108,0.0106,0.007,0.0015])*k,np.interp(t,tx,[0.013,0.0140,0.0112,0.0114,0.0092,0.0088,0.006,0.0012])*k),
-        hw,ns=6,up=tuple(b),ts=[0,0.24,0.48,0.66,0.82,0.95,1.0],key='hand',uvw=(0.0,0.5,0.64,1.0),lod=((4,3),None))
+        hw,ns=5,up=tuple(b),ts=[0,0.24,0.62,0.84,0.95,1.0],key='hand',uvw=(0.0,0.5,0.64,1.0),lod=((4,3),None))

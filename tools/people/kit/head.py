@@ -38,6 +38,7 @@ def lid_z(side,dxo,upper):
     return v-EY['droop']*np.clip((np.clip(dxo,-13.9,13.9)+4)/17.9,0,1)**2
 
 def _smax(a,b,k=1.4): m=np.maximum(a,b); return m+k*np.log(np.exp((a-m)/k)+np.exp((b-m)/k))-k*math.log(2)*np.exp(-np.abs(a-b)/k)
+mesh=False      # while the mesh is laid out the nostrils stay shallow: their depth is in the relief and the paint
 def nose_height(x,z):
     """how far the nose stands off the face: bridge, ball of the tip, two wings, the strip between the nostrils, the nostrils"""
     nw=NO['wide']; cx=NO['crook']*np.interp(z,[-52,-39,-24,-12,2,16],[0,-0.35,0.3,0.8,0.2,0]); x=(x-cx)
@@ -49,7 +50,7 @@ def nose_height(x,z):
     for s in (1,-1):
         wing=10.6*np.exp(-np.abs(np.hypot((x-s*11.0*nw)/(6.0*nw),(z+44.6-0.10*(np.abs(x)-11))/np.where(z>-44.6,7.4,5.2)))**2.7); h=_smax(h,wing,1.0)
     for s in (1,-1):
-        u=(x-s*6.6*nw)*s; v=z+47.7; a=0.45; h=h-4.6*np.exp(-np.abs(np.hypot((u*math.cos(a)+v*math.sin(a))/(3.2*nw),(-u*math.sin(a)+v*math.cos(a))/1.9))**2.4)
+        u=(x-s*6.6*nw)*s; v=z+47.7; a=0.45; h=h-(1.6 if mesh else 4.6)*np.exp(-np.abs(np.hypot((u*math.cos(a)+v*math.sin(a))/(3.2*nw),(-u*math.sin(a)+v*math.cos(a))/1.9))**2.4)
         h=h-1.2*np.exp(-((x-s*17.4*nw)/2.4)**2-((z+44)/6.5)**2)                                                 # the crease round the wing
     return h
 def base_dy(x,z):
@@ -115,7 +116,8 @@ def P2(x,z): return (theta_of(x,z)*UR, z)
 def Sxz(x,z): return surf(theta_of(x,z),z)
 
 def build(spacing=1.0):
-    P=[]; X=[]; E=[]; tags=[]
+    global mesh
+    mesh=True; P=[]; X=[]; E=[]; tags=[]
     def add(p2,p3,tag=0):
         P.append((float(p2[0]),float(p2[1]))); X.append(np.array(p3,float)); tags.append(tag); return len(P)-1
     def chain(ids,closed=False):
@@ -148,7 +150,8 @@ def build(spacing=1.0):
                 if k<4:
                     w=smoothstep(8.0,13.8,abs(d))
                     y=ys*(1-w)+(yc-[0.3,1.3,1.0,0.3][k])*w
-                    if k==3: y=0.45*y+0.55*(yc-0.2)
+                    if k>=2:      # the lid runs out into the face: whichever stands further forward, rounded over
+                        b=ys if rr*rr-lx*lx-lz*lz>12 else yc+3.0; m_=min(b,yc); y=m_-1.2*math.exp(-abs(b-yc)/1.6)*(1.0 if k==2 else 0.5)
                     # never sink into the eyeball
                     r2=12.45**2-lx*lx-lz*lz
                     if r2>0: y=min(y,c[1]-math.sqrt(r2))
@@ -268,7 +271,7 @@ def build(spacing=1.0):
         if abs(ar)<1e-4: continue
         if ar<0: ids=ids[::-1]
         F.append(ids)
-    X=np.array(X); P=np.array(P)      # still on the plan: the caller warps
+    mesh=False; X=np.array(X); P=np.array(P)      # still on the plan: the caller warps
     mouth=dict(upper=[cl]+upper+[cr], lower=[cl]+lower+[cr], eyes=eyerings, cu=cu, cd=cd, bu=bu, bd=bd)
     return X,P,F,tags,mouth
 
@@ -317,10 +320,10 @@ def ear_fn(s):
     up=np.array([0,math.sin(lean),math.cos(lean)]); back=np.array([0,math.cos(lean),-math.sin(lean)]); out=np.array([s*1.0,0,0])
     def f(S,T):
         t=S*2*math.pi; c,sn=np.cos(t),np.sin(t)
-        a=np.where(c>0,17.0+2.5*np.maximum(sn,0),11.0)*c; h=np.where(sn>0,30.0,31.0)*sn
-        a=a*(1-0.42*smoothstep(-0.45,-1.0,sn))+3.0*np.maximum(sn,0)
+        a=np.where(c>0,15.5+3.0*np.maximum(sn,0),10.0)*np.sign(c)*np.abs(c)**0.92; h=np.where(sn>0,29.0,30.0)*sn
+        a=a*(1-0.30*smoothstep(-0.35,-0.95,sn))+3.0*np.maximum(sn,0)+1.0*smoothstep(-0.3,-1.0,sn)
         rear=smoothstep(-0.55,0.35,c+0.35*np.maximum(sn,0)); lobe=smoothstep(-0.55,-0.9,sn)
-        sc=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.05,0.30,0.50,0.66,0.88,1.0,0.94,0.62])
+        sc=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.05,0.30,0.48,0.64,0.88,1.0,0.95,0.60])
         o_b=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.5,1.0,7.5,6.0,9.5,10.5,5.0,-7.0])
         o_f=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.5,1.0,3.0,5.0,4.0,1.0,-3.0,-9.0])
         o_l=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.5,1.0,3.0,4.0,4.6,3.4,0.5,-6.0])
@@ -353,7 +356,7 @@ def custom_normals(X,P,F,tags):
         if tags[i]>=40 and tags[j]>=40:
             s=N[i]+N[j]; N[i]=s; N[j]=s
     N/=np.maximum(np.linalg.norm(N,axis=1,keepdims=True),1e-9)
-    w={0:0.9,30:0.85,31:0.9,32:0.9,40:0.9,41:0.5,14:0.9,13:0.85,12:0.35,27:0.8,23:0.55,24:0.55,25:0.6,26:0.65}
+    w={0:0.9,30:0.85,31:0.9,32:0.9,40:0.9,41:0.5,14:0.85,13:0.35,12:0.0,27:0.8,23:0.55,24:0.55,25:0.6,26:0.65}
     for i in range(n):
         k=w.get(tags[i],0)
         if k:

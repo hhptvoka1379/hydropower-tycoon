@@ -100,15 +100,16 @@ def outside(P,off):
     r0,r1=np.hypot(x,y),np.hypot(ux,uy); k=np.maximum(1,r1/np.maximum(r0,1e-6)); Q=P.copy(); Q[...,0]=cx(z)+x*k; Q[...,1]=cy(z)+y*k; return Q
 def neck_weights(V,st): 
     k=smoothstep(1.330,1.385,V[:,2])*0.75; return {'neck':k,'chest':1-k}
-def collar(name,dye_,gap=26,stand=0.0,fall=1.0,point=0.0,seed=9,px=(256,64),wool=False,big=0.0,deco=None):
-    """a band round the neck that turns over and falls; point: longer in front; gap: degrees open at the throat"""
+def collar(name,dye_,gap=26,stand=0.0,fall=1.0,point=0.0,seed=9,px=(256,64),wool=False,big=0.0,deco=None,inner=4.0,reach=15.0,over=0.0085):
+    """a band round the neck that turns over and falls; point: longer in front; gap: degrees open at the throat.
+    inner: mm it stands off the neck; reach: how far out it falls; over: metres it lies off the trunk (more than what is under it)"""
     g=rad(gap)
     def fn(S,T):
         phi=g+S*(2*math.pi-2*g); f=np.exp(-((np.degrees(np.abs(pdiff(phi,0)))-gap)/34)**2)
         z=np.interp(T,[0,0.26,0.40,0.54,0.94,1],[-150,-118-stand*0,-112,-116,-147,-146])+np.interp(T,[0,0.26,0.40,0.54,1],[0,1,1,1,0.4])*stand
         z=z-(point*f+big*8)*smoothstep(0.5,1,T)+13*np.sin(phi)**2*smoothstep(0.5,1,T)*fall-6*f*smoothstep(0.45,0.2,T)
-        off=np.interp(T,[0,0.26,0.40,0.54,0.94,1],[4,5.5,8.5,14,26,23])+big*14*smoothstep(0.5,1,T)+1.6*np.sin(phi*7+1)*smoothstep(0.5,1,T)
-        P=neck_ring(phi,z,off); Q=outside(P,0.0135+(0.004 if T is None else 0)); k=smoothstep(0.55,0.75,T)[...,None]; return P*(1-k)+Q*k
+        off=inner+np.interp(T,[0,0.26,0.40,0.54,0.94,1],[0,1.5,4.0,7.5,reach,reach-3])+1.6*np.sin(phi*7+1)*smoothstep(0.5,1,T)
+        P=neck_ring(phi,z,off); Q=outside(P,over+0.0015-0.004*smoothstep(0.93,1.0,T)); k=smoothstep(0.55,0.75,T)[...,None]; return P*(1-k)+Q*k
     def d(part,S,T,P,col,h,rg):
         e=np.minimum(np.minimum(S,1-S)*0.42,(1-T)*0.10); col=mix(col,col*0.66,stitch(e-0.006,(S*0.4+T*0.1),0.0012,0.007)*0.6); h=h+0.0010*np.exp(-((e-0.002)/0.003)**2)
         col=mix(col,col*0.72,np.exp(-((T-0.40)/0.10)**2)*0.5*(0.3+me.skin['dirt'])); return col*(1+0.05*np.sin(S*40+T*5))[...,None],h+0.0008*np.sin(S*40+T*5),rg
@@ -197,7 +198,7 @@ def garment_breeches(dye='brown',full=1.0,below=0.050,mends=(),fly=True,ribbons=
         bt=[A.at(np.array(sg*0+12.0),np.array(u1-0.012),leg_r(sd,np.array(12.0),np.array(u1-0.012))+0.006)] ; bt+= [torso_front(np.array(0.004),np.array(zz),0.016) for zz in (0.955,0.925,0.895)] if fly else []
         own=[m for m in mends if (m['at'][0]>cx(m['at'][2]))==(sg>0)]
         ss=np.array([0,28,56,78,90,128,180,232,270,282,304,332,360])/360
-        grid('breech'+sd,'breech',fn,ss,[0,0.03,0.075,0.13,0.22,0.34,0.48,0.60,0.70,0.80,0.90,1.0],leg_weights(sd),px=px,closed=True,lod=((7,6),(5,4)),
+        grid('breech'+sd,'breech',fn,ss,[0,0.03,0.085,0.15,0.27,0.43,0.58,0.72,0.86,1.0],leg_weights(sd),px=px,closed=True,lod=((7,6),(5,4)),
              cull=lambda v: v[2]>0.875 and abs(v[0]-cx(v[2]))<0.010,paint=Paint(dye,decos(dec,worn(own),buttons(bt,0.0058),mud(0.62,0.35*(mud_*2)) if mud_ else None),weave=0.0003,period=4,seed=15))
         if ribbons:
             c=A.at(np.array(8.0),np.array(u1-0.010),leg_r(sd,np.array(8.0),np.array(u1-0.01))+0.010)
@@ -217,7 +218,7 @@ def garment_stockings(dye='moorit',slack=0.4,garter=None,rib=True,px=(128,192),m
             if rib: r=np.sin(S*2*math.pi*34); h=h+0.0008*r+0.0003*np.sin(T*330)*np.abs(r); col*=(1+0.08*r)[...,None]
             f=leg_r(sd,q,u); from scipy.ndimage import gaussian_filter as G; k=G(f,(1,6),mode=('nearest','wrap'))-G(f,(5,22),mode=('nearest','wrap')); col*=(1+np.clip(k*70*MU,-0.16,0.10))[...,None]
             cl=np.exp(-((((q-0+180)%360-180)*0.0009)/0.0016)**2)*smoothstep(0.55,0.62,T); return mix(col,col*0.6,cl*0.6),h,rg
-        grid('stock'+sd,'stock',fn,lin(11),[0,0.14,0.28,0.44,0.60,0.74,0.84,0.92,1.0] if MAN else [0,0.25,0.5,0.8,1.0],leg_weights(sd,False),px=px,key='stock',closed=True,lod=((6,4),(4,3)) if MAN else ((5,2),(4,2)),paint=Paint(dye,decos(dec,mud(0.26,mud_)),weave=0.0002,period=3,bake=0.8,seed=13))
+        grid('stock'+sd,'stock',fn,lin(11),[0,0.16,0.33,0.52,0.70,0.85,1.0] if MAN else [0,0.25,0.5,0.8,1.0],leg_weights(sd,False),px=px,key='stock',closed=True,lod=((6,4),(4,3)) if MAN else ((5,2),(4,2)),paint=Paint(dye,decos(dec,mud(0.26,mud_)),weave=0.0002,period=3,bake=0.8,seed=13))
         if garter and MAN:
             def gf(S,T,A=A,sd=sd,L1=L1): q=S*360; u=L1+0.062+0.013*T+0.002*np.sin(np.radians(q)); return A.at(q,u,leg_r(sd,q,u)+np.interp(T,[0,0.3,0.7,1],[0.002,0.0065,0.0065,0.002]))
             grid('garter'+sd,'lace',gf,lin(9),[0,0.3,0.7,1.0],leg_weights(sd,False),px=(64,32),key='garter',closed=True,paint=Flat(globals()['dye'](garter)[0],0.8,0.12))
@@ -329,7 +330,7 @@ def garment_coat(dye='ochre',long=0.62,flare=1.0,open=(0.055,0.070,0.085,0.12),b
     deg=np.array([0,16,36,56,74,92,112,136,158,180]); ss=np.r_[deg,(360-deg[:-1])[::-1]]/360; ss=np.r_[0,0.018,(0.018+0.964*ss)[1:-1],0.982,1]
     k=(1.02-long)/(1.34-long); ts=[0,0.025]+[0.025+0.955*a for a in (k*0.33,k*0.66,k,k+(1-k)*0.28,k+(1-k)*0.55,k+(1-k)*0.80)]+[0.98,1]
     grid('coat','coat',fn,ss,ts,hang_weights(0.95,0.90,0.62),px=px,lod=((11,6),(7,4)),push=0.004,paint=Paint(dye,decos(dec,worn(mends),faded(faded_),mud(long+0.16,mud_) if mud_ else None,buttons(bs,0.0066,buttons_ or 'hide',(-1,0,0)) if bs else None),weave=0.0003,period=4,seed=21))
-    if collar_: collar('cocol',dye,gap=40,stand=-4,big=0.35+0.65*(collar_-1),point=4,wool=True,deco=lambda part,S,T,P,col,h,rg:(col*0.93,h,rg),seed=24)
+    if collar_: collar('cocol',dye,gap=40,stand=-4,big=0.2+0.8*(collar_-1),point=5,inner=17,reach=26+14*(collar_-1),over=base+0.0065,wool=True,deco=lambda part,S,T,P,col,h,rg:(col*0.93,h,rg),seed=24)
     sleeves('co',sleeves_,ease,dye,px=(128,256),cuff=cuff or None,coat=True,wool=True,mends=elbows,seed=22,deco=faded(faded_))
     body.LAYER=''
 def garment_leather_apron(dye='buff',long=0.44,bib=0.0,wide=72,off=0.030,tie='hide',wear=0.7,px=(256,256)):
@@ -352,7 +353,7 @@ def garment_belt(dye='hide',buckle='weld',off=0.024,z=0.985,px=(256,32)):
     def d(part,S,T,P,col,h,rg):
         x,y,_=loc(P); fr=y<0; o=np.maximum(np.abs(x)-0.016,np.abs(T-0.5)*0.026-0.012); ring_=smoothstep(0.0,-0.001,o)*smoothstep(-0.0055,-0.0045,o)*fr; col=mix(col,globals()['dye'](buckle)[1],ring_)
         s=stitch((0.5-np.abs(T-0.5))*0.026-0.004,S,0.0009,0.005); return mix(col,col*0.5,s*0.6),h+0.0018*ring_-0.0004*s,np.where(ring_>0.5,0.35,rg)
-    grid('belt','band',bf,lin(17),[0,0.15,0.85,1.0],torso_weights,px=px,closed=True,lod=((9,2),(6,2)),paint=Paint(dye,d,weave=0.00005,rough=0.6,bake=0,seed=27))
+    grid('belt','band',bf,lin(15),[0,0.15,0.85,1.0],torso_weights,px=px,closed=True,lod=((9,2),(6,2)),paint=Paint(dye,d,weave=0.00005,rough=0.6,bake=0,seed=27))
 
 # ================================================================== dressing
 ORDER=['stockings','shoes','boots','shirt','shift','breeches','petticoat','skirt','bodice','jerkin','apron','leather_apron','belt','kerchief','coat','shawl']
