@@ -49,6 +49,7 @@ func _initialize() -> void:
 	m.swap("")
 	await _typing()
 	await _going()
+	await _binding()
 	await _doing()
 	await _over_the_hill()
 	print("failures ", bad)
@@ -139,6 +140,7 @@ func _doing() -> void:
 	said("\\fast")
 	check("and not", m.brisk == 1.0)
 	check("how to bind", "rope" in said("\\how bind"))
+	guide.go("jam 3")
 	check("where", "jam" in said("\\where"))
 	check("the first job is Edgar's", "Edgar" in said("\\jobs"))
 	said("\\next")
@@ -179,3 +181,105 @@ func _over_the_hill() -> void:
 		check("over there, %s" % n, _dry() and m.pos.distance_to(here) < 0.6)
 	await _cross("\\go mill", false)
 	check("and home by the mill", Vector2(m.pos.x, m.pos.z).distance_to(m.land.spot("mill")) < 22.0)
+
+# ---- the rope ----
+
+func _press(k: Key) -> void:
+	press(k)
+	await wait(0.1)
+
+func _click() -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		Input.parse_input_event(e)
+		Input.flush_buffered_events()
+	await wait(0.1)
+
+func _hold(t: String) -> void:
+	while m.hands.current() != t:
+		await _press(KEY_O)
+
+func _look(b: Node3D) -> bool:
+	for t: float in [0.0, 0.5, -0.5, 0.8, -0.8]:
+		var p: Vector3 = b.global_position + b.global_basis.y.normalized() * float(b.get_meta("half")) * t
+		var d: Vector3 = p - m.cam.global_position
+		m.yaw = atan2(-d.x, -d.z)
+		m.pitch = atan2(d.y, Vector2(d.x, d.z).length())
+		await wait(0.12)
+		if m.target == b:
+			return true
+	return false
+
+## Three light logs out of the jam, lying at these places: [x, z, turn].
+func _strew(at: Array) -> Array:
+	var out := []
+	for a: Array in at:
+		var may: Array = m.place.jam.logs.filter(func(p: Dictionary) -> bool: return p.r < 0.2 and p.long < 5.0)
+		var p: Dictionary = may.reduce(func(p: Dictionary, q: Dictionary) -> Dictionary: return q if q.a.y + q.b.y > p.a.y + p.b.y else p)
+		m.place.cut_all(p.id)
+		var b: RigidBody3D = m.place.take(p.id).body
+		b.remove_meta("shove")
+		b.linear_velocity = Vector3.ZERO
+		var way := Vector3(cos(a[2]), 0, sin(a[2]))
+		b.global_transform = Transform3D(Basis(way.cross(Vector3.UP), way, Vector3.UP), Vector3(a[0], m.land.height(a[0], a[1]) + 0.5, a[1]))
+		out.append(b)
+	await wait(2.5)
+	return out
+
+func _bunches() -> Array:
+	return m.drift.loose.filter(func(b: RigidBody3D) -> bool: return b.get_meta("bound"))
+
+func _binding() -> void:
+	guide.go("jam 1")
+	await _hold("rope")
+	# As in their picture: two along the edge of the water, and a third lying across under them.
+	var logs := await _strew([[7.2, 4.4, 1.35], [8.0, 4.6, 1.25], [7.4, 6.2, 0.2]])
+	m.pos = Vector3(9.8, m.land.height(9.8, 5.2) + 0.05, 5.2)
+	await wait(0.2)
+	var bunch: Node3D = m.get_node("Bunch")
+	check("three lying as roughly as in their picture are near enough (%d)" % bunch.with_it(logs[1]).size(), bunch.with_it(logs[1]).size() == 3)
+	check("one of them can be clicked", await _look(logs[1]))
+	await _click()
+	await wait(1.6)
+	check("the rope binds them, and set right", _bunches().size() == 1 and _bunches()[0].get_meta("right") and _bunches()[0].get_meta("parts").size() == 3)
+	m.crew.rented = true
+	for i in 2:
+		m.crew.stand_clear(i)
+	await wait(1.5)
+	if _bunches():
+		await _look(_bunches()[0])
+		await _click()
+	check("and the rope again ties it to Juno", m.crew.tied and m.crew.cargo == (_bunches()[0] if _bunches() else null))
+	await wait(5.0)
+	m.crew.pull()
+	for i in 200:
+		await wait(0.25)
+		if not m.crew.pulling:
+			break
+	check("who draws it to the pile", m.how.values().count("bunch") == 3)
+	# What is wrong, said each time.
+	logs = await _strew([[9.6, 5.0, 0.0], [9.6, 5.6, 0.1], [10.0, 9.8, 0.0]])
+	check("two and one too far off", bunch.why(logs[0]) == ["far", logs[2]])
+	m.pos = Vector3(9.4, m.land.height(9.4, 7.4) + 0.05, 7.4)
+	await _look(logs[1])
+	await _click()
+	check("and it says so", _bunches().is_empty() and _told_why())
+	m._let_go()
+	m.held = m.drift.hold(logs[2], logs[2].global_position, m._hand_at)
+	m.drift.let_go(logs[2])
+	m.held = {}
+	logs[2].global_transform.origin = Vector3(9.8, m.land.height(9.8, 6.6) + 0.3, 6.6)
+	logs[2].rotate_y(0.4)
+	bunch.set_down(logs[2])
+	await wait(2.0)
+	var way: Vector3 = bunch._level(logs[2])
+	check("a log let go beside another is laid along it", absf(way.dot(bunch._level(logs[1]))) > 0.97 and bunch.with_it(logs[2]).size() == 3)
+	await _look(logs[2])
+	await _click()
+	await wait(1.6)
+	check("and then the three are a bunch", _bunches().size() == 1 and _bunches()[0].get_meta("right"))
+
+func _told_why() -> bool:
+	return line.hang > 0.0 and line.reply.text != ""

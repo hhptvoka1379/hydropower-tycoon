@@ -21,7 +21,7 @@ const Tale := preload("res://logic/tale.gd")
 ##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
 ##   shout(words) -> bool                 true if nobody else should answer
 ##   tone(how, kind, thing) -> bool       1, 2 or 3 was pressed: "kind", "dry" or "rude", to whatever is before you
-const PARTS := ["manor", "thicket", "channels", "cottage", "far", "talker", "guide", "line"]
+const PARTS := ["manor", "thicket", "channels", "cottage", "far", "talker", "bunch", "guide", "line"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
@@ -374,7 +374,10 @@ func _shine(n: Node, m: Material) -> void:
 
 func use() -> void:
 	if held:
+		var was: RigidBody3D = held.body
 		_let_go()
+		if is_instance_valid(was):
+			get_node("Bunch").set_down(was)
 		return
 	if twine:
 		if target_kind == "loose":
@@ -472,9 +475,7 @@ func _bind(body: RigidBody3D) -> void:
 	var i := may.find(body)
 	var got: Array = Haul.beside(may.map(func(b: RigidBody3D) -> Array: return drift.logs_in(b)[0].slice(2)), i) if i >= 0 else []
 	if got.size() < Haul.FEW:
-		sound.rustle.play()
-		if Vector2(place.bram.position.x - pos.x, place.bram.position.z - pos.z).length() < EARSHOT:
-			place.bram.say("Three at the least, up on the bank, or it’s no bunch.")
+		get_node("Bunch").explain(body)
 		return
 	sound.rustle.play()
 	_drop_sight()
