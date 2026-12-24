@@ -8,8 +8,8 @@ varying float flesh;                 // how much light goes a little way in
 varying float nap;                   // how much the edges light up
 varying float dull;                  // of the glaze
 
-const float NEAR = 2.6;              // threads begin to fade here, and are gone at FAR
-const float FAR = 6.0;
+const float NEAR = 3.0;              // threads begin to fade here, and are gone at FAR
+const float FAR = 8.0;
 
 // Metres to one piece of each kind: linen, twill, knit, felt, leather, crackle.
 float piece(int kind) {
@@ -56,7 +56,7 @@ void light() {
 			float nh = clamp(dot(NORMAL, h), 0.0, 1.0);
 			float a = mix(0.05, 0.30, dull);
 			float d = nh * nh * (a * a - 1.0) + 1.0;
-			SPECULAR_LIGHT += lit * nl * slant * min(a * a / (PI * d * d), 6.0) * 0.55;
+			SPECULAR_LIGHT += lit * nl * min(slant, 0.10) * min(a * a / (PI * d * d), 6.0) * 0.55;
 		}
 	}
 }

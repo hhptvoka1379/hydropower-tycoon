@@ -487,7 +487,7 @@ static func _cap(clay: Body.Clay) -> void:
 			clay.point(on.call(x + 0.03 * sin(j * 1.1), y + 0.04 * sin(k * 0.9), -0.0010 if edge else 0.0026), blue.darkened(0.15) if edge else blue)
 			if j > 0 and k > 0:
 				var i := clay.v.size() - 1
-				clay.quad(i - 10, i - 1, i, i - 9)
+				clay.quad(i - 9, i, i - 1, i - 10)
 	clay.kind = Body.LINEN
 	for q in 4:
 		for k in 5:

@@ -6,6 +6,7 @@ extends Node3D
 ## each body stands in its own file, never from fixed angles. "Here" below means in the file's own space.
 
 const Body := preload("res://scripts/body.gd")
+const Worn := preload("res://scripts/worn.gd")
 const NEAR := 25.0           # beyond this the clips play as they are
 const FAR := 70.0            # and beyond this only while walking, a few times a second
 const LODS := [[0.0, 12.0], [12.0, 35.0], [35.0, 400.0]]
@@ -117,7 +118,9 @@ func _put_on() -> void:
 	add_child(scene)
 	bones = scene.find_children("*", "Skeleton3D", true, false)[0]
 	var player: AnimationPlayer = scene.find_children("*", "AnimationPlayer", true, false)[0]
+	var all: Array[MeshInstance3D] = []
 	for n: MeshInstance3D in scene.find_children("*_LOD*", "MeshInstance3D", true, false):
+		all.append(n)
 		var l := int(n.name.right(1))
 		n.visibility_range_begin = LODS[l][0]
 		n.visibility_range_end = LODS[l][1]
@@ -128,6 +131,7 @@ func _put_on() -> void:
 			near_mesh = n
 			for i in n.mesh.get_blend_shape_count():
 				shapes[String(n.mesh.get_blend_shape_name(i))] = i
+	Worn.put(name_, all, bones)
 	if not _known.has(name_):
 		_known[name_] = _learn(player)
 	make = _known[name_]
