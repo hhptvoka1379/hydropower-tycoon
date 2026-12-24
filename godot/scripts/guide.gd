@@ -353,7 +353,7 @@ func press(n: int) -> void:
 			m.swap("")
 			to_job(j)
 			return
-	m.sound.rustle.play()
+	m.sounds.hand("paper")
 
 # ---- the pole ----
 

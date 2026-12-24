@@ -89,7 +89,7 @@ func tool(kind: String, thing: Node3D, with: String, at: Vector3) -> bool:
 	match kind:
 		"thicket":
 			if with != "billhook":
-				_sound("rustle", 1.0)
+				m.sounds.at("twigs", at)
 			elif m.played >= ready_at:
 				ready_at = m.played + BEAT
 				_cut(thing, at)
@@ -97,9 +97,9 @@ func tool(kind: String, thing: Node3D, with: String, at: Vector3) -> bool:
 		"bough":
 			var i: int = thing.get_meta("spot")
 			if with == "billhook":
-				_sound("knock", 1.5)          # too thick for this
+				m.sounds.at("chop", at, 1.1)          # too thick for this
 			elif spots[i].clumps.any(func(n: Node3D) -> bool: return clumps[n].tie):
-				_sound("knock", 0.45)         # it rocks, and what has grown round it holds
+				m.sounds.at("creak", at, 0.8)         # it rocks, and what has grown round it holds
 				_nudge(spots[i].bough)
 			elif with == "lever":
 				if m.played >= ready_at:
@@ -386,14 +386,13 @@ func _cut(n: Node3D, at: Vector3) -> void:
 	var gone := _take_pieces(c, s.root.to_local(at))
 	for p: Dictionary in gone:
 		_fall(s, p)
-	_sound("knock", randf_range(1.55, 1.85))
-	_sound("rustle", randf_range(0.85, 1.25))
+	m.sounds.at("chop", at)
 	_shreds(at, 26 if c.done >= c.cuts else 12)
 	if c.done >= c.cuts:
 		if m.target == n:
 			m._drop_sight()
 		_down(n)
-		_sound("knock", 0.7)
+		m.sounds.at("twigs", at, 0.7)
 	else:
 		_shape(c)
 		var tw := n.create_tween()
@@ -491,11 +490,6 @@ func _shreds(at: Vector3, many: int) -> void:
 	p.emitting = true
 	get_tree().create_timer(1.3).timeout.connect(p.queue_free)
 
-func _sound(what: String, pitch: float) -> void:
-	var a: AudioStreamPlayer = m.sound[what]
-	a.pitch_scale = pitch
-	a.play()
-
 # ---- the fallen wood ----
 
 func _ground(p: Vector3) -> float:
@@ -536,7 +530,7 @@ func _home(i: int) -> Array:
 func _heave(i: int, all := false) -> void:
 	var s: Dictionary = spots[i]
 	var b: Dictionary = s.bough
-	_sound("knock", 0.65 if s.kind == "trunk" else 0.8)
+	m.sounds.at("creak", (b.a + b.b) * 0.5, 0.8 if s.kind == "trunk" else 1.0)
 	if b.left <= 0:
 		_nudge(b)
 		return
@@ -584,7 +578,7 @@ func _take(i: int, at: Vector3) -> void:
 	drag = {i = i, end = "a" if at.distance_to(b.a) < at.distance_to(b.b) else "b"}
 	m.player.add_collision_exception_with(b.solid)
 	m._drop_sight()
-	_sound("rustle", 0.7)
+	m.sounds.at("twigs", at, 0.8)
 
 func _drag(dt: float) -> void:
 	var i: int = drag.i
@@ -630,7 +624,7 @@ func _drop() -> void:
 	b.b.y = _ground(b.b) + b.lift[1]
 	_lay(b)
 	drag = {}
-	_sound("knock", 0.55)
+	m.sounds.at("thud", (b.a + b.b) * 0.5)
 	if not _aside(i) and _off(i, b.a, b.b) >= NEARLY:
 		_heave(i, true)
 	get_tree().create_timer(0.8).timeout.connect(func() -> void: m.player.remove_collision_exception_with(b.solid))

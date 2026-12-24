@@ -8,8 +8,10 @@ const DIR := "res://audio/"
 const TABLE := {
 	"thud": [4, -4.0, 5.0], "timber": [4, -5.0, 6.0], "crack": [4, -4.0, 7.0], "roll": [1, -5.0, 6.0],
 	"chop": [4, -4.0, 6.0], "twigs": [5, -6.0, 3.0], "spade": [6, -6.0, 4.0], "prod": [3, -7.0, 3.0],
+	"bite": [5, -4.0, 6.0], "give": [4, -4.0, 6.0], "drag": [4, -7.0, 4.0],
 	"splash": [3, -4.0, 7.0], "creak": [5, -6.0, 5.0], "groan": [3, -3.0, 12.0], "rope": [3, -7.0, 3.0],
-	"cloth": [5, -9.0, 2.0], "robin": [6, -8.0, 4.0],
+	"coin": [4, -9.0, 2.0], "paper": [4, -9.0, 2.0], "straw": [4, -8.0, 3.0], "whet": [3, -9.0, 5.0],
+	"anvil": [3, -8.0, 7.0], "gate": [3, -8.0, 5.0], "cloth": [5, -9.0, 2.0], "robin": [6, -8.0, 4.0],
 	"grass": [6, -12.0, 3.0], "mud": [4, -11.0, 3.0], "plank": [4, -9.0, 3.0], "wade": [4, -10.0, 3.0],
 }
 const VOICES := 14            # at once, not counting what never stops
@@ -22,6 +24,9 @@ var old := {}
 var takes := {}               # name: AudioStreamRandomizer
 var voices: Array[AudioStreamPlayer3D] = []
 var turn := 0
+var was := {}                 # loose timber: how fast it was falling, and whether it was wet
+var rolled := 0.0
+var purse := -1
 
 func _ready() -> void:
 	for s: String in TABLE:
@@ -62,7 +67,11 @@ func _loop(s: String, db: float, reach := 6.0) -> AudioStreamPlayer3D:
 	a.play(randf() * a.stream.get_length())
 	return a
 
-func _process(_dt: float) -> void:
+func _process(dt: float) -> void:
+	_timber(dt)
+	if purse >= 0 and m.pockets.pence != purse:      # paid, or paid out
+		hand("coin")
+	purse = m.pockets.pence
 	var p: Vector3 = m.player.position
 	var x: float = m.land.cx(p.z)
 	old.stream.position = Vector3(x, m.land.water_level(x, p.z), p.z)
@@ -72,6 +81,26 @@ func _process(_dt: float) -> void:
 		if near > most:
 			most = near
 			old.rush.position = Vector3(s.at.x, m.land.water_level(s.at.x, s.at.y), s.at.y)
+
+## Logs that come down on the grass, go into the water, or roll.
+func _timber(dt: float) -> void:
+	rolled -= dt
+	var now := {}
+	for b: RigidBody3D in m.drift.loose:
+		var v := b.linear_velocity
+		var p := b.global_position
+		var top: float = m.drift.level.call(p)
+		var wet: bool = p.y - float(b.get_meta("r")) < top and top - m.land.height(p.x, p.z) > 0.05
+		var before: Array = was.get(b.get_instance_id(), [v.y, wet])
+		now[b.get_instance_id()] = [v.y, wet]
+		if wet and not before[1] and before[0] < -0.8:
+			at("splash", b.global_position)
+		elif not wet and before[0] < -1.2 and v.y > before[0] + 0.4:
+			at("thud", b.global_position)
+		elif not wet and rolled <= 0.0 and absf(b.angular_velocity.dot(b.global_basis.y)) > 1.5 and Vector2(v.x, v.z).length() > 0.5:
+			rolled = 1.2
+			at("roll", b.global_position)
+	was = now
 
 func _takes(s: String) -> AudioStreamRandomizer:
 	var r := AudioStreamRandomizer.new()

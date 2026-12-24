@@ -397,7 +397,7 @@ func use(kind: String, thing: Node3D) -> bool:
 		m._drop_sight()
 		m.place.satchel.visible = false
 		m.place.satchel.position.y = -50.0
-		m.sound.rustle.play()
+		m.sounds.hand("cloth")
 		pike.say(Words.SATCHEL.sold[stand + 1] % Talk.pence(price))
 	else:
 		pike.say(Words.SATCHEL.dear[stand + 1] % Talk.pence(price))
