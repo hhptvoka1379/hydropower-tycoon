@@ -50,6 +50,7 @@ func _initialize() -> void:
 	await _typing()
 	await _going()
 	await _doing()
+	await _over_the_hill()
 	print("failures ", bad)
 	quit(bad)
 
@@ -78,7 +79,7 @@ func _typing() -> void:
 	press(KEY_TAB, 9)
 	check("Tab finishes it", line.text == "\\help")
 	press(KEY_ENTER, 13)
-	check("help lists every one", Commands.names().all(func(n: String) -> bool: return ("\\" + n) in line.reply.text))
+	check("help lists every one", Commands.names().all(func(n: String) -> bool: return n == "hob" or ("\\" + n) in line.reply.text))
 	type("\\h")
 	press(KEY_TAB, 9)
 	press(KEY_TAB, 9)
@@ -154,3 +155,27 @@ func _doing() -> void:
 				break
 		check("jam %d is cleared at a word: it runs, it is finished, nothing drowned" % (i + 1), m.tale.has("running", {jam = i}) and m.tale.has("finished", {jam = i}) and m.place.sites[i].jam.floods == 0 and m.place.sites[i].timber.is_empty())
 	check("clear twice is nothing", "already" in said("\\clear"))
+
+func _cross(words: String, beyond: bool) -> void:
+	said(words)
+	for i in 240:
+		await wait(0.25)
+		var now := root.get_node_or_null("Main")
+		if now and now != m and now.is_node_ready():
+			m = now
+			break
+	line = m.get_node("Line")
+	guide = m.get_node("Guide")
+	await wait(1.5)
+	check("%s: over the hill and there" % words, m.tale.beyond == beyond and m.mode == "" and _dry())
+
+func _over_the_hill() -> void:
+	await _cross("\\go great jam", true)
+	check("by the great jam", Vector2(m.pos.x, m.pos.z).distance_to(m.place.sites[0].at) < 25.0)
+	for n: String in guide.places():
+		guide.go(n)
+		var here: Vector3 = m.pos
+		await wait(0.4)
+		check("over there, %s" % n, _dry() and m.pos.distance_to(here) < 0.6)
+	await _cross("\\go mill", false)
+	check("and home by the mill", Vector2(m.pos.x, m.pos.z).distance_to(m.land.spot("mill")) < 22.0)

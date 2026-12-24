@@ -109,9 +109,11 @@ static func number(c: Dictionary, said: String) -> Variant:
 		return "Between %d and %d, for \\%s." % [c.range[0], c.range[1], c.name]
 	return n
 
-static func help() -> String:
+static func help(but := []) -> String:
 	var out := PackedStringArray()
 	for c: Dictionary in ALL:
+		if c.name in but:
+			continue
 		out.append("\\%s%s   %s" % [c.name, " " + c.after if c.has("after") else "", c.plain])
 	return "\n".join(out) + "\nTab finishes a word. Up brings back the last. Escape leaves."
 

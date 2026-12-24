@@ -5,11 +5,11 @@ const Shape := preload("res://scripts/shape.gd")
 const Commands := preload("res://logic/commands.gd")
 
 const LEFT := -0.4
-const LOW := -0.275
+const LOW := -0.262
 const AWAY := -0.62
-const TALL := 0.03           # a letter
+const TALL := 0.037           # a letter
 const FAST := 2.6            # how much quicker you are after \fast
-const FAINT := 0.42
+const FAINT := 0.5
 
 var m: Node3D
 var open := false
@@ -23,6 +23,7 @@ var typed: Label3D
 var ghost: Label3D           # how it might go on
 var others: Label3D          # and what else it might be
 var reply: Label3D
+var nib: MeshInstance3D      # where the next letter goes
 var hang := 0.0
 var t := 0.0
 
@@ -30,16 +31,29 @@ func _ready() -> void:
 	past = m.tale.kept.get_or_add("said", [])
 	typed = _label(Vector3(LEFT, LOW, AWAY), TALL, Color(0.97, 0.93, 0.82))
 	ghost = _label(Vector3(LEFT, LOW, AWAY), TALL, Color(0.97, 0.93, 0.82, FAINT))
-	others = _label(Vector3(LEFT, LOW - 0.034, AWAY), TALL * 0.62, Color(0.97, 0.93, 0.82, 0.62))
-	reply = _label(Vector3(LEFT, LOW + 0.036, AWAY), TALL * 0.8, Color(0.97, 0.93, 0.82))
+	others = _label(Vector3(LEFT, LOW - 0.036, AWAY), TALL * 0.66, Color(0.97, 0.93, 0.82, 0.75))
+	reply = _label(Vector3(LEFT, LOW + 0.03, AWAY), TALL * 0.74, Color(0.97, 0.93, 0.82))
 	reply.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	reply.width = 0.8 / reply.pixel_size
+	reply.width = 0.84 / reply.pixel_size
 	reply.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+	nib = MeshInstance3D.new()
+	nib.mesh = QuadMesh.new()
+	nib.mesh.size = Vector2(0.0022, TALL * 0.8)
+	var ink := StandardMaterial3D.new()
+	ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ink.albedo_color = Color(0.97, 0.93, 0.82)
+	ink.no_depth_test = true
+	ink.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	ink.render_priority = 41
+	nib.material_override = ink
+	nib.visible = false
+	m.cam.add_child(nib)
 
 func _label(at: Vector3, tall: float, c: Color) -> Label3D:
 	var l := Shape.words(m.cam, "", tall, c, at)
 	l.outline_modulate = Color(0.08, 0.06, 0.045, 0.95 * minf(1.0, c.a + 0.2))
-	l.outline_size = 26
+	l.outline_size = 44
 	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	l.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	l.no_depth_test = true
@@ -71,12 +85,12 @@ func key(e: InputEventKey) -> bool:
 			if text.length() <= 1:
 				shut()
 			else:
-				_set(text.left(-1))
+				_type(text.left(-1))
 		KEY_UP: _back(-1)
 		KEY_DOWN: _back(1)
 		_:
 			if e.unicode >= 32 and not (e.unicode in [92, 47] and text == "\\") and text.length() < 60:
-				_set(text + char(e.unicode))
+				_type(text + char(e.unicode))
 	return true
 
 func begin() -> void:
@@ -85,7 +99,7 @@ func begin() -> void:
 	hang = 0.0
 	if m.mode not in ["", "map"]:
 		m.swap("")
-	_set("\\")
+	_type("\\")
 
 func shut() -> void:
 	open = false
@@ -95,7 +109,7 @@ func _known() -> Dictionary:
 	var guide := m.get_node_or_null("Guide")
 	return {"go": guide.known() if guide else [], "how": Commands.HOW.keys()}
 
-func _set(to: String) -> void:
+func _type(to: String) -> void:
 	text = to
 	stem = to
 	pick = -1
@@ -104,7 +118,7 @@ func _set(to: String) -> void:
 
 func _tab() -> void:
 	if ends.size() == 1 and pick == 0:            # nothing else it could be: on to what follows it
-		_set(text)
+		_type(text)
 	if ends.is_empty():
 		return
 	pick = (pick + 1) % ends.size()
@@ -113,7 +127,7 @@ func _tab() -> void:
 
 func _back(by: int) -> void:
 	back = clampi(back + by, 0, past.size())
-	_set(past[back] if back < past.size() else "\\")
+	_type(past[back] if back < past.size() else "\\")
 
 func _enter() -> void:
 	var said := text
@@ -128,13 +142,14 @@ func answer(words: String) -> void:
 	hang = clampf(1.5 + words.length() * 0.055, 3.0, 40.0)
 
 func _write() -> void:
-	typed.text = text + ("‸" if typed.font.has_char(0x2038) else "")
+	typed.text = text
 	var to: String = ends[maxi(pick, 0)] if ends else ""
 	ghost.text = to.substr(stem.length() if pick < 0 else text.length()) if to.to_lower().begins_with(text.to_lower()) else ""
 	var c := Commands.find(Commands.split(text)[0])
 	if c.has("range") and " " in text and ghost.text == "":
 		ghost.text = "" if text.right(1) != " " else str(c.range[0])
 	ghost.position.x = LEFT + typed.font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, typed.font_size).x * typed.pixel_size
+	nib.position = ghost.position + Vector3(0.002, TALL * 0.52, 0)
 	var more := PackedStringArray()
 	if c.has("range") and " " in text:
 		more.append("from %d to %d" % [c.range[0], c.range[1]])
@@ -152,6 +167,7 @@ func _process(dt: float) -> void:
 	hang -= dt
 	for l: Label3D in [typed, ghost, others]:
 		l.visible = open
+	nib.visible = open and fmod(t, 1.0) < 0.6
 	reply.visible = hang > 0.0 and not open
 	reply.modulate.a = clampf(hang * 1.5, 0.0, 1.0)
 	reply.outline_modulate.a = reply.modulate.a * 0.95
@@ -173,7 +189,7 @@ func run(said: String) -> String:
 			return "There’s no \\%s. \\%s, was it?" % [word, near]
 	var guide: Node3D = m.get_node("Guide")
 	match c.name:
-		"help": return Commands.help()
+		"help": return Commands.help(["hob"] if not m.has_node("Hob") else [])
 		"go": return guide.go(rest)
 		"jobs": return guide.list()
 		"next": return guide.next()
