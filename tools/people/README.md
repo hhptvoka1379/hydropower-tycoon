@@ -37,8 +37,9 @@ All of them, with what they do, are at the top of `kit/person.py`; a wrong name 
 ## What went wrong, and the cure
 - **Faces looked deformed however they were painted.** The skull was wrong. It is now bone, then flesh, then features (`kit/bones.py`), and measured.
 - **Dark nicks under the eyes.** The eyeball stood 8 mm proud of the cheek. Print the depths before changing paint.
-- **Jagged outlines.** Put columns where the outline is (hat, cap, shoulders); inside the outline the relief carries the form, so save there.
-- **Under-clothes showing through.** Two layers must have their columns at the same angles and follow the same bones. Give the outer one 6 mm or more.
+- **Jagged outlines.** Up to 9,000 triangles close by, coat and all; about 1,500 and 400 further off. Put columns where the outline is (hat, cap, shoulders); inside the outline the relief carries the form, so save there.
+- **Under-clothes showing through.** Two layers must have their columns at the same angles and follow the same bones. Give the outer one 6 mm or more. Do not bend one garment's neckline alone: cut them all to the same trunk.
 - **Loose sheets over the shoulders** left black gaps. A kerchief or shawl is one piece laid over a measured outline (`over_all`).
+- **Feet that snap when they stop.** The game pins the ankle, so the toe may not lift much over 20 degrees.
 - **Sliding feet.** The sole rolls heel, flat, ball at ground speed; the hips ride as high as the leg allows.
 - **Blinks came out of the exporter as nothing.** `rig.export` writes the true values into the file itself.
