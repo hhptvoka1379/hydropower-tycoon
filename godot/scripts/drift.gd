@@ -171,8 +171,8 @@ func _physics_process(dt: float) -> void:
 				var v := body.linear_velocity + body.angular_velocity.cross(arm)
 				var run: Vector3 = flow.call(p)
 				var side := p.x - float(land.cx(p.z))
-				if run.z > 0.3 and absf(side) > 3.5 and absf(p.z - float(land.layout.mill[1])) > 14.0 and not gripped(body):
-					run.x -= signf(side) * minf(absf(side) - 3.5, 1.2) * 0.5      # the stream draws it off the shallows by the bank
+				if run.z > 0.3 and absf(side) > 3.5 + land.extra and absf(p.z - float(land.layout.mill[1])) > 14.0 and not gripped(body):
+					run.x -= signf(side) * minf(absf(side) - 3.5 - land.extra, 1.2) * 0.5      # the stream draws it off the shallows by the bank
 				var f := Vector3(0, 9.8 * under * 1000.0 / Haul.TIMBER, 0) + (run - v) * Vector3(1.6, 2.5, 1.6) * under
 				body.apply_force(f * body.mass / 3.0, arm)
 			var floor_ := float(land.height(p.x, p.z))
@@ -288,7 +288,7 @@ func _step_back(f: Node3D, away: Vector3, startled: bool) -> void:
 			_warned += 1
 			f.say(WARN[_warned % WARN.size()])
 	var side := f.position.x - float(land.cx(f.position.z))
-	if absf(side) < 7.0:            # out of the stream by the nearer bank
+	if absf(side) < 7.0 + land.extra:            # out of the stream by the nearer bank
 		away = (away * 0.6 + Vector3(signf(side), 0, 0)).normalized()
 	var to := f.position + away * 1.6
 	aside[f][0] = 2.5

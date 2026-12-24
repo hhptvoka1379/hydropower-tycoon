@@ -177,7 +177,7 @@ func _side(i: int) -> float:
 
 ## She pulls straight up from the jam along this line, past the pile.
 func _lane(i: int) -> float:
-	return _pile(i).z - 3.8
+	return _pile(i).z - _site(i).pile.wide - 2.1
 
 func _stand_at(i: int) -> Vector2:
 	return land.spot("horse") if i == 0 else Vector2(_pile(i).x - _side(i) * 3.0, _pile(i).z - 4.1)
@@ -607,13 +607,14 @@ func tie(id: String, body: RigidBody3D) -> void:
 		tied = true
 		in_jam = id
 		cargo = body
+		m.sounds.at("rope", p)
 		bram.say("That’s a good hitch. Now mind those lads.")
 		var pile := _pile(yard)
 		var side := _side(yard)
 		var to := Vector2(pile.x - side * 4.6, _lane(yard))
 		if p.z > pile.z + 9.4:
-			var z := clampf(p.z if (p.x - land.cx(p.z)) * side < 7.0 else p.z - 6.0, pile.z + 13.4, pile.z + 27.4)
-			to = Vector2(land.cx(z) + side * PATH, z)
+			var z := clampf(p.z if (p.x - land.cx(p.z)) * side < 7.0 + land.extra else p.z - 6.0, pile.z + 13.4, pile.z + 27.4)
+			to = Vector2(land.cx(z) + side * (PATH + land.extra), z)
 		place.horse.go(to.x, to.y)
 		bram.go(to.x + 1.4, to.y - 1.3)
 
@@ -664,6 +665,7 @@ func pull() -> void:
 		bram.say("Not with the lads down there! Call them clear.")
 	else:
 		pulling = true
+		m.sounds.at("rope", _knot(), 0.85)
 		bram.say("Walk on, Juno!")
 
 func halt() -> void:
@@ -718,7 +720,7 @@ func _horse(dt: float) -> void:
 				var was := cargo
 				_untie()
 				drift.slip(was)
-				m.sound.knock.play()
+				m.sounds.at("timber", was.global_position)
 				h.goal = Vector3.INF
 				place.bram.say("There it goes! All anyhow, that was. Lay them side by side, ends even.")
 				return
@@ -748,7 +750,7 @@ func _set_out() -> void:
 	var side := _side(yard)
 	if p.z <= _pile(yard).z + 9.4:
 		_past_the_pile()
-	elif (p.x - land.cx(p.z)) * side < 7.0:
+	elif (p.x - land.cx(p.z)) * side < 7.0 + land.extra:
 		up_next = true
 		route.assign([Vector2(place.horse.position.x + side * 18.0, place.horse.position.z)])
 	else:
@@ -759,7 +761,7 @@ func _up_the_path() -> void:
 	var side := _side(yard)
 	var z: float = place.horse.position.z - 3.0
 	while z > _lane(yard) + 2.0:
-		route.append(Vector2(land.cx(z) + side * PATH, z))
+		route.append(Vector2(land.cx(z) + side * (PATH + land.extra), z))
 		z -= 4.0
 	route.append(Vector2(_pile(yard).x - side * 4.6, _lane(yard)))
 	_past_the_pile()
@@ -996,7 +998,7 @@ func _labour(i: int, dt: float) -> void:
 			else:
 				lad.turn_to(c.on.global_position)
 				if c.busy > 4.0:
-					m.sound.rustle.play()
+					m.sounds.at("chop", c.on.global_position)
 					site.cut(c.on)
 					c.on = null
 		"hack":
@@ -1024,7 +1026,7 @@ func _labour(i: int, dt: float) -> void:
 				c.job = "home"
 				lad.speed = 1.4
 				var pile := _pile(c.yard)
-				lad.go(pile.x - _side(c.yard) * 2.6, pile.z - 2.4)
+				lad.go(pile.x - _side(c.yard) * 2.6, pile.z - site.pile.wide - 0.7)
 			elif c.busy > 40.0 or (c.busy > 1.0 and not lad.moving()):
 				_leave_it(c)
 			elif fmod(c.busy, 0.7) < dt:      # it may still be on the move

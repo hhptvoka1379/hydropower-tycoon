@@ -6,7 +6,7 @@ extends RefCounted
 ## Lengths are metres, time is seconds. Heights are the world's own; `up` is the top of the bank here,
 ## and the levels below (FULL, EMPTY, full, leak_to) are counted from it.
 
-const COLUMNS := 21          # upright strips the face is measured in
+const STRIP := 0.6           # how wide the upright strips are that the face is measured in
 const GAP := 0.4             # leaves and silt stop a hole up to this tall
 # The names in small letters differ from jam to jam: see tune().
 const FULL := -0.2          # how high the stream will fill the pool
@@ -14,6 +14,9 @@ const EMPTY := -0.95         # below this the stream runs free
 var full := FULL             # lower it and the pool sinks to that by another way out, such as channels, and stays there
 var drains := 0.01           # how fast it does, metres a second. None of that comes down through the ditches.
 var half := 6.0              # half the width of the water at the jam
+var count := 25              # how many logs the floods left
+var parts := 1               # a wide river finds its level by the gap in each of so many parts of its width
+var great := {14: [4.1, 8.3, 0.4]}      # which of them are great trunks: [how far from the middle, length, thickness]
 var seep_in := 0.0025      # the stream refills the pool, metres a second
 var leak_each := 0.0012    # each good prod at the base opens a lasting leak
 var leak_most := 0.009
@@ -42,6 +45,10 @@ func tune(how: Dictionary) -> void:
 	for k: String in how:
 		assert(k in self, "a jam has no " + k)
 		set(k, how[k])
+	if how.has("great"):         # a sheet can only number them in words
+		great = {}
+		for k: Variant in how.great:
+			great[int(k)] = how.great[k]
 
 func setup(ground_: Callable, x: float, z: float, up_ := 0.0) -> void:
 	ground = ground_
@@ -136,7 +143,7 @@ func add(id: String, x: float, z: float, turn: float, long: float, r: float) -> 
 	_low = NAN
 	return p
 
-## The jam as the floods left it: cross timbers, with some driven in end first, and one great trunk.
+## The jam as the floods left it: cross timbers, with some driven in end first, and the great trunks.
 func build(seed_: int) -> void:
 	var r := RandomNumberGenerator.new()
 	r.seed = seed_
@@ -146,16 +153,17 @@ func build(seed_: int) -> void:
 	leak = 0.0
 	load = 0.0
 	floods = 0
-	for i in 25:
+	var wide := half / 6.0
+	for i in count:
 		var best := {}
 		for tries in 9:          # flood timber finds the low places
 			var p := {}
-			if i == 14:
-				p = {id = tag + "great", x = x0 + 4.1 + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = 8.3, r = 0.4}
+			if great.has(i):
+				p = {id = tag + ("great" if great.size() == 1 else "great%d" % i), x = x0 + float(great[i][0]) + r.randf_range(-0.3, 0.3), z = z0 + r.randf_range(-0.1, 0.7), turn = r.randf_range(0.0, 0.16), long = float(great[i][1]), r = float(great[i][2])}
 			elif i % 4 == 3:
-				p = {id = tag + "d%d" % i, x = x0 + r.randf_range(-5.2, 5.2), z = z0 + r.randf_range(-0.6, 0.7), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.6, 4.0), r = r.randf_range(0.11, 0.17)}
+				p = {id = tag + "d%d" % i, x = x0 + r.randf_range(-5.2, 5.2) * wide, z = z0 + r.randf_range(-0.6, 0.7), turn = PI * 0.5 + r.randf_range(-0.6, 0.6), long = r.randf_range(2.6, 4.0), r = r.randf_range(0.11, 0.17)}
 			else:
-				p = {id = tag + "c%d" % i, x = x0 + r.randf_range(-4.8, 4.8), z = z0 + r.randf_range(-1.0, 1.0), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.8, 7.6), r = r.randf_range(0.15, 0.3)}
+				p = {id = tag + "c%d" % i, x = x0 + r.randf_range(-4.8, 4.8) * wide, z = z0 + r.randf_range(-1.0, 1.0), turn = r.randf_range(-0.3, 0.3), long = r.randf_range(3.8, 7.6), r = r.randf_range(0.15, 0.3)}
 			p.merge({brush = false, heaved = 0.0})
 			_lay(p, logs)
 			var y: float = (p.a.y + p.b.y) * 0.5 + 0.8 * absf(p.a.y - p.b.y) / p.long * 2.0
@@ -167,7 +175,7 @@ func build(seed_: int) -> void:
 	var n := 0
 	for i in logs.size():       # brush caught in the upper timbers
 		var p: Dictionary = logs[i]
-		if big(p) or (i > 8 and r.randf() < 0.5 and n < 7):
+		if big(p) or (i > 8 and r.randf() < 0.5 and n < 7 * wide):
 			p.brush = true
 			n += 1
 
@@ -204,8 +212,9 @@ func effort(p: Dictionary) -> float:
 
 func crests() -> Array:
 	var out := []
-	for k in COLUMNS:
-		var x := x0 + lerpf(-half, half, k / (COLUMNS - 1.0))
+	var strips := roundi(half * 2.0 / STRIP)
+	for k in strips + 1:
+		var x := x0 + lerpf(-half, half, k / float(strips))
 		var spans := []
 		for p in logs:
 			var d: float = p.b.x - p.a.x
@@ -228,11 +237,14 @@ func crests() -> Array:
 		out.append(h)
 	return out
 
-## The pool can stand no higher than the lowest place in the jam.
+## The pool can stand no higher than the lowest place in the jam. One gap in a wide river lets only its share by.
 func brim() -> float:
 	if is_nan(_low):
-		_low = crests().min()
-	return clampf(_low, up + EMPTY - 0.1, up + FULL)
+		var c := crests()
+		_low = 0.0
+		for k in parts:
+			_low += clampf(c.slice(k * c.size() / parts, (k + 1) * c.size() / parts).min(), up + EMPTY - 0.1, up + FULL) / parts
+	return _low
 
 func open() -> bool:
 	return level <= up + EMPTY
@@ -296,7 +308,7 @@ func copy() -> RefCounted:
 	j.level = level
 	j.leak = leak
 	j.load = load
-	for k in ["seep_in", "leak_each", "leak_most", "leak_to", "ditches", "ditches_clear", "swept_adds", "hands", "full", "drains", "half", "tag"]:
+	for k in ["seep_in", "leak_each", "leak_most", "leak_to", "ditches", "ditches_clear", "swept_adds", "hands", "full", "drains", "half", "tag", "count", "parts", "great"]:
 		j.set(k, get(k))
 	return j
 

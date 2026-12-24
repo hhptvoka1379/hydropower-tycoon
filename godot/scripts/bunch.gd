@@ -75,7 +75,7 @@ func why(body: RigidBody3D) -> Array:
 	return ["few", best]
 
 func explain(body: RigidBody3D) -> void:
-	m.sound.rustle.play()
+	m.sounds.hand("rope")
 	var w := why(body)
 	var hob := m.get_node_or_null("Hob")
 	if hob:
@@ -140,7 +140,7 @@ func _lay(b: RigidBody3D, to: Transform3D, then := Callable()) -> void:
 
 ## Straight, side by side about the heaviest, which stays where it is. Then round goes the rope.
 func _tie_up(got: Array) -> void:
-	m.sound.rustle.play()
+	m.sounds.hand("rope")
 	m.hands.use()
 	m._drop_sight()
 	var main: RigidBody3D = got.reduce(func(a: RigidBody3D, b: RigidBody3D) -> RigidBody3D: return b if m.drift.kg(b) > m.drift.kg(a) else a)
@@ -170,8 +170,8 @@ func _round(got: Array) -> void:
 	got = got.filter(func(b: Variant) -> bool: return is_instance_valid(b) and not b.is_queued_for_deletion())
 	if got.size() < Haul.FEW:
 		return
-	m.sound.knock.pitch_scale = 1.1
-	m.sound.knock.play()
+	m.sounds.at("timber", got[0].global_position)
+	m.sounds.at("rope", got[0].global_position)
 	m._drop_sight()
 	m.drift.bind(got)
 	made += 1
