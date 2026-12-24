@@ -338,16 +338,17 @@ func _call_out(dt: float) -> void:
 			continue
 		if _busy(who):
 			continue
-		if seen.get(who) == what and m.played - float(seen_at.get(who, 0.0)) < 240.0:
+		var wants: bool = stage == "work" and talk.job(who, tale, true) != ""      # what they want of you, before any passing word
+		if not wants and seen.get(who) == what and m.played - float(seen_at.get(who, 0.0)) < 240.0:
 			continue
 		seen[who] = what
 		seen_at[who] = m.played
 		_turn(who, _you())
 		var first: String = talk.greeting(who, name_.to(who), tale.day)
-		if first != "":
+		if first != "" or wants:
 			seen.erase(who)             # and the rest in a moment
-		say(who, first if first != "" else talk.remark(who, tale, facts))
-		hail = 5.0 if first != "" else 8.0
+		say(who, first if first != "" else talk.job(who, tale) if wants else talk.remark(who, tale, facts))
+		hail = 5.0 if first != "" else 12.0 if wants else 8.0
 		return
 
 func _jam_at(i: int) -> Vector2:
@@ -480,6 +481,8 @@ func use(kind: String, _thing: Node3D) -> bool:
 		_bring_news()
 	elif who == "thomas" and at_bog and not tale.has("helped", {who = "thomas"}):
 		say(who, talk.pick(who, "bog", Talk.BOG))
+	elif stage == "work" and talk.job(who, tale, true) != "":
+		say(who, talk.job(who, tale))
 	else:
 		say(who, talk.remark(who, tale, _facts()))
 		seen[who] = talk.news_of(tale, _facts())

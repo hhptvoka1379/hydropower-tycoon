@@ -40,7 +40,7 @@ const OPENING := [
 const NOTICE := [
 	["perry", "Would you look at that. A stranger."],
 	["thomas", "Stranger’s got two arms."],
-	["joan", "And nothing to do with them, by the look.", 2.0],
+	["joan", "She has. And nothing to do with them, by the look.", 2.0],
 ]
 
 ## Edgar, to you.
@@ -61,7 +61,7 @@ const GONE := [
 ## What Edgar says when he has come to find you.
 const FOUND := [
 	["edgar", "There you are. You walk off before a man can hire you."],
-	["edgar", "Clear this stream and there’s a cottage beyond the wood to live in while you do."],
+	["edgar", "There are four jams in this stream. Clear them, and there’s a cottage beyond the wood to live in while you do."],
 	["edgar", "If they can say at the next gathering that the water runs, it’s yours for life."],
 	["edgar", "Well? A yes will do. I’ve wet feet coming."],
 ]
@@ -71,8 +71,12 @@ const PROMPT := ["Yes or no? I’ve a master to disappoint by noon.", "The offer
 
 const YES := [
 	["edgar", "Good. I’ll write you down before you think about it."],
-	["perry", "Mind the jam. It’s been holding since before I was married."],
-	["thomas", "Go easy. Loose it all at once and you’ll drown what I’ve got left."],
+	["perry", "I never saw a woman clear a stream."],
+	["joan", "You never saw anybody clear a stream, Perry."],
+	["edgar", "Now, plainly. That heap of timber in the stream, just there, is the first jam. There are four, going up."],
+	["edgar", "Prod the foot of it with the rod, until the water has gone down slowly. Then have the logs out, top ones first, and up on the bank. Every one."],
+	["thomas", "Slowly, he said. Loose it all at once and you’ll drown what I’ve got left."],
+	["edgar", "It is eightpence for each day you work, on your own window sill by evening. Begin when you like. I should like it to be now."],
 	["joan", "Come by the mill when there’s water. Not before, I’ll only weep."],
 	["edgar", "Then we’re done. Same complaints at the next gathering."],
 ]
@@ -80,6 +84,7 @@ const YES := [
 ## If the stream runs and you never said a word.
 const UNSAID := [
 	["edgar", "You never did say yes. The water’s running. I’ll take that for one."],
+	["edgar", "Now, plainly. Have every log out of that stream and up on the bank. Then there are three more jams, going up. It is eightpence a day, on your window sill."],
 ]
 
 ## Clicked while they are still talking.
@@ -130,7 +135,7 @@ const CASES := {
 	},
 	"well": {
 		"edgar": ["Cleared, and nobody drowned. I had a form ready for the other thing.", "That was neatly done. I shan’t say it twice."],
-		"thomas": ["Not one rush over my grass. I was braced for it.", "You took it down like a man unstacking his own plates. Good."],
+		"thomas": ["Not one rush over my grass. I was braced for it.", "You took it down like a woman unstacking her own plates. Good."],
 		"perry": ["That was tidy. It makes the rest of us look bad, which is hard to do.", "No splashing, no shouting. Are you sure you did it?"],
 		"joan": ["Clean work. The wheel took it without a hiccough.", "Steady water. You’ve been listening to somebody."],
 		"bram": ["Nice work, that. Didn’t need to shut my eyes once.", "Took it in the right order. Juno was nearly impressed."],
@@ -193,8 +198,9 @@ const NEWS := [
 	["edgar", "I’ve had a man from over the hill, very muddy, with news."],
 	["edgar", "There’s a second river there, and a jam on it that would make yours look like kindling."],
 	["edgar", "A ferry that can’t cross and a timber yard with nothing to saw."],
-	["edgar", "The way is past the gate at the parish bound. I’ll see that it’s untied."],
+	["edgar", "The way is past the gate at the parish bound. Lift the twine yourself. You’re expected."],
 	["edgar", "I don’t ask. I only mention it, in your hearing, slowly."],
+	["edgar", "But if you were to go: the lane towards the village, then the road off it, to the gate, and on. Clear that river, and no gathering could refuse you the cottage."],
 ]
 
 # ---- the last gathering ----
@@ -332,6 +338,8 @@ var asked := {}              # who -> true, once they have asked their favour
 var promised := {}           # who -> the day it is due by
 var greeted := {}            # who -> the last day they did
 var owed := {}               # who -> [what they mean to say to you about it]
+var told := {}               # which jobs have been said plainly
+var remarked := {}           # who -> true, once they have said that you are a woman
 
 ## The one that goes on from day to day, and over the hill.
 static func of(tale: RefCounted) -> RefCounted:
@@ -385,7 +393,18 @@ func next_step(who: String, tale: RefCounted, at: float) -> Dictionary:
 		return {}
 	return story["ill" if sour(who) else "well"]
 
+## What they would go on to now: that you are a woman, which they get over first, or their own story.
+func _next(who: String, tale: RefCounted, at: float) -> Dictionary:
+	if Words.WOMAN.has(who) and not remarked.has(who) and tale.has(Words.WOMAN[who].from[0], Words.WOMAN[who].from[1]):
+		return Words.WOMAN[who]
+	return next_step(who, tale, at)
+
 func _begin(who: String, s: Dictionary, tale: RefCounted) -> String:
+	if s == Words.WOMAN.get(who, {}):
+		remarked[who] = true
+		open = {who = who, what = "aside", ex = s.ex, i = 0, last = ""}
+		last[who] = s.open
+		return s.open
 	open = {who = who, what = "step", ex = s.ex, i = 0, last = "ill" if s == Words.THREADS[who].ill else "well" if s == Words.THREADS[who].well else ""}
 	last[who] = _opening(s.open, tale)
 	return last[who]
@@ -412,11 +431,11 @@ func call_out(who: String, tale: RefCounted, at: float) -> String:
 		asked[who] = true
 		open = {who = who, what = "ask", ex = [Words.ASKS[who].ex], i = 0, last = ""}
 		return Words.ASKS[who].open
-	var s := next_step(who, tale, at)
+	var s := _next(who, tale, at)
 	return _begin(who, s, tale) if not s.is_empty() else ""
 
 func has_call(who: String, tale: RefCounted, at: float) -> bool:
-	return owed.has(who) or can_ask(who, tale) or not next_step(who, tale, at).is_empty()
+	return owed.has(who) or can_ask(who, tale) or not _next(who, tale, at).is_empty()
 
 ## You say something to them, in one of three ways. {you, them, then (what they go on to of themselves, or ""), mark}
 func speak(who: String, how: String, tale: RefCounted, facts := {}, at := 1.0) -> Dictionary:
@@ -427,18 +446,21 @@ func speak(who: String, how: String, tale: RefCounted, facts := {}, at := 1.0) -
 		if open.what == "step":
 			var t: Dictionary = tones.get_or_add(who, {kind = 0, dry = 0, rude = 0})
 			t[how] += 1
-		elif how == "kind":
+		elif open.what == "ask" and how == "kind":
 			promised[who] = tale.day + int(Words.ASKS[who].days)
+		var out := _said(who, pair)
+		if open.what == "ask" and how != "rude":
+			out.then = _plainly(who)
 		open.i += 1
 		if open.i >= open.ex.size():
 			if open.what == "step":
 				_step_done(who, at)
 			open = {who = who, what = "over"}
-		return _said(who, pair)
+		return out
 	var on: String = topic(who, tale, facts)
 	var news := _news(who, tale, facts)
 	var of_it: Dictionary = Words.TOPICS[who].get(on, {})
-	var next := next_step(who, tale, at) if open.is_empty() else {}
+	var next := _next(who, tale, at) if open.is_empty() else {}
 	if open.is_empty() and spoken.get(who) != news and not of_it.is_empty() and not topics.has(who + on + how):
 		spoken[who] = news
 		topics[who + on + how] = true
@@ -451,6 +473,30 @@ func speak(who: String, how: String, tale: RefCounted, facts := {}, at := 1.0) -
 		return {you = pick("you", "hello" + how, Words.HELLO[how]), them = _begin(who, next, tale), then = "", mark = ""}
 	open = {who = who, what = "over"}
 	return {you = pick("you", "part" + how, Words.PART[how]), them = pick(who, "pass" + how, Words.PASS[who][how]), then = "", mark = ""}
+
+## After a favour is asked: exactly what it is, unless they have said it already.
+func _plainly(who: String) -> String:
+	var a: Dictionary = Words.ASKS[who]
+	if a.has("job"):
+		if told.has(a.job):
+			return ""
+		told[a.job] = true
+		last[who] = Words.JOBS[a.job].words
+		return last[who]
+	if a.has("plain"):
+		last[who] = a.plain
+	return a.get("plain", "")
+
+## The job this person has for you and has not yet told you of, in plain words. "" if none. `keep`: only asking.
+func job(who: String, tale: RefCounted, keep := false) -> String:
+	for id: String in Words.JOBS:
+		var j: Dictionary = Words.JOBS[id]
+		if j.who == who and not told.has(id) and tale.has(j.from[0], j.from[1]) and not tale.has(j.until[0], j.until[1]):
+			if not keep:
+				told[id] = true
+				last[who] = j.words
+			return j.words
+	return ""
 
 func _said(who: String, pair: Array) -> Dictionary:
 	last[who] = pair[1]

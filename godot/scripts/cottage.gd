@@ -28,7 +28,7 @@ const HEAR := 7.0            # near enough that a passing word is meant for you
 const WEATHER := {
 	4: {tomas = "Swallows are flying high. Grass is near fit.", bram = "Wind’s in the east and dry. Somebody’ll be whetting soon.", pike = "Whetstones going fast this week. Odd, that."},
 	5: {tomas = "If it holds I mow tomorrow, and you’ll not see me till it’s in.", bram = "Hay tomorrow. Juno will be worth double, and she knows it.", pike = "Buy what you need now. Come morning I’m in a meadow.",
-		lad0 = "Dad says we’re mowing. All week.", lad1 = "Mum says I’m raking. I’d rather stand in the brook."},
+		lad0 = "Dad says we’re mowing. All week.", lad1 = "Mam says I’m raking. I’d rather stand in the brook."},
 	6: {tomas = "Hay don’t wait. Nor does rain.", bram = "Double, and cheap at that.", lad0 = "No brook for us till it’s in."},
 	8: {tomas = "Turn it, cock it, pray. In that order.", lad1 = "I’ve hay in places I’ll not name."},
 	10: {tomas = "Hay’s in. You can have your lads back, what’s left of them.", bram = "Her price is down again. Juno’s sorry about it."},
@@ -552,7 +552,7 @@ func _take_straw() -> void:
 		return
 	bundles.visible = true
 	_sound("rustle", 0.6)
-	woman.say("Shoulder what you can. Wheat straw, it’ll see you a few winters.")
+	woman.say("Shoulder what you can. Carry it home and set it down by your door. Then up the ladder with it, and peg it, and it’ll see you a few winters.")
 	_pile()
 
 # ---- inside ----
@@ -876,7 +876,7 @@ func _talk() -> void:
 			words = WEATHER[day][who]
 		elif who in ["tomas", "bram"] and day >= 2 and days.done == [0, 0, 0] and days.straw == 0 and not said.has("roof"):
 			said.roof = true
-			words = "Your thatch is open. There’s straw by the village rick, and hazel by your door for pegs."
+			words = "Your thatch is open. I’d mend it. Ann has the straw, by the ricks in the village, and there’s hazel by your own door for the pegs."
 		if words != "":
 			said[who] = true
 			_say(f, words)

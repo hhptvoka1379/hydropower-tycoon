@@ -31,7 +31,7 @@ const PASS := {
 	thomas = {
 		kind = ["You do the same.", "There’s not many stop to say so."],
 		dry = ["That’ll do us till Sunday.", "We’ve said too much as it is."],
-		rude = ["I’d a bull like you. He’s a pair of boots now.", "You’ll find the stream where you left it."],
+		rude = ["I’d a cow like you. She’s a pair of boots now.", "You’ll find the stream where you left it."],
 	},
 	perry = {
 		kind = ["If I’m not here, try the deep end.", "You’re too good to me. I’d look into that."],
@@ -126,7 +126,7 @@ const GREET := {
 		pike = "My best customer! I’ve told the others.",
 		will = "Is there work? We’d sooner it was you.",
 		dick = "It’s you! I’ll tell Will. No, he’s seen.",
-		ann = "They speak well of you at the pump, {you}. That’s a hard place to be spoken of.",
+		ann = "They speak kindly of you at the well, {you}. That’s a hard place to be spoken of.",
 		ferryman = "You’ve been talked of, {you}. It came down the river ahead of you.",
 		foreman = "You’re the one, are you? They say you know which end of a log is which.",
 		hayward = "They said to let you by and be civil. I was only going to do the one.",
@@ -729,6 +729,7 @@ const THREADS := {
 # ---- things they ask of you ----
 
 ## A kind answer is your word given. It is kept when `kept_by` happens, and broken once `days` have gone by. `from`: not before this.
+## Unless you are rude they then say exactly what they want: `plain`, or the words of that `job` below.
 const ASKS := {
 	thomas = {from = ["running", {jam = 1}], kept_by = ["helped", {who = "thomas"}], days = 4,
 		open = "There’s a day’s digging in my father’s channels, and one of me. Would you come?",
@@ -736,7 +737,7 @@ const ASKS := {
 			kind = ["I’ll come. You have my word.", "Then I’ll find the other spade. I’ll believe it when it’s muddy."],
 			dry = ["If the jam lets me off.", "That’s a no with its hat on. Well. You know where it is."],
 			rude = ["Dig your own ditches.", "I shall. I’m slower than I was, that’s all. It’s not a thing I ask often."],
-		},
+		}, job = "grips",
 		kept = "You said you’d come, and you came. I’d nearly given up on the sort.",
 		broken = "You gave me your word about that digging. I’ve put it with the others."},
 	bram = {from = ["running", {jam = 0}], kept_by = ["helped", {who = "bram"}], days = 4,
@@ -745,7 +746,7 @@ const ASKS := {
 			kind = ["I’ll cut it. My word on it.", "I’ll not tell her yet. She gets her hopes up."],
 			dry = ["Does she hold the other end?", "She holds opinions. Think on it."],
 			rude = ["Let her eat her way through.", "She would, for some."],
-		},
+		}, job = "way",
 		kept = "Cut right through, as you said. She walked it with her head up. Did you see?",
 		broken = "That old way’s still shut. I told her, in the end. I wish I hadn’t."},
 	joan = {from = ["work", {}], kept_by = ["finished", {jam = 0}], days = 3,
@@ -754,7 +755,7 @@ const ASKS := {
 			kind = ["Soon. I promise you.", "Then I’ll grease it. If you’re wrong I’ll have greased it for nothing, and I’ll tell you so."],
 			dry = ["When would suit you?", "Last week. I’ll take whatever comes."],
 			rude = ["Listen to something else.", "There isn’t anything else, at that hour. You’ve not tried it."],
-		},
+		}, plain = "It wants the last of the timber out of that first jam. Every stick. One against my wheel, and she stops.",
 		kept = "Soon, you said. And it was.",
 		broken = "I greased that wheel. I said I’d tell you, if it was for nothing."},
 	edgar = {from = ["log_out", {}], kept_by = [], days = 1,          # kept if no timber is lying next morning
@@ -763,7 +764,7 @@ const ASKS := {
 			kind = ["You may. It’ll be on the pile.", "Then I shall tell them so, and go to bed early."],
 			dry = ["You may tell them anything.", "I generally do. I had hoped, for once, for some help from the facts."],
 			rude = ["Tell them to come and lift it.", "The youngest of them is seventy. I should like to see it. So would he."],
-		},
+		}, plain = "On the pile by the jam, then, before you sleep. Not in the water, and not on anybody’s grass.",
 		kept = "Not a stick left lying. I told them so, and it was true. It was a curious feeling.",
 		broken = "I told the court there would be nothing lying. They went and looked. They never look."},
 	perry = {from = ["running", {jam = 1}], kept_by = ["finished", {jam = 2}], days = 99,
@@ -775,6 +776,65 @@ const ASKS := {
 		},
 		kept = "You got to the bottom of it, and you never said. I was listening.",
 		broken = ""},
+}
+
+# ---- the work, said plainly ----
+
+## Whoever has a job for you says once what they want and where, when you are near or click them. `from` and `until` are what has
+## happened. Edgar's first is with the gathering, in talk.gd. The names on the left are those of logic/jobs.gd.
+const JOBS := {
+	jam1 = {who = "edgar", from = ["running", {jam = 0}], until = ["finished", {jam = 1}],
+		words = "There is a second jam. I had hoped you might not ask. It is up the stream, in the wood. Let the water down, and have every log out, as you did here."},
+	way = {who = "bram", from = ["running", {jam = 0}], until = ["helped", {who = "bram"}],
+		words = "It’s this. Cut the old way through the wood, from the pack path to the second jam. Billhook for the thorn, lever for what’s fallen. Then Juno can come up and pull."},
+	grips = {who = "thomas", from = ["running", {jam = 1}], until = ["helped", {who = "thomas"}],
+		words = "It’s this. Up by the third jam, my gate, with a spade on it. Dig out the silted channels, and begin at the stream. Then that jam can go, and my hay needn’t."},
+	jam2 = {who = "perry", from = ["running", {jam = 1}], until = ["finished", {jam = 2}],
+		words = "The third one’s mine. I mean it’s under my top bog, up past the wood, you’ll smell it. Dig Thomas’s channels, then have that jam out. In that order, he says."},
+	jam3 = {who = "edgar", from = ["running", {jam = 2}], until = ["finished", {jam = 3}],
+		words = "The fourth jam is at the very top of the stream, above the bog. Clear it as you did the others. It is the last of ours. I have looked forward to saying that."},
+	great = {who = "foreman", from = ["work", {}], until = ["finished", {jam = 4}],
+		words = "Here’s what’s wanted. The near side first. Then the great trunks in the middle. Then the far side, by the ferry. And not a stick left in the water."},
+	ferry = {who = "ferryman", from = ["work", {}], until = ["finished", {jam = 4}],
+		words = "What I want’s soon said. All that timber out of her, this bank to that, so I can float. Let her down gently. I’ve only the one boat."},
+	meet = {who = "hayward", from = ["finished", {jam = 4}], until = ["given", {what = "cottage"}],
+		words = "They’re met where the paths cross, all of them, and it’s you they’re waiting on. Down the road and up the lane. I’d walk with you, only I’m leaning."},
+}
+
+# ---- that you are a woman ----
+
+## Some of them have to say so, once. Joan does not need to.
+const WOMAN := {
+	thomas = {from = ["finished", {jam = 0}], open = "My wife asked was it true, a woman in the stream. I said I’d not noticed. I had noticed.", ex = [{
+		kind = ["And what did she say?", "She said, is she any good. I said, better than me. She said that wasn’t what she’d asked."],
+		dry = ["I did wonder about the staring.", "I wasn’t staring. I was looking at the water, and you were in the road of it."],
+		rude = ["Did you think the logs would mind?", "I thought you might. That was my mistake, and I’ve had it pointed out to me at home."],
+	}]},
+	edgar = {from = ["running", {jam = 0}], open = "The wage book says ‘the man, his hire’. It is printed so. I have been obliged to use the margin.", ex = [{
+		kind = ["What did you put in it?", "‘She.’ It looked very well there. I have written it four times since."],
+		dry = ["I can go back, if I’m the wrong sort.", "By no means. You are entirely the right sort. It is the column that is wrong."],
+		rude = ["Cross him out, then.", "One does not cross out. One writes it again underneath, correctly. I have found that true of most things."],
+	}]},
+	pike = {from = ["log_out", {}], open = "I’d a ribbon looked out for you. Then I saw you lift that log, and I put the ribbon away.", ex = [{
+		kind = ["I might like a ribbon.", "Would you? It’s blue. It was blue. It’s been out in the weather, it can’t decide. I’ll keep it by."],
+		dry = ["What does a woman with a log buy?", "Rope! String! Hooks! I’ve never once had a woman in for hooks. I’ve never had anybody in for hooks."],
+		rude = ["Wear it yourself.", "I have. It lifts me, on a wet day.", "liked"],
+	}]},
+	dick = {from = ["log_out", {}], open = "Will used to say girls can’t. He’s not said it since you came.", ex = [{
+		kind = ["They told me the same, at your age.", "And what did you do? No. I can see what you did."],
+		dry = ["Can’t what?", "He never got that far. He looked at the log, and then he looked at you."],
+		rude = ["Will can’t lift his own dinner.", "He can. He lifts mine.", "liked"],
+	}]},
+	foreman = {from = ["work", {}], open = "They told me the one with the lever was a woman. I said, a lever’s a lever.", ex = [{
+		kind = ["That’s handsome of you.", "It isn’t. I’d a shilling on you being six foot. You’ve cost me money already, so go careful."],
+		dry = ["Did it put the men off their dinners?", "Nothing does. My wife had the bottom end of the saw nine years, and I had the wages. She’s mentioned it."],
+		rude = ["And which end do you lift?", "The shouting end. My wife says that, and in that voice."],
+	}]},
+	hayward = {from = ["work", {}], open = "I was told to look out for a labouring man. I looked out for him all morning.", ex = [{
+		kind = ["He’ll not be coming. It’s me.", "I’m glad. I’d got tired of him."],
+		dry = ["Did you see him?", "Only you, the twice. I did begin to wonder."],
+		rude = ["Look harder.", "I’m paid by the day, not by the look."],
+	}]},
 }
 
 # ---- money and the lads ----
@@ -810,10 +870,10 @@ const PENCE := ["Nothing", "A penny", "Twopence", "Threepence", "Fourpence", "Fi
 ## A word from each whose story you heard to its end, whichever end it was.
 const CLOSE_WITH := {
 	well = {
-		joan = "I’ve told that one things I’d not told the wheel.",
-		thomas = "That one knows about my father. I’ve not been sorry for it.",
+		joan = "I’ve told her things I’d not told the wheel.",
+		thomas = "She knows about my father, that one. I’ve not been sorry for it.",
 		perry = "It was my willow, under that third jam. There. It’s easier to say with grass to stand on.",
-		bram = "Juno’s to have the bit of grass behind the church. It was never for a cow.",
+		bram = "Juno has the bit of grass behind the church. It was never for a cow.",
 		pike = "I’m for London, after hay. I’ll tell them there’s a valley.",
 		edgar = "My master writes that he is well pleased. I have never known him so warm.",
 	},
@@ -828,9 +888,9 @@ const CLOSE_WITH := {
 }
 ## And what is said of your name. `tongue`: your work made it good and your mouth did not.
 const CLOSE_NAME := {
-	well = [["perry", "We’ll have to be civil to each other now. There’s somebody watching who knows how."],
+	well = [["perry", "We’ll have to be civil to each other now. There’s a woman watching who knows how."],
 		["edgar", "Somebody has written ‘a good neighbour’ in my margin. I know the hand. It is four hands."]],
 	ill = [["perry", "I’ll say this. We’ve not agreed so well in years as we have about you."],
 		["edgar", "It is said, by several, that they wish it had been somebody else. It was not. I have written that too."]],
-	tongue = [["thomas", "Works like an ox, and talks like a gate. I’d hire the ox again."]],
+	tongue = [["thomas", "She works like an ox, and talks like a gate. I’d hire the ox again."]],
 }

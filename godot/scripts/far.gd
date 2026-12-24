@@ -14,6 +14,7 @@ const Timber := preload("res://scripts/timber.gd")
 const Jam := preload("res://logic/jam.gd")
 const Site := preload("res://scripts/site.gd")
 const Hands := preload("res://scripts/hands.gd")
+const Talk := preload("res://logic/talk.gd")
 const HOME := "res://layout.json"
 const FAR := "res://far.json"
 ## The far end of the lane in each valley. `through` is how far along z you go out of this one, `held` where
@@ -184,6 +185,8 @@ func _process(dt: float) -> void:
 		var near := at.distance_to(Vector2(keeper.position.x, keeper.position.z)) < 5.0
 		if near and not greeted and not opened:
 			_say(keeper, "sent" if _news() else "tied")
+		elif near and not greeted:
+			_job(keeper, "hayward")
 		greeted = near
 	if not opened:
 		return
@@ -243,14 +246,24 @@ func use(kind: String, _thing: Node3D) -> bool:
 			else:
 				_say(keeper, "tied")
 		"hayward":
-			_say(keeper, "through" if opened else ("sent" if _news() else "tied"))
+			if not _job(keeper, "hayward"):
+				_say(keeper, "through" if opened else ("sent" if _news() else "tied"))
 		"ferryman", "foreman":
 			var who: Node3D = ferryman if kind == "ferryman" else foreman
 			m.tale.tell("met", {who = kind})
-			_say(who, kind + ("_after" if m.tale.has("finished", {jam = 4}) else ""))
+			if not _job(who, kind):
+				_say(who, kind + ("_after" if m.tale.has("finished", {jam = 4}) else ""))
 		_:
 			return false
 	return true
+
+## The first time, plainly what they want.
+func _job(who: Node3D, name_: String) -> bool:
+	var words: String = Talk.of(m.tale).job(name_, m.tale)
+	if words != "":
+		who.turn_to(m.pos)
+		who.say(words)
+	return words != ""
 
 func _say(who: Node3D, what: String) -> void:
 	var i: int = turns.get(what, 0)
