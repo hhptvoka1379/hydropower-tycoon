@@ -10,3 +10,4 @@ Take a question out once it is answered, and put the answer in `decisions.md`.
 8. Is Pike's stall the shop you meant, and should the satchel do more than hold more?
 9. Should the lads' help with pulling stay free, with pay only for what they do by themselves?
 10. After playing: do Hob, the faces, the walks and the bell's loudness suit you, and does the village run smoothly?
+11. Is one stroke every two seconds right, or too slow? Do the sounds and the thick grass suit you?

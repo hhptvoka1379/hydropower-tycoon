@@ -96,6 +96,8 @@ func click(p: Vector3, kind: String) -> bool:
 		return false
 	m.act()
 	await frames(2)
+	while m.stroke.on():         # a click while one lasts does nothing
+		await frames(1)
 	return true
 
 func stand(x: float, z: float) -> void:

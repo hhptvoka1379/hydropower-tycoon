@@ -6,7 +6,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 
 **Keys:** W A S D walk, Shift run, click to use, I pouch, O next tool, P map (your jobs are numbered on it: press a number and you are there), U shout, 1 2 3 talk (kind, dry, rude), H key sheet, K picture, Cmd+Q quit.
 
-**Commands:** press `\` and type, Tab finishes the word. `\skip` gets you past the opening talk. `\go mill` or `\go joan` puts you there. `\jobs`, `\next`, `\how binding`, `\time 14`, `\day 4`, `\pence 20`, `\fast`, `\clear` (this jam is done), `\where`, `\help`.
+**Commands:** press `\` and type, Tab finishes the word. `\skip` gets you past the opening talk. `\go mill` or `\go joan` puts you there. `\jobs`, `\next`, `\how binding`, `\time 14`, `\day 4`, `\pence 20`, `\fast`, `\clear` (this jam is done), `\where`, `\credits` (who recorded the sounds), `\help`.
 
 **What you can do**
 - Hob the gnome pops up with what to press, and when you are stuck; `\hob` calls him. A tall pole with a red rag stands by the job in hand.
@@ -17,11 +17,13 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 - Hire two lads (click to hear the price, click again to pay). Buy a satchel from Pike.
 - Cut Bram's overgrown way to the second jam. Dig old channels with Thomas at the third.
 - Earn 8d a day, sleep, patch your cottage roof, see hay time (days 6 to 9).
-- After the third jam runs, news opens the way to a second valley with a village and ferry.
+- After the third jam runs, news opens the way to a second valley with a village and ferry. The great jam there takes Juno and 45 to 60 minutes; after it come her last days and the ending.
 - Draw your own map of the valley: double-click `godot/tools/map/index.html`.
 
 **Missing or broken**
-- The great jam over the hill is only scenery. The last gathering, Juno's last days and the ending are made, but you cannot reach them until it can be cleared.
+- The great jam with your bare hands takes about two hours and sometimes cannot be finished. Hire Juno. It has no crew and no stages yet.
+- Still silent: Hob's whistle, the mill wheel, wind, owl, hooves, fire, doors, sheep.
+- Juno looks poor and Joan's skin plain; both are being made again.
 - Faces go dark under hat brims at midday; coats can kink when walking.
 - Joan, Thomas and Pike have new heads and bodies; jaws are a little broad and fingers stiff. Everyone else has the old body.
 - You are a woman in what people say.
@@ -33,6 +35,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 - Smaller: the third bog never drains; digging a channel from the wrong end barely matters; the map lacks the new hedge.
 
 **Nobody has tried** (as far as the files show)
+- The new strokes, sounds and thick grass, and how fast it all runs on your Mac.
 - The village and the church, and how fast they run on a Mac.
 - Crossing the hill crashed twice on an overloaded machine here; not understood.
 - The talking, Bram's way, the channels, the roof to its end, hay time, the valley over the hill.
@@ -48,6 +51,10 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 | 16 min | stream running after 9½ min; not finished | binding, jobs, waypoints, few people, too much walking, straw on your shoulder unexplained | too much walking: yes. The rest: only through `\how` and `\jobs` |
 
 ## What changed (newest first)
+- **One strong stroke every two seconds** with every tool: the log jumps, chips fly, and nothing takes more than four with the right tool. Clicks in between do nothing. The first jam by hand takes 127 clicks, not 254, in the same time.
+- The great jam can be worked and cleared, so Juno's last days and the ending can be reached.
+- Every sound is a real recording: steps by what you walk on, timber, water, robin, rope, spade, paper. Nothing made by a program is left.
+- Thick grass with flowers, by kind and season. `\go` and long walks no longer make the picture stutter while grass grows.
 - Loose logs stop at the jam and at people, who jump aside. Every last log can be got out and reaches the mill. Binding three logs is easier.
 - A real church bell instead of the ding, rung from the church tower. More real sounds are being made.
 - The village has people: six women, four men, three children, a cow, a cart. Walk into the church, where people pray (more on Sundays, days 1 and 8). Hob takes you from the straw to a whole roof. `\help` stands on its own paper.
