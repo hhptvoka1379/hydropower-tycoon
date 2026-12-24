@@ -17,7 +17,7 @@ Each starts from its branch if it has one, works in a worktree of its own and pu
 | **timber** | `handoff/swarm/timber.md`; also `place.gd` and `site.gd` as in its patch | `claude/cast-timber` | nearly done: ten runs of the "by hand" check, the report `handoff/reports/swarm-timber.md` |
 | **story** | `handoff/cast/talk2.md`: Juno, the ending, lines for villagers and church | `claude/cast-talk2` | "you are a woman" and plain jobs are done; Juno and the ending are begun |
 | **jams** | `handoff/cast/jams.md`: the second, the third and the great jam | `claude/cast-jams`, new | not begun. It starts once timber is joined, because both work on `site.gd` |
-| **eyes** | the game seen on a real graphics card, see below | `claude/cast-eyes`, new | after each join |
+| **eyes** | the game seen on a real graphics card, see below | `claude/cast-eyes`, new | **skip for now**, see letter 2 |
 
 Give each worker this, filled in:
 > You are the "<name>" worker on a Godot 4.8 game, in your own git worktree. Run: git fetch origin && git switch -C <branch> origin/<branch, or claude/side-joined if new> && git merge --no-edit
@@ -36,10 +36,16 @@ Give each worker this, filled in:
 5. **After a restart** you may have lost your workers and part of your memory. Look at PROGRESS.md, `git log` of each branch and the worktrees (`git worktree list`): commit and push unsaved work first, then start the missing workers again. Do not do finished things twice.
 6. Never stop a program you did not start. No force-push, no pull request, nothing personal in the repository.
 
+## Talking to the main session
+Letters to you are in `handoff/side/FROM-MAIN.md` on `claude/practical-pascal-udkcgt`. Read it when you start and before each join. To be woken by a new one, keep this running as a background command, and start it again each time it ends:
+```bash
+F=origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md; old=$(git rev-parse -q --verify $F); for i in $(seq 40); do sleep 60; git fetch -q origin claude/practical-pascal-udkcgt; new=$(git rev-parse -q --verify $F); [ "$new" != "$old" ] && { git show $F; exit; }; done; echo "no letter"
+```
+Answer in PROGRESS.md under "For the main session" and push; that wakes the main session. While you wait for an answer, go on with something else. Do not start the watch again once everything is finished, or you never end.
+
 ## Eyes
 This Mac has a graphics card; the main session has none. After each join, take pictures with the true mist and light (leave out `flock`, `timeout`, `xvfb-run` and `--rendering-method`; one window at a time): the gathering at dawn, each jam, the mill, the
 village, the far valley, a day 1 morning and a day 7 noon, and people from 2 m. Measure with `tests/bench.gd`. Look hard, fix what is in your files, and list the rest with the picture's name in PROGRESS.md. Pictures go to `handoff/side/`, JPEG, under 300 KB, twelve at most in all.
 
 ## When all of it is joined
-Let two fresh workers play the game from the first gathering to the ending with the scripted player and by reading: one hunts faults, one hunts places where a player would be bored or not know what to do. Fix what is yours, list the rest.
-Then write the last PROGRESS.md, push, and end your last message with a line of its own that says exactly: SIDE SESSION FINISHED
+The person plays it through; no worker does. Write the last PROGRESS.md, push, and end your last message with a line of its own that says exactly: SIDE SESSION FINISHED
