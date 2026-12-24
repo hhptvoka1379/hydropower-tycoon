@@ -95,6 +95,7 @@ var turning := 0.0           # the mill wheel, 0 to 1
 var worst := 0.0
 var brisk := 1.0             # quicker than anyone could run, for those in a hurry
 var stroke: Node3D           # the one you are making
+var wash := 0.0              # when the water about the log you draw is next heard
 var line: Node3D             # where you type; while it is open no key does anything else
 
 func _ready() -> void:
@@ -401,12 +402,12 @@ func use() -> void:
 		_:
 			hands.use()
 			if target_kind == "brush":
-				sound.rustle.play()
+				sounds.at("twigs", hit_at)
 
 ## The stroke has bitten: what comes of it.
 func strike(kind: String, thing: Node3D, t: String, at: Vector3) -> void:
 	hit_at = at
-	for i in (stroke.CUTS if kind in ["thicket", "bough"] else 1):
+	for i in (stroke.CUTS if kind == "thicket" or (kind == "bough" and t == "lever") else 1):
 		var w := get_node_or_null("Thicket")
 		if i > 0 and (not is_instance_valid(thing) or thing.is_queued_for_deletion() or (kind == "thicket" and not w.clumps.has(thing))):
 			return
@@ -459,6 +460,9 @@ func _carry() -> void:
 	var tip: Vector3 = cam.to_local(body.to_global(held.at + Vector3(0, signf(held.at.y) * 0.1, 0)))
 	var at := tip.limit_length(1.0) if tip.z < -0.25 else Vector3(0.24, -0.5, -0.8)
 	hands.carry(at, float(body.get_meta("r")), Haul.pace(drift.kg(body), drift.afloat(body)) < 0.6, cam.global_basis.inverse() * body.global_basis.y * -signf(held.at.y))
+	if played >= wash and drift.afloat(body) > 0.05 and body.linear_velocity.length() > 0.4:
+		wash = played + 2.2        # as long as the sound is
+		sounds.at("drag", body.global_position)
 
 func _let_go() -> void:
 	if not held:
@@ -571,7 +575,8 @@ func _pike() -> void:
 func _tool(kind: String, thing: Node3D, t: String) -> void:
 	var id: String = thing.get_meta("id")
 	if kind == "brush":
-		sound.rustle.play()
+		sounds.at("chop", hit_at)
+		sounds.at("twigs", hit_at)
 		_drop_sight()
 		place.cut_all(id)       # every clump there is on that log
 	else:
@@ -584,8 +589,7 @@ func _tool(kind: String, thing: Node3D, t: String) -> void:
 
 ## A rod in the packed stuff at the base lets the water bleed.
 func _prod() -> void:
-	sound.knock.pitch_scale = 0.7
-	sound.knock.play()
+	sounds.at("prod", hit_at)
 	for i in stroke.PRODS:
 		place.site_near(hit_at).jam.prod()
 	var s: CPUParticles3D = place._spray(hit_at, 14, 0.8)
@@ -603,23 +607,26 @@ func _heave(id: String, strength: float, worth: float) -> void:
 			worth = minf(worth, need - 0.1)
 		p.heaved += worth - strength
 	var got: String = site.jam.heave(id, strength)
-	sound.knock.pitch_scale = {"stuck": 0.55, "brush": 0.8, "stirs": 1.0, "free": 1.15}[got]
-	sound.knock.play()
+	sounds.at("bite", hit_at)
 	match got:
 		"brush":
-			sound.rustle.play()
+			sounds.at("twigs", hit_at)
 			for c: Node3D in site.brush[id]:
 				var tw := c.create_tween()
 				tw.tween_property(c, "rotation:z", 0.12, 0.08)
 				tw.tween_property(c, "rotation:z", 0.0, 0.3)
 		"stuck":
+			sounds.at("creak", hit_at, 0.75)
 			place.stir(id, 0.02)
 			_turn(id, 0.012)
 		"stirs":
+			sounds.at("creak", hit_at)
 			place.stir(id, 0.12)
 			_turn(id, 0.09)
 			_groan(id)
-		"free": _follow(place.take(id))
+		"free":
+			sounds.at("crack" if site.jam.big(p) else "give", hit_at)
+			_follow(place.take(id))
 
 ## Where you struck it shows: out near an end the log swings about, by what lies on it hardly at all.
 func _turn(id: String, much: float) -> void:

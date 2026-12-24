@@ -25,7 +25,7 @@ func wants(kind: String, thing: Node3D, tool: String) -> bool:
 	match kind:
 		"log": return true
 		"brush", "thicket", "hazel": return tool == "billhook"
-		"bough": return tool == "lever"
+		"bough": return tool in ["lever", "billhook"]
 		"loose":
 			var b := thing as RigidBody3D
 			return tool == "rope" or (not m.drift.gripped(b) and m.Haul.pace(m.drift.kg(b), m.drift.afloat(b)) <= 0.0)
@@ -63,7 +63,7 @@ func _process(dt: float) -> void:
 ## How your view goes with it: [how far down and forward, how much it tips].
 func lean() -> Vector2:
 	if u < 0.0:
-		return Vector2(0.0, kick * 0.0)
+		return Vector2.ZERO
 	var back := smoothstep(0.0, 0.3, u) * (1.0 - smoothstep(0.34, BITE, u))
 	var into := smoothstep(0.34, BITE, u) * (1.0 - smoothstep(0.62, 0.95, u))
 	return Vector2(into - back * 0.45, into * 0.8 - back * 0.5 + sin(kick * 14.0) * kick * 0.35)

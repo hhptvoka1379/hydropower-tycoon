@@ -73,7 +73,7 @@ func _log(m: Node3D, id: String, at: Vector3, r := 0.15) -> RigidBody3D:
 ## Each deed sets off its own sound, and nothing but the two that are cloth still goes by the old names.
 func _deeds(m: Node3D) -> void:
 	for f in DirAccess.get_files_at("res://scripts/"):
-		if f.get_extension() == "gd" and f not in ["sounds.gd", "main.gd"]:      # main.gd: until the strokes of the tools have theirs
+		if f.get_extension() == "gd" and f != "sounds.gd":
 			var code := FileAccess.get_file_as_string("res://scripts/" + f)
 			check("%s leaves the old knock and step alone" % f, not code.contains("sound.knock") and not code.contains("sound.step")) if code.contains("sound") else null
 	m.sounds.heard.connect(func(s: String) -> void: got.append(s))
