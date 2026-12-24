@@ -270,6 +270,7 @@ func _carter() -> void:
 	nag.horse(Color(0.46, 0.45, 0.43))
 	nag.speed = 1.25
 	cart = Node3D.new()
+	cart.position = _ground(LANE[2] - (LANE[3] - LANE[2]).normalized() * 3.5)
 	add_child(cart)
 	var b := Buildings.new()
 	var k: RefCounted = b._kit(31)
