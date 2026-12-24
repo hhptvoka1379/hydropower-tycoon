@@ -1,11 +1,11 @@
 # Ground up close
-Comes **after timber and jams are joined**. Branch `claude/cast-ground`, new, from `claude/side-joined`. Yours: `land.gd` (ground, grass, stones), `ground.gdshader`, `grass.gdshader`, and new files beside them.
+Comes **after timber, jams and grass are joined**. Branch `claude/cast-ground`, new, from `claude/side-joined`. Yours: `land.gd` (ground, stones; not the grass), `ground.gdshader`, and new files beside them.
 
 **What the person asked for:** better ground up close: paths and mud with ruts, stones and puddles; thicker grass with clover and daisies; wet stream banks with pebbles. The far land stays as it is, at 60 frames a second. "use LoD logic to keep it runnable and nice up close"
 
 ## What to make
 1. **Paths and mud.** Two cart ruts and a trodden middle, hoof and shoe marks where people gather, loose stones at the edges, puddles in the low places that hold the sky. Wet in the early spring, puddles shrinking day by day, dry and cracked by hay time (day 6): follow what the season already does.
-2. **Grass.** Thicker where you stand, clumps of different height, clover and daisies scattered in drifts, not evenly. Short and worn towards the paths. Meadow, bog, dry meadow, stubble and corn stay different from each other; clover and daisies in meadow and verge only.
+2. **Grass** has a worker of its own now, see `grass.md`; only fit the ground's colour to it. What it is to become: thicker where you stand, clumps of different height, clover and daisies scattered in drifts, not evenly. Short and worn towards the paths. Meadow, bog, dry meadow, stubble and corn stay different from each other; clover and daisies in meadow and verge only.
 3. **Stream banks.** A dark wet band above the water that follows its level as the jams go, pebbles thickening towards the edge, mud between, some reeds and roots.
 
 ## Near and far

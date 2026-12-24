@@ -26,7 +26,7 @@ static func all(tale: RefCounted, hour: float) -> Array[Dictionary]:
 		add.call("meet", "Hear what they decided", "They are all met where the paths cross. Click Edgar.", "crossing", home)
 	var days: RefCounted = tale.kept.get("days")
 	var roof := _roof(tale, days)
-	if roof and days.straw > 0:                 # it is on your shoulder: that comes first
+	if roof and roofing(days):                 # it is on your shoulder: that comes first
 		out.append(roof)
 	if hour >= Days.DUSK and not tale.beyond:
 		add.call("bed", "Go to bed", "Click the bed in your cottage. Morning comes at once.", "bed")
@@ -47,10 +47,14 @@ static func all(tale: RefCounted, hour: float) -> Array[Dictionary]:
 			out.append(j)
 	if days and days.owing(tale.day, hour) > 0:
 		add.call("wage", "Fetch your wage", "%s, on the sill of your cottage. Click it. Or click Edgar." % Talk.pence(days.owing(tale.day, hour)), "sill")
-	if roof and days.straw == 0 and (roof.done or tale.day > 1 or ran.call(0) or hour >= Days.BEDTIME):
+	if roof and not roofing(days) and (roof.done or tale.day > 1 or ran.call(0) or hour >= Days.BEDTIME):
 		out.append(roof)
 	out.append_array(_promises(tale))
 	return out
+
+## Straw on your shoulder or by the wall, or laid and not yet pegged: see that through before anything else.
+static func roofing(days: RefCounted) -> bool:
+	return days != null and not days.whole() and (days.straw > 0 or days.laid.has(true))
 
 static func _jam(i: int, name_: String, place: String, tale: RefCounted) -> Dictionary:
 	var runs: bool = tale.has("running", {jam = i})
@@ -68,7 +72,7 @@ static func _roof(tale: RefCounted, days: RefCounted) -> Dictionary:
 	elif days.straw == 0 and days.wanted() > 0:
 		out.how = "Straw first. Ann has it by the ricks in the village. Click the heap."
 		out.place = "straw"
-	elif days.pegs == 0:
+	elif days.pegs < Days.COURSES and days.pegs < days.wanted() + laid:
 		out.how = "Pegs next. Billhook on the hazel by your cottage: one long rod."
 		out.place = "hazel"
 	elif laid > 0:

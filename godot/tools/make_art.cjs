@@ -87,7 +87,7 @@ h3{font-weight:400;font-style:italic;font-size:36px;text-align:center;line-heigh
 ${row('pocket', 'I', 'Look in your pouch', 'It holds little. A satchel holds more, and Pike will sell you one.')}
 ${row('shout', 'U', 'Shout', 'Turn the wheel to choose your words. Those in earshot will heed you.')}
 ${row('tools', 'O', 'Take up another tool', 'The rod, the billhook, the lever, or the rope.')}
-${row('map', 'P', 'Unfold your map', 'You draw it as you walk.')}
+${row('map', 'P', 'Unfold your map', 'You draw it as you walk. The numbers are your jobs: press one, and you are there.')}
 <hr><h3>Of Timber, when it is loose</h3><div class="three">
 ${col('hold', 'Take hold', 'Click a log and walk off with its end. Click again to let it lie.')}
 ${col('bunch', 'Bind it up', 'Lay three side by side, rope in hand, and click one. Click again for the horse.')}

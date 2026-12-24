@@ -22,7 +22,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 ##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
 ##   shout(words) -> bool                 true if nobody else should answer
 ##   tone(how, kind, thing) -> bool       1, 2 or 3 was pressed: "kind", "dry" or "rude", to whatever is before you
-const PARTS := ["manor", "thicket", "channels", "cottage", "far", "talker", "bunch", "guide", "line"]
+const PARTS := ["manor", "thicket", "channels", "cottage", "far", "hob", "talker", "bunch", "guide", "line", "villagers"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
@@ -221,8 +221,10 @@ func _unhandled_input(e: InputEvent) -> void:
 				else:
 					swap("")
 			KEY_ENTER, KEY_SPACE, KEY_E: act()
-			KEY_1, KEY_2, KEY_3:
-				if mode == "":
+			KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9:
+				if mode == "map":
+					get_node("Guide").press(e.physical_keycode - KEY_0)
+				elif mode == "" and e.physical_keycode <= KEY_3:
 					ask("tone", [["kind", "dry", "rude"][e.physical_keycode - KEY_1], target_kind, target])
 			KEY_K: _picture()
 			KEY_ESCAPE:

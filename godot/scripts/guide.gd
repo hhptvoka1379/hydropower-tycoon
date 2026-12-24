@@ -1,5 +1,6 @@
 extends Node3D
 ## Where everything is, and getting you there: \go, \next and the numbers on the map all come through here.
+## Also what tells you where to go without a word: the jobs written on the map, and the pole with a red rag.
 
 const Jobs := preload("res://logic/jobs.gd")
 const Commands := preload("res://logic/commands.gd")
@@ -11,10 +12,18 @@ const ALSO := {"home": "cottage", "house": "cottage", "bridge": "mill bridge", "
 var m: Node3D
 var land: Node3D
 var tale: RefCounted
+var pole: Node3D
+var stick: MeshInstance3D
+var rag: MeshInstance3D
+var tall := 7.0
+var foot := Vector3.INF      # where it stands
+var stood := Vector3.INF
+var look := 0.0
 
 func _ready() -> void:
 	land = m.land
 	tale = m.tale
+	_make_pole()
 	_finish_going.call_deferred()
 
 # ---- where things are ----
@@ -107,6 +116,7 @@ func go(said: String) -> String:
 	if name_.is_valid_int():                    # a number by itself is the job's
 		for j in Jobs.numbered(tale, m.hour):
 			if j.n == name_.to_int():
+				_choose(j)
 				return to_job(j, false)
 	name_ = name_.trim_prefix("to ").trim_prefix("the ")
 	var all := known() + ["sill", "hazel", "start"]
@@ -157,10 +167,12 @@ func _over(name_: String) -> String:
 		if far.bake == null:
 			far.bake = Thread.new()
 			far.bake.start(far._ahead.bind(far.HOME if far.far else far.FAR))
+		PhysicsServer3D.set_active(false)      # making a valley takes every hand there is, and the physics engine cannot bear to wait for one
 		far.going = true
 	return "Over the hill."
 
 func _finish_going() -> void:
+	PhysicsServer3D.set_active(true)
 	if tale.kept.has("go"):
 		var name_: String = tale.kept.go
 		tale.kept.erase("go")
@@ -175,6 +187,10 @@ func to_job(j: Dictionary, on_foot := true) -> String:
 	if j.beyond != tale.beyond:
 		return _over(j.place)
 	var said := _go(j.place)
+	if j.id.begins_with("jam") and tale.has("running", {jam = int(j.id)}):      # by the nearest that is still in the water
+		var wet := in_the_water(_site(j))
+		if not wet.is_empty():
+			stand(Vector2(wet[0].global_position.x, wet[0].global_position.z), 4.0, Vector2.INF, 0.0)
 	if on_foot:
 		var far := from.distance_to(Vector2(m.pos.x, m.pos.z)) * 1.25      # no way there is straight
 		if far > 12.0:
@@ -266,7 +282,177 @@ func where() -> String:
 # ---- the jobs ----
 
 func jobs() -> Array[Dictionary]:
-	return Jobs.numbered(tale, m.hour)
+	var out := Jobs.numbered(tale, m.hour)
+	var mine: String = chosen().get("id", "")
+	for j in out:
+		_fit_to_now(j)
+		j.mine = j.id == mine
+		j.at = at(j)
+	return out
+
+## The one you pressed or typed, until it is done; else the next. What you carry comes before either.
+func chosen() -> Dictionary:
+	var next_ := Jobs.next(tale, m.hour)
+	var want: String = tale.kept.get("chosen", "")
+	var first: bool = next_.get("id", "") in ["work", "meet"] or (next_.get("id", "") == "bed" and tale.kept.get("chose", 0.0) < tale.day + 0.75) or Jobs.roofing(tale.kept.get("days"))
+	if want != "" and not first:
+		for j in Jobs.all(tale, m.hour):
+			if j.id == want and not j.done:
+				return _fit_to_now(j)
+	return _fit_to_now(next_) if not next_.is_empty() else next_
+
+func _choose(j: Dictionary) -> void:
+	tale.kept.chosen = j.id
+	tale.kept.chose = tale.day + m.hour / 24.0      # dusk calls you home from anything you took up before it
+
+const LEFT := ["One log", "Two logs", "Three logs", "Four logs"]
+
+## When there are only a few left in the water, says how many.
+func _fit_to_now(j: Dictionary) -> Dictionary:
+	if j.id.begins_with("jam") and not j.done and j.beyond == tale.beyond and tale.has("running", {jam = int(j.id)}):
+		var n := in_the_water(_site(j)).size()
+		if n > 0 and n <= LEFT.size():
+			j.how = "%s left in the water. The red rag stands by the nearest." % LEFT[n - 1]
+	return j
+
+func _site(j: Dictionary) -> Node3D:
+	return m.place.sites[0 if tale.beyond else mini(int(j.id), m.place.sites.size() - 1)]
+
+## What came out of this jam and still lies in the stream, the nearest first.
+func in_the_water(s: Node3D) -> Array:
+	var out: Array = m.drift.loose.filter(func(b: RigidBody3D) -> bool:
+		return m.drift.in_stream(b, m.RUNNING) and b.get_meta("parts").any(func(p: Dictionary) -> bool: return m.place.site_of(p.id) == s))
+	out.sort_custom(func(a: RigidBody3D, b: RigidBody3D) -> bool: return a.global_position.distance_squared_to(m.pos) < b.global_position.distance_squared_to(m.pos))
+	return out
+
+## Where a job is, on this side of the hill. The other side's lie by the gate.
+func at(j: Dictionary) -> Vector2:
+	if j.beyond != tale.beyond:
+		return land.spot("gate")
+	if j.id.begins_with("jam"):
+		var s := _site(j)
+		if tale.has("running", {jam = int(j.id)}):
+			var wet := in_the_water(s)
+			if not wet.is_empty():
+				return Vector2(wet[0].global_position.x, wet[0].global_position.z)
+		return s.at + (Vector2(s.pile_at.x, s.pile_at.z) - s.at).normalized() * (float(land.layout.stream.bank_half) + 1.5)
+	var all := places()
+	if all.has(j.place):
+		var p: Array = all[j.place]
+		return all.cottage[2] if j.place == "bed" else p[0]
+	var folk := people()
+	if folk.has(j.place):
+		return Vector2(folk[j.place].position.x, folk[j.place].position.z)
+	return land.spot("crossing")
+
+## A number pressed while you hold the map: that is the job now, and there you are.
+func press(n: int) -> void:
+	for j in jobs():
+		if j.n == n and not j.done:
+			_choose(j)
+			m.swap("")
+			to_job(j)
+			return
+	m.sound.rustle.play()
+
+# ---- the pole ----
+
+const SIGHT := 330.0
+const REACH := 52.0          # the tallest it ever stands
+
+func _make_pole() -> void:
+	pole = Node3D.new()
+	pole.visible = false
+	add_child(pole)
+	stick = MeshInstance3D.new()
+	var c := CylinderMesh.new()
+	c.top_radius = 0.7
+	c.bottom_radius = 1.0
+	c.height = 1.0
+	c.radial_segments = 8
+	c.rings = 6
+	stick.mesh = c
+	var bark := StandardMaterial3D.new()
+	bark.albedo_color = Color(0.46, 0.38, 0.28)
+	bark.roughness = 1.0
+	stick.material_override = bark
+	pole.add_child(stick)
+	rag = MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.orientation = PlaneMesh.FACE_Z
+	q.size = Vector2(1.0, 0.62)
+	q.center_offset = Vector3(0.5, 0, 0)
+	q.subdivide_width = 14
+	q.subdivide_depth = 6
+	rag.mesh = q
+	rag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var red := ShaderMaterial.new()
+	red.shader = Shader.new()
+	red.shader.code = """shader_type spatial;
+render_mode cull_disabled, fog_disabled, specular_disabled;
+varying float along;
+void vertex() {
+	along = VERTEX.x;
+	float t = TIME * 5.0;
+	float w = VERTEX.x * VERTEX.x;
+	VERTEX.z += w * 0.22 * sin(t - VERTEX.x * 7.0 + VERTEX.y * 1.5);
+	VERTEX.y += -w * 0.22 + w * 0.05 * sin(t * 0.7 + VERTEX.x * 4.0);
+	NORMAL = normalize(vec3(-0.9 * VERTEX.x * cos(t - VERTEX.x * 7.0), 0.0, 1.0));
+}
+void fragment() {
+	// torn along the end
+	if (along > 0.90 + 0.07 * sin(UV.y * 31.0) + 0.05 * sin(UV.y * 73.0)) discard;
+	ALBEDO = vec3(0.68, 0.035, 0.02) * (0.86 + 0.14 * sin(UV.y * 140.0) * sin(UV.x * 160.0));
+	EMISSION = vec3(0.30, 0.012, 0.008);
+	ROUGHNESS = 1.0;
+}"""
+	rag.material_override = red
+	pole.add_child(rag)
+
+## How high it must stand to be seen from here over whatever lies between: the ground, and trees on it.
+func _clear_of(p: Vector3) -> float:
+	var eye: Vector3 = m.cam.global_position
+	var d := Vector2(p.x - eye.x, p.z - eye.z)
+	var far := d.length()
+	var need := 6.0
+	for i in range(1, 12):
+		var u := i / 12.0
+		var x := eye.x + d.x * u
+		var z := eye.z + d.y * u
+		var over: float = land.height(x, z) + clampf(far * u * 0.25, 0.0, 15.0)
+		need = maxf(need, eye.y + (over - eye.y) / u - p.y)
+	return clampf(need, 6.0, REACH)
+
+func _process(dt: float) -> void:
+	look -= dt
+	if look <= 0.0:
+		look = 0.4
+		var j := chosen()
+		m.paper.jobs(jobs())
+		foot = Vector3.INF
+		if not j.is_empty():
+			var p := at(j)
+			if not j.id.begins_with("jam"):
+				p += Vector2(0.9, 0.7)      # beside whoever or whatever it is
+			foot = Vector3(p.x, land.height(p.x, p.y), p.y)
+	pole.visible = foot != Vector3.INF
+	if not pole.visible:
+		return
+	var eye: Vector3 = m.cam.global_position
+	var far := eye.distance_to(foot)
+	var want := maxf(_clear_of(foot), 6.0 + far * 0.05)
+	tall = want if stood.distance_to(foot) > 30.0 else lerpf(tall, want, 1.0 - exp(-dt * 1.2))
+	stood = foot
+	var k := minf(1.0, SIGHT / maxf(far, 1.0))      # beyond what the eye is given to see it stands nearer and as much smaller
+	pole.position = eye + (foot - eye) * k
+	pole.scale = Vector3.ONE * k
+	var fat := maxf(0.026, far * 0.0012)
+	stick.scale = Vector3(fat, tall, fat)
+	stick.position.y = tall * 0.5
+	var big := clampf(far * 0.05, 1.1, 34.0)
+	rag.scale = Vector3.ONE * big
+	rag.position.y = tall - big * 0.36
+	rag.rotation.y = atan2(eye.x - foot.x, eye.z - foot.z) + 0.35 * sin(m.played * 0.4)      # it always flies across your view
 
 func list() -> String:
 	var out := PackedStringArray()
@@ -275,7 +461,7 @@ func list() -> String:
 	return "\n".join(out) if out else "Nothing at all. Sit on a wall."
 
 func next() -> String:
-	var j := Jobs.next(tale, m.hour)
+	var j := chosen()
 	if j.is_empty():
 		return "Nothing left to do. Sit on a wall."
 	to_job(j, false)

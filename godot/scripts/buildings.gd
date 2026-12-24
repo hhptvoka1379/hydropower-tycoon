@@ -542,8 +542,7 @@ func _church(p: Vector2) -> void:
 	k.gable("stone", STONE, 5.6, 4.0, 2.7, -13.0, 0.6)
 	k.box("wood", OAK, Vector3(0.09, 2.2, 0.12), Vector3(0, 2.5, -13))
 	k.box("stone", STONE.darkened(0.15), Vector3(W, 0.14, 20.0), Vector3(0, 0.02, -3.0))
-	k.box("lime", Color(0.2, 0.22, 0.22), Vector3(W - 1.0, 4.4, 13.0), Vector3(0, 2.4, 0))
-	k.box("lime", Color(0.2, 0.22, 0.22), Vector3(4.2, 3.4, 5.2), Vector3(0, 1.9, -10.0))
+	_inside_church(k, W, TALL, lancet)
 	k.roof("stone", SLATE, W + 0.7, 13.9, TALL, 3.6, 0.14, 0.25, [], 0.05)
 	k.roof("stone", SLATE, 5.6, 6.2, 4.0, 2.7, 0.14, 0.25, [], 0.03)
 	# the porch
@@ -551,7 +550,7 @@ func _church(p: Vector2) -> void:
 		k.wall("stone", STONE, Vector2(-W * 0.5 - 2.6, 2.2 + s * 1.35), Vector2(-W * 0.5, 2.2 + s * 1.35), -0.6, 2.3, 0.4)
 		k.box("stone", SLATE, Vector3(2.9, 0.12, 2.15), Vector3(-W * 0.5 - 1.4, 2.95, 2.2 + s * 0.85), Vector3(s * 38.0, 0, 0))
 	k.beam(OAK, Vector3(-W * 0.5 - 2.6, 2.3, 0.9), Vector3(-W * 0.5 - 2.6, 2.3, 3.5), 0.2, 0.25)
-	_door(k, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-W * 0.5, 0.0, 2.2)), 1.4, 2.4, 0.0)
+	_door(k, Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(-W * 0.5, 0.0, 2.2)), 1.4, 2.4, -1.75)
 	# the tower
 	const T := 5.4
 	const H := 19.0
@@ -594,6 +593,47 @@ func _church(p: Vector2) -> void:
 		yard.append(p + Vector2.from_angle(-1.92 + i * (TAU - 0.24) / 22.0) * (20.5 + sin(i * 1.7) * 0.8))
 	_fence(k, yard, "wall")
 	_raise(k)
+
+## Whitewash, oak and a stone floor, and nothing to spare: benches to kneel at, a table with a cloth, a pulpit, a font.
+func _inside_church(k: Kit, w: float, tall: float, lancet: Callable) -> void:
+	var white := LIME.lightened(0.12)
+	for s in [-1.0, 1.0]:
+		var holes := [lancet.call(2.4), lancet.call(6.0), lancet.call(12.6)]
+		holes.append([8.4, 10.0, 0.0, 2.5] if s < 0 else lancet.call(9.4))
+		k.wall("lime", white, Vector2(s * (w * 0.5 - 0.37), -6.65), Vector2(s * (w * 0.5 - 0.37), 6.9), 0.08, tall, 0.05, holes.map(func(h: Array) -> Array: return [h[0] - 0.35, h[1] - 0.35, h[2], h[3]]))
+		k.wall("lime", white, Vector2(s * 2.18, -12.7), Vector2(s * 2.18, -7.3), 0.08, 4.0, 0.05, [lancet.call(2.7, 0.7, 1.5, 3.2)])
+	k.wall("lime", white, Vector2(-w * 0.5, 6.85), Vector2(w * 0.5, 6.85), 0.0, tall, 0.12)
+	k.gable("lime", white, w, tall, 3.4, 6.8, 0.05)
+	k.gable("lime", white, w, tall, 3.4, -6.6, 0.05)
+	k.wall("lime", white, Vector2(-w * 0.5, -6.62), Vector2(w * 0.5, -6.62), 0.08, tall, 0.05, [[2.4, 4.6, 0.0, 3.4]])
+	k.box("stone", STONE.darkened(0.1), Vector3(4.6, 0.16, 5.6), Vector3(0, 0.1, -9.9))      # a step up to the table
+	for z in [-4.4, -0.6, 3.4]:
+		k.beam(OAK, Vector3(-w * 0.5, tall - 0.1, z), Vector3(w * 0.5, tall - 0.1, z), 0.28, 0.26)
+		k.beam(OAK, Vector3(0, tall, z), Vector3(0, tall + 3.1, z), 0.18, 0.18)
+	for z: float in PEWS:
+		for s in [-1.0, 1.0]:
+			if s < 0 and z > 0.9 and z < 3.6:        # the way in
+				continue
+			k.box("wood", OAK.lightened(0.06), Vector3(2.0, 0.06, 0.36), Vector3(s * 1.95, 0.52, z))
+			k.box("wood", OAK, Vector3(2.0, 0.34, 0.05), Vector3(s * 1.95, 0.84, z + 0.21), Vector3(-6, 0, 0))
+			for e in [-0.96, 0.96]:
+				k.box("wood", OAK.darkened(0.08), Vector3(0.07, 0.92, 0.46), Vector3(s * 1.95 + e, 0.53, z + 0.04))
+	k.box("wood", OAK, Vector3(1.7, 0.08, 0.75), Vector3(0, 0.98, -12.0))
+	for x in [-0.72, 0.72]:
+		for z in [-12.28, -11.72]:
+			k.beam(OAK, Vector3(x, 0.1, z), Vector3(x, 0.96, z), 0.1, 0.1)
+	k.box("lime", Color(0.86, 0.84, 0.78), Vector3(1.78, 0.02, 0.82), Vector3(0, 1.03, -12.0))
+	k.box("lime", Color(0.84, 0.82, 0.76), Vector3(1.78, 0.34, 0.015), Vector3(0, 0.87, -11.58))
+	for x in [-0.5, 0.5]:
+		k.drum("wood", Color(0.62, 0.55, 0.34), Vector3(x, 1.03, -12.05), Vector3(x, 1.2, -12.05), 0.06, 0.03, 8)
+		k.drum("lime", Color(0.88, 0.84, 0.7), Vector3(x, 1.2, -12.05), Vector3(x, 1.44, -12.05), 0.022, 0.02, 8)
+	k.drum("wood", OAK, Vector3(2.35, 0.08, -5.7), Vector3(2.35, 1.0, -5.7), 0.16, 0.2, 8)
+	k.drum("wood", OAK.lightened(0.04), Vector3(2.35, 1.0, -5.7), Vector3(2.35, 2.0, -5.7), 0.6, 0.66, 8)
+	k.box("wood", OAK, Vector3(0.5, 0.04, 0.4), Vector3(2.2, 2.06, -5.2), Vector3(18, 0, 0))
+	k.drum("stone", STONE.lightened(0.08), Vector3(-2.2, 0.08, 5.6), Vector3(-2.2, 0.75, 5.6), 0.26, 0.2, 8)
+	k.drum("stone", STONE.lightened(0.1), Vector3(-2.2, 0.75, 5.6), Vector3(-2.2, 1.1, 5.6), 0.3, 0.46, 8)
+
+const PEWS := [-4.3, -3.0, -1.7, -0.4, 4.4]      # how far along the nave the benches stand
 
 ## Turns the square head of an opening into a pointed one. `h` is the hole as Kit.wall takes it.
 func _arch(k: Kit, foot: Vector3, s: float, h: Array, thick: float) -> void:

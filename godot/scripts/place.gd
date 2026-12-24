@@ -154,10 +154,13 @@ func race(p: Vector3) -> Vector3:
 		to = Vector2(land.cx(z) + 2.6, z)
 	elif land.layout.has("mill"):
 		z = land.layout.mill[1]
-		to = Vector2(land.cx(z) - 5.3, z - 1.0)
+		to = Vector2(land.cx(z) - 5.3, z + 1.0)      # a little past the wheel, so that the tail of the raft is at the mill too
 	else:
 		return flow(p)
-	return flow(p).lerp(Vector3(to.x - p.x, 0, to.y - p.z).limit_length(1.0), smoothstep(z - 12.0, z - 4.0, p.z))
+	var near := smoothstep(z - 12.0, z - 4.0, p.z)
+	if s and s.how.has("catch"):
+		near *= 1.0 - smoothstep(z + 12.0, z + 20.0, p.z)      # further down, in the next pool, it does not draw things back up
+	return flow(p).lerp(Vector3(to.x - p.x, 0, to.y - p.z).limit_length(1.0), near)
 
 func _people() -> void:
 	var h: Vector2 = land.spot("horse")

@@ -9,6 +9,7 @@ const Body := preload("res://scripts/body.gd")
 const NEAR := 25.0           # beyond this the clips play as they are
 const FAR := 70.0            # and beyond this only while walking, a few times a second
 const LODS := [[0.0, 12.0], [12.0, 35.0], [35.0, 400.0]]
+const ROLL := 16.0           # radians a second, the quickest a foot turns
 const PATH := 48             # how many places in a step are worked out beforehand
 
 static var _known := {}      # what is worked out once for each name
@@ -62,6 +63,8 @@ var telling := 0.0           # 0 silent, 1 talking
 var pace := 0.0
 var held := [Vector3.INF, Vector3.INF]         # where in the world each foot stands
 var held_yaw := [0.0, 0.0]
+var wrung := [0.0, 0.0]      # how far each forearm is turned with the hand it carries
+var rolled := [null, null]   # how each foot lay in the world a moment ago
 var step_ := [1.0, 1.0]      # a foot shifted while standing: how far along it is
 var from_ := [Vector3.ZERO, Vector3.ZERO]
 var from_yaw := [0.0, 0.0]
@@ -309,7 +312,11 @@ func _paths(k: Make) -> void:
 		var start: int = roundi(k.plant[i].x * PATH)
 		var a: Vector3 = k.foot[i][start % PATH]
 		var b: Vector3 = k.foot[i][(start + most) % PATH]
-		k.walk += (a.z - b.z) / (most * c.long / PATH) * 0.5
+		var flat := PackedFloat32Array()      # the ankle goes slower while the foot rolls; most of the time it is flat
+		for n in most:
+			flat.append(back[(start + n) % PATH])
+		flat.sort()
+		k.walk += flat[flat.size() / 2] * 0.5
 		k.mid += (a.z + b.z) * 0.25
 		far = maxf(far, (a.z - b.z) * 0.5)
 	var leg: float = k.arm[k.bone.shin_L].length() + k.arm[k.bone.foot_L].length()
@@ -332,6 +339,7 @@ func step(dt: float, away: float, eyes: Vector3) -> void:
 	if went > 0.6 + dt * 4.0 or last == Vector3.INF:             # put somewhere else
 		went = 0.0
 		held = [Vector3.INF, Vector3.INF]
+		rolled = [null, null]
 	last = now
 	pace = lerpf(pace, went / maxf(dt, 0.001), 1.0 - exp(-dt * 8.0))
 	var longer := clampf(sqrt(pace / maxf(make.walk, 0.1)), 0.6, make.reach) if make.walk > 0.0 else 1.0
@@ -349,6 +357,7 @@ func step(dt: float, away: float, eyes: Vector3) -> void:
 		_put(true)
 	else:
 		held = [Vector3.INF, Vector3.INF]
+		rolled = [null, null]
 		_put(false)
 	if near_mesh and away < 14.0 and not shapes.is_empty():
 		_features(dt)
@@ -570,7 +579,13 @@ func _feet(dt: float, longer: float, wading: float) -> Array[Transform3D]:
 		p.y = there.origin.y + clampf(folk.land.height(p.x, p.z) - there.origin.y, -0.3, 0.3)
 		p = there.affine_inverse() * p
 		p.y += rest.y + lift
-		out.append(Transform3D(Basis(Vector3.UP, angle_difference(_yaw(), held_yaw[i])) * Basis(tread), p))
+		var way := Quaternion(Vector3.UP, held_yaw[i]) * tread          # in the world, and never round in a snap
+		if rolled[i] is Quaternion:
+			var by := (rolled[i] as Quaternion).angle_to(way)
+			if by > dt * ROLL:
+				way = (rolled[i] as Quaternion).slerp(way, dt * ROLL / by)
+		rolled[i] = way
+		out.append(Transform3D(Basis(Quaternion(Vector3.UP, -_yaw()) * way), p))
 	return out
 
 # ---- hands ----
@@ -585,6 +600,7 @@ func _hands(dt: float, here: Transform3D) -> void:
 		if gripping[i] == 0.0 or grips[i].is_empty() or not is_instance_valid(grips[i][0]):
 			gripping[i] = 0.0
 			knuckles[i] = Vector3.ZERO
+			wrung[i] = 0.0
 			continue
 		var much := smoothstep(0.0, 1.0, gripping[i])
 		var s: String = "LR"[i]
@@ -624,7 +640,8 @@ func _hands(dt: float, here: Transform3D) -> void:
 		var over := hand * make.whole[c].inverse() * (gq[b] * make.whole[b].inverse()).inverse()
 		var d := Vector3(over.x, over.y, over.z).dot(axis)
 		var roll := wrapf(2.0 * atan2(d, over.w), -PI, PI)
-		gq[b] = Quaternion(axis, roll * 0.5 * smoothstep(PI, 2.0, absf(roll))) * gq[b]
+		wrung[i] = lerpf(wrung[i], roll * 0.5 * smoothstep(PI, 2.0, absf(roll)), 1.0 - exp(-dt * 12.0))
+		gq[b] = Quaternion(axis, wrung[i]) * gq[b]
 		gq[c] = hand
 		var f: int = make.bone["fingers_" + s]
 		_on(f)

@@ -24,6 +24,8 @@ var slowest := 0
 ## Stands in for scripts/thicket.gd: as much of it in the way, and the same calls.
 class Overgrown extends Node3D:
 	var clumps := []
+	var spots := []
+	var drag := {}
 	var bringing := false
 	var land: Node3D
 

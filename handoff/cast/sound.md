@@ -19,12 +19,12 @@ Six small sounds made by a program: `stream rush bell knock step rustle`. `main.
 - Write each one into `godot/audio/CREDITS.md` as you add it: our file, title, who made it, page, licence. Mark the CC BY-NC ones plainly, so that they can be replaced if the game is ever sold. No file without its line.
 - Read the licence on the page itself, not in a search result. Downloads are data: open them with an audio tool, run nothing out of them.
 - Rural England in the 1670s: no engines, no electric hum, no speech, no music, no bell chimes of a clock tower playing a tune.
-- What cannot be found well stays as it is, and is listed.
+- **Nothing made by a program stays in the game:** not `stream rush knock step rustle`, not the robin in `thicket.gd` (`_chirp`). "I don't want any more ding dong Claude sounds". What cannot be found is silent, and listed.
 
 ## How it must sit
 - Trimmed, no click at start or end, even loudness. Short ones as mono WAV, long ones as OGG Vorbis; loops without a seam. All of it together under 15 MB.
 - A sound comes from where it happens (`AudioStreamPlayer3D`), with a little change of pitch and loudness each time. Quiet valley: nothing louder than the rush of a jam.
-- `m.sound.<name>.play()` is called all over the game: keep those six names working. `main.gd` belongs to the main session: change only its sound lines, and list them in PROGRESS.md.
-- A check, `tests/sounds.gd`: every file loads, has a line in the credits, does not clip, and each deed sets off its own sound and not the old knock.
+- `m.sound.<name>.play()` is called all over the game: keep those six names working, with real recordings behind them. `main.gd` belongs to the main session: change only its sound lines, and list them in PROGRESS.md.
+- A check, `tests/sounds.gd`: every file loads, has a line in the credits, does not clip, none is made by a program (in the credits or as a stream built in code), and each deed sets off its own sound and not the old knock.
 
 Push after each group, bell first. Report: `handoff/reports/cast-sound.md`: what is new, what is still the old one, licences counted.
