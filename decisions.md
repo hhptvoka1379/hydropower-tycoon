@@ -205,6 +205,8 @@ Quotes are your exact words. Started 2026-12-23.
 - **No agents playing the game through; you test it yourself later today, and the work until then is what is underneath.** You, 2026-12-24. "too many tokens. I will do so myself, work on the backend I'll test the product later today"
 - **Better ground up close: paths and mud with ruts, stones and puddles, thicker grass with clover and daisies, wet stream banks with pebbles. The far land stays as it is, at 60 frames a second. The other machine does it after the logs and the jams.** You, 2026-12-24. "use LoD logic to keep it runnable and nice up close"
 - **Real recorded sounds for different things, and a proper bell instead of the ding.** You, 2026-12-24. "better sfx, non-commercial sfx files for different things, use proper bells instead of the dings". Claude reads it as: files that are free to use as long as the game is not sold.
+- **No sound made by a program stays in the game: a real recording or silence.** You, 2026-12-24. "I don't want any more ding dong Claude sounds"
+- **Grass has to be cheap to draw; one worker on the other machine works out how.** You, 2026-12-24. "you have to figure out a cheap (processing) way to do grass man"
 - **`\skip` gets you past the opening gathering.** You, 2026-12-24. "I can't skip the intro"
 - **Tonight only three new heads: Joan, Thomas and Pike. You judge them before the others are built.** You (chosen from options), 2026-12-23. "Three heads, then wait (Recommended)"
 - **Use what usage the night needs; your other setup is closed.** You (chosen from options), 2026-12-23. "Use what's needed" and "No, it's closed"

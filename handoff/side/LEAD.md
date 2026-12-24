@@ -18,6 +18,7 @@ Each starts from its branch if it has one, works in a worktree of its own and pu
 | **story** | `handoff/cast/talk2.md`: Juno, the ending, lines for villagers and church | `claude/cast-talk2` | "you are a woman" and plain jobs are done; Juno and the ending are begun |
 | **jams** | `handoff/cast/jams.md`: the second, the third and the great jam | `claude/cast-jams`, new | not begun. It starts once timber is joined, because both work on `site.gd` |
 | **sound** | `handoff/cast/sound.md`: real recordings, a proper bell | `claude/cast-sound`, new | not begun. May run beside timber or jams |
+| **grass** | `handoff/cast/grass.md`: cheap, thick grass | `claude/cast-grass`, new | not begun. As soon as a place is free |
 | **ground** | `handoff/cast/ground.md`: the ground up close | `claude/cast-ground`, new | not begun. It starts once timber and jams are joined |
 | **eyes** | the game seen on a real graphics card, see below | `claude/cast-eyes`, new | **skip for now**, see letter 2 |
 
