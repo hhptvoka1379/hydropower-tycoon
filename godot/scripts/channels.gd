@@ -556,8 +556,7 @@ func _lend() -> void:
 		s.visible = true
 		spade.visible = false
 	_take_up()
-	m.sound.knock.pitch_scale = 1.2
-	m.sound.knock.play()
+	m.sounds.hand("timber", 1.3, -6.0)
 	if his == "waiting" and tomas:
 		_say("That’s his. Start down at the foot with me, by the stream.")
 		his = "digging"
@@ -594,15 +593,13 @@ func tool(kind: String, thing: Node3D, held_tool: String, _at: Vector3) -> bool:
 		mine_now = i
 		since = 0.0
 		_dig(i, m.pos + Vector3(-sin(m.yaw), 0.3, -cos(m.yaw)) * 0.9)
-		m.sound.knock.pitch_scale = randf_range(0.5, 0.62)
-		m.sound.knock.play()
-		m.sound.step.play()
 	return true
 
 ## One spadeful out, and over on to the heap.
 func _dig(i: int, from: Vector3) -> void:
 	if rules.spit(i) == "":
 		return
+	m.sounds.at("spade", from)
 	_carve([i])
 	for j in [i, rules.lengths[i].down] + rules.lengths[i].ups:
 		if j >= 0:
@@ -866,9 +863,8 @@ func _washed(e: Dictionary) -> void:
 		var tw := blob.create_tween()
 		tw.tween_method(func(t: float) -> void: blob.position = from + over * t + Vector3(0, sin(t * PI) * 0.6, 0), 0.0, 1.0, randf_range(0.5, 0.9))
 		tw.tween_callback(blob.queue_free)
-	m.sound.knock.pitch_scale = 0.35
-	m.sound.knock.play()
-	m.sound.rustle.play()
+	var broke := _line(e.at, 0.5)
+	m.sounds.at("splash", Vector3(broke.x, land.height(broke.x, broke.y), broke.y), 0.7)
 	_settle()
 	m.tale.kept["channels"] = rules.pack()
 	if his in ["waiting", "digging"]:

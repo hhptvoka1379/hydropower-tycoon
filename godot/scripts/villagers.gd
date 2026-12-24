@@ -523,20 +523,9 @@ func _small(dt: float) -> void:
 	var abel: Node3D = folk.abel
 	fire.light_energy = (1.5 + 0.3 * sin(t * 13.0) + 0.2 * sin(t * 29.0)) if abel.visible else 0.0
 	var u := fposmod(abel.beat * 1.05, 1.0)
-	if abel.visible and spark <= 0.78 and u > 0.78 and not m.sound.knock.playing:
-		var away: float = abel.position.distance_to(m.pos)
-		if away < 26.0:
-			m.sound.knock.pitch_scale = 2.4
-			m.sound.knock.volume_db = -14.0 - away * 0.8
-			m.sound.knock.play()
-			_louder.call_deferred()
+	if abel.visible and spark <= 0.78 and u > 0.78 and abel.position.distance_to(m.pos) < 60.0:
+		m.sounds.at("anvil", abel.position + Vector3(0.7, 0.8, 0))
 	spark = u
-
-## The one sound for all knocks goes back to what it was once this one is over.
-func _louder() -> void:
-	await get_tree().create_timer(0.35).timeout
-	m.sound.knock.volume_db = -9.0
-	m.sound.knock.pitch_scale = 1.0
 
 ## Hannah sings; the others laugh; anybody may have a word for you as you go by. Never over somebody else.
 func _merry(dt: float) -> void:
