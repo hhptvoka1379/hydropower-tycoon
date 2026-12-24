@@ -1,7 +1,7 @@
 # Decisions
 
 A running tally of what has been decided for the game, by whom, and in whose words. Add to it whenever something
-is decided, however small. What happened and when is in `log.md`. The longer design is in
+is decided, however small. What is in the game now, and what changed, is in `log.md`. The longer design is in
 `decisions/restoration.md`; where the two differ, this file is newer.
 
 **This is the first draft of the game.** ("I need to keep reminding myself this is the first draft")
@@ -257,29 +257,6 @@ Quotes are your exact words. Started 2026-12-23.
 - **The rest of the arc: the opening gathering, the steward, the miller and fisher, the side jobs, jams two to four, cottage repairs, seasons and the ending.** Claude, you approved (in the plan), 2026-12-23. None of it is in the scene yet.
 - **Rework the jam rules for a real 3D tangle, where you grab a log, feel it give and watch the rush go downstream.** Claude, not yet confirmed (proposed to you), 2026-12-23.
 - **Rewrite the valley prompt for Godot and first person.** Claude, not yet confirmed, 2026-12-23.
-
-## Open questions
-
-- Does the mill-wheel version of the message wheel suit you? You have not said.
-- Can he read? You said he was never formally taught, but not whether he reads. The picture-first UI leans on this, while the key sheet he holds is mostly words.
-- If he is experienced from apprenticeships, what is he still missing that a neighbour teaches him? The plan calls him "unskilled" at the first jam.
-- Is reading a jam and pulling in the right order fun? It can be played now in `godot/`. This is the question to settle before anything else is built.
-- Fell lettering was approved for speech and shop signs only. May it also be used on the key sheet, the wheel paddles and the names of things in your pouch, as it is now?
-- Is Pike's stall the "shop", or do you want a proper shop further off?
-- What does the satchel do for you beyond holding more? For now it holds the same things as the pouch.
-- One horse or several? You wrote "horses"; the scene has one.
-- How do you set a bunch right for the horse?
-- Should the lads also cut away branches and leaves, and how do you hire and pay them? In the scene they only prod.
-- When does your wage come from the steward and when from the mill?
-- Does your own drawn map replace the one that fills in as you walk, or become it?
-- What season is it? The scene has standing barley beside bare trees.
-- Is there a night?
-- Which UIs do you like or hate? You said "I'll go look at UIs for a bit now"; the pictures you sent were landscapes.
-- When will the history check be run? It was meant to come before the art.
-- Final names for everyone, and for the game itself.
-- How and when the work goes back into master.
-- The history check suggests period names (Thomas Wells for Tomas, Abraham Day for Bram, Widow Joan Matthew for Ilse, Edward or Margaret Wren, Mr Edgar the steward; lads Will, Dick, Sam). Use them?
-- It also suggests: the opening and closing gatherings as sittings of the manor court; your wage always in pence from the steward, with the mill paying in meal; lads at 3d a day; "bill" or "hand-bill" for billhook and "scour" for clearing. Which do you want?
 
 ## Changed or dropped
 
