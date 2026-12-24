@@ -45,7 +45,7 @@ def nose_height(x,z):
     w=np.interp(z,[-45,-34,-22,-10,2,12],[9.0,8.8,8.4,7.6,7.8,9.0])*(0.35+0.65*nw)
     h=b*np.exp(-np.abs(x/w)**2.1)*smoothstep(-49,-38,z)
     tip=(17.6*NO['out']/0.83+NO['tip'])*np.exp(-np.abs(np.hypot(x/(8.9*nw),(z+39.2)/np.where(z>-39.2,10.5,8.0)))**2.3); h=_smax(h,tip,1.8)
-    col=np.interp(z,[-55,-53,-50,-46,-42],[0,0.8,5.2,10.5,13.0])*NO['out']/0.83*np.exp(-np.abs(x/3.6)**2.4); h=_smax(h,col,1.2)
+    col=np.interp(z,[-55,-53,-50,-46,-42,-36,-30],[0,0.8,5.2,10.5,13.0,8.0,0])*NO['out']/0.83*np.exp(-np.abs(x/3.6)**2.4); h=_smax(h,col,1.2)
     for s in (1,-1):
         wing=10.6*np.exp(-np.abs(np.hypot((x-s*11.0*nw)/(6.0*nw),(z+44.6-0.10*(np.abs(x)-11))/np.where(z>-44.6,7.4,5.2)))**2.7); h=_smax(h,wing,1.0)
     for s in (1,-1):

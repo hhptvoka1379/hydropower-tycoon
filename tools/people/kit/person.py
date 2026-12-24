@@ -60,7 +60,7 @@ MAN=dict(
    nose=dict(out=0.92,wide=1.10),mouth=dict(up=0.72,low=0.78)),
  skin=dict(red=0.4,sun=0.6,freckles=0.2,lips=0.45,brow_thick=1.35),
  body=dict(neck=1.17,muscle=0.8,hands=1.08,bust=0.0))
-WOMAN=dict(hair=dict(style='tucked'))
+WOMAN=dict(face=dict(fat=1.0),hair=dict(style='tucked'))
 
 def _merge(base,new,path):
     for k,v in new.items():

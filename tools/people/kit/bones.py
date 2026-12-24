@@ -22,7 +22,7 @@ def cut(a,b,k): h=np.clip(0.5-0.5*(a+b)/k,0,1); return a*(1-h)-b*h+k*h*(1-h)    
 def bone(p):
     m=1.0 if MAN else 0.0; W=F['head_wide']; L=F['head_long']; sl=F['slope']; br=F['brow']; ck=F['cheek']; jw=F['jaw']
     d=ell(p,(0,17,29),((68+1.5*m)*W,(82+1.0*m)*L,81))                                               # the brain-case
-    d=join(d,ell(p,(0,46,18),(60*W,61*L,58)),18); d=join(d,ell(p,(33*W,30,48),(32*W,44,39)),26)                                                       # the back of the head
+    d=join(d,ell(p,(0,46,18),(60*W,61*L,58)),18); d=join(d,ell(p,(31*W,30,46),(31*W,44,38)),26)                                                       # the back of the head
     d=join(d,ell(p,(0,-20+sl*0.5,34),(54*W,63.5-sl*0.6,60)),20)                                        # the forehead
     b0=2.0-m; d=join(d,cap(p,(0,-77+b0,15),(20,-76+b0,18),5.0+br*0.45),9); d=join(d,cap(p,(20,-76+b0-br*0.35,18),((45.5+2*m)*W,-56,13),5.2+br*0.40,4.8),10)          # brow ridge, round to the corner of the socket
     d=join(d,ell(p,(0,-40,-28),(35,42,38)),14)                                                         # the upper jaw
@@ -45,9 +45,9 @@ def neck(p):
     return d
 def flesh(p,d):
     h=F['hollow']; f=F['fat']; jw=F['jaw']; W=F['head_wide']; m=1.0 if MAN else 0.0
-    d=join(d,ell(p,(47*W,-13,22),(15.5,30,32)),16)                                                     # the temple muscle
-    d=join(d,ell(p,((37+5*m)*jw,-5,-36-2*m),(13.5+f,25,32+2*m)),16)                                      # the chewing muscle and the gland before the ear: the side plane of the face
-    d=join(d,ell(p,(27-h*1.5,-37+h*3.5,-43),(26+f-h*1.2,32.5+f,40)),18)                                  # the cheek
+    d=join(d,ell(p,(46.5*W,-14,16),(16,31,36)),18)                                                     # the temple muscle
+    d=join(d,ell(p,((37+5*m)*jw,-5,-36-2*m),(14.0+f,25,34+2*m)),18); d=join(d,ell(p,(44,20,-46),(11,15,28)),16)                                      # the chewing muscle and the gland before the ear: the side plane of the face
+    d=join(d,ell(p,(27-h*1.5,-37+h*3.5,-43),(27+f-h*1.2,33.5+f,40)),20)                                  # the cheek
     d=join(d,ell(p,(0,-46,-65),(25,40.0,26)),16)                                                       # the ring of muscle at the mouth
     d=join(d,ell(p,(0,-24,-91),(30+f,36,13.5+f)),16)                                                    # under the chin
     return d
