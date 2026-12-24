@@ -11,7 +11,6 @@ const Shape := preload("res://scripts/shape.gd")
 const Folk := preload("res://scripts/folk.gd")
 const Buildings := preload("res://scripts/buildings.gd")
 const Timber := preload("res://scripts/timber.gd")
-const Jam := preload("res://logic/jam.gd")
 const Site := preload("res://scripts/site.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Talk := preload("res://logic/talk.gd")
@@ -78,8 +77,7 @@ func _ready() -> void:
 	opened = far or k.get("open", false)
 	_gate()
 	if far:
-		_clear_first_jam()
-		_wrack()
+		_leave_at_home()
 		_windfall()
 		_ferry()
 		_yard()
@@ -224,12 +222,6 @@ static func _ahead(sheet: String) -> void:
 						_shape("snapped", 1, fat, v)
 		for v in 5:
 			_shape("brush", 0, 0, v)
-		var ready: Dictionary = Land.ahead      # a second look at the same ground, without using up what was made ready
-		Land.ahead = {}
-		var l: Node3D = Land.new(FAR)
-		_shapes.heap = _heap(l)
-		l.free()
-		Land.ahead = ready
 
 func _news() -> bool:
 	return m.tale.has("given", {what = "news"})
@@ -475,27 +467,8 @@ func _put_away(n: Node3D) -> void:
 	n.visible = false
 	n.position = Vector3(4000, -60, 4000)      # out of earshot, which is measured on the flat
 
-## place.gd still builds the first jam and its people wherever it is told the jam is. None of that is here:
-## the rules stay, so the water stands, and everything you could see or touch goes.
-func _clear_first_jam() -> void:
-	for s: Node3D in m.place.sites:
-		for n: Node3D in s.timber.values():
-			n.free()
-		s.timber.clear()
-		for id: String in s.brush:
-			for c: Node3D in s.brush[id]:
-				c.free()
-		s.brush.clear()
-		for n: Node in s.get_children():
-			if n is Node3D and n.get_children().any(func(c: Node) -> bool: return c is StaticBody3D and c.get_meta("kind", "") == "stack"):
-				n.free()
-		s.packing.free()
-		s.packing = Node3D.new()      # there and empty, or site.gd would lay the silt again
-		s.add_child(s.packing)
-		for p: Node3D in s.spill:
-			p.free()
-		s.spill.clear()
-		s._lumped = s.jam.logs.size()
+## place.gd builds the first valley's people wherever it is told the jam is. All but Bram and Juno stay at home.
+func _leave_at_home() -> void:
 	for who: Array in _folk():
 		if who[0] not in ["horse", "bram"]:
 			_put_away(who[1])
@@ -564,44 +537,6 @@ func _brush(at: Vector3, size: float, r: RandomNumberGenerator) -> void:
 	n.transform = Transform3D(Basis(Vector3.UP, r.randf() * TAU).scaled(Vector3.ONE * size), at)
 	n.visibility_range_end = 150.0
 	scenery.add_child(n)
-
-## How the trunks of the great jam lie: put on one another by the jam rules until there are enough.
-static func _heap(ground: Node3D) -> Array[Dictionary]:
-	var z: float = ground.layout.jam[1]
-	var x: float = ground.cx(z)
-	var r := RandomNumberGenerator.new()
-	r.seed = 77
-	var heap: RefCounted = Jam.new()
-	heap.setup(ground.height, x, z)
-	for i in 900:
-		if heap.logs.size() >= 120:
-			break
-		var p: Dictionary
-		var at := x - 12.0 + (i * 7 % 17) * 1.5 + r.randf_range(-0.8, 0.8)      # every part of the width in turn
-		if i % 6 == 5:
-			p = heap.add("e%d" % i, at, z + r.randf_range(-3.4, 2.4), PI * 0.5 + r.randf_range(-0.6, 0.6), r.randf_range(3.0, 4.8), r.randf_range(0.13, 0.22))
-		else:
-			p = heap.add("w%d" % i, at, z + r.randf_range(-3.6, 2.2), r.randf_range(-0.35, 0.35), r.randf_range(4.5, 10.0), r.randf_range(0.2, 0.46))
-		if absf(p.a.y - p.b.y) > p.long * 0.3 or maxf(p.a.y, p.b.y) + p.r > 2.3:      # the flood lays timber down, it does not stand it up
-			heap.logs.erase(p)
-	return heap.logs
-
-## The great jam, only to look at. Whoever makes it workable leaves this out and may start from `_heap`.
-func _wrack() -> void:
-	var z: float = land.layout.jam[1]
-	var x: float = land.cx(z)
-	var r := RandomNumberGenerator.new()
-	r.seed = 78
-	var logs: Array[Dictionary] = _shapes.get("heap", [] as Array[Dictionary])
-	if logs.is_empty():
-		logs = _heap(land)
-	for i in logs.size():
-		var p := logs[i]
-		_timber(p.a, p.b, p.r, i)
-		if i % 4 == 0:
-			_brush(p.a.lerp(p.b, r.randf()) + Vector3(0, p.r, 0.1), r.randf_range(1.0, 1.6), r)
-	var lie := func(px: float, pz: float) -> float: return maxf(land.height(px, pz), lerpf(-1.3, -0.5, smoothstep(z + 1.1, z - 0.7, pz)))
-	scenery.add_child(Timber.debris(Rect2(x - 12.5, z - 1.3, 25.0, 2.9), r, lie))
 
 ## The wood that came down in the storm: every trunk thrown the same way, its roots in the air behind it.
 func _windfall() -> void:

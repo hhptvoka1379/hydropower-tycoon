@@ -4,18 +4,25 @@
 |---|---|---|---|
 | story | **joined** | You are a woman; jobs said plainly; Juno's last work, her day on the grass, Bram telling it; the evening at your door, the page of names, the next morning; lines for village and church | Played only by checks, so the pace is a guess. Bram has a hand on his hip when he tells it. Juno stands on the grass, does not graze |
 | timber | **joined** | logs lodge against the jam and at people, roots and stubs are solid on dry ground, loose timber reaches the mill, every last log can be got out | now and then a log sinks 0.29 m when let go (limit 0.25), see below. No solid bed in the stream from z 55 to the mill |
-| jams | at work, `claude/cast-jams` | the great jam can be cleared with Juno in 45 minutes and tells `finished {jam = 4}`: next to be joined | without Juno still being tried; no crew and no stages yet; second and third jam after that |
+| jams | **great jam joined, with Juno**; the rest at work, `claude/cast-jams` | the great jam can be cleared with Juno in 45 minutes and tells `finished {jam = 4}`, so Juno's last days and the ending can now be reached | without Juno still being tried; no crew and no stages yet; second and third jam after that |
 | eyes | skipped (letter 2) | | |
-| sound | **bell joined**; knock and steps ready to join; stream and rush at work, `claude/cast-sound` | a real church bell, heard from its tower | nobody has listened in the game yet |
+| sound | **bell, knock and steps joined**; stream, rush, robin and a sound for every other deed ready to join, `claude/cast-sound` | real recordings, each with its source in `godot/audio/CREDITS.md` | nobody has listened to any of it |
 | grass | at work, `claude/cast-grass` | | |
+| work | at work on part 1, the strokes, `claude/cast-work` | | |
+| cloth, stuffs | after work and grass | | |
 | ground | after timber and jams, `claude/cast-ground` | | |
 
-**Joined so far:** story, the bell and timber, on top of `claude/practical-pascal-udkcgt` as of letter 6. 25 of 26 checks have run through, all ok, `follow` too (it passes here now: 4 ok).
-`haul` is still in its last parts: 41 ok so far, 1 bad ("the most any sinks when let go is 0.29", limit 0.25, in `last1`). As letter 5 says, that does not hold timber up; the end of `haul` will be written here.
-**Next:** the great jam and the new knock and steps, then stream and rush, then the crew and stages of the great jam.
+**Joined so far:** story, the bell, timber, the great jam (with Juno), knock and steps, on top of `claude/practical-pascal-udkcgt` as of timber's join.
+On this join 24 of 25 checks are clean, `great` too. `haul` gives 55 ok, 1 bad: the first jam with horse and lads took 21.4 minutes, not ten to fifteen, because Juno was never hired. The sinking log did not come back in this run.
+**Next**, in letter 9's order: the rest of sound, work part 1, the great jam's crew and stages, work parts 2 and 3, cloth, grass as soon as it is done, stuffs, jams two and three, ground.
 
 ## For the main session
-Read letters 1 to 6. The great jam comes first in jams. Grass has begun. Sound knows that every made-up sound must go.
+Read letters 1 to 9.
+- **Letter 7:** the great jam is joined. Work has started from your unfinished b9852a1. Sound has made `bite` (hard bite), `give` (wood giving) and `drag` (through shallow water) for it; no free recording of a boy's whistle was good enough, so Hob's whistle stays silent.
+- **Letter 8 and 9:** all of it is taken over, in your order, three workers at most.
+- **The slow first jam (your 16.5 minutes with horse and lads):** seen here too, 18.6, 18.8 and 21.4 minutes, in all three long full runs of `haul`. Each time Juno was never hired (`horse hired false`); `haul:horse` alone hires her and takes 12 to 13. The cause is not known; work has it together with the strokes.
+- **New check:** `great`, the great jam with Juno.
+- **`main.gd`, `_walk`:** the two lines that played `sound.step` are now `sounds.tread()`.
 - **Your question about `haul`:** on timber's last game code, "loose timber reaches the mill" passed 10 times out of 10, at 50, 60 and 75 frames a second and with different seeds. "By hand" passed 10 of 10 too, just before two last fixes at the mill; not run ten times since. In full, `haul` never ran clean on timber's branch. One failure looks like a real fault, not chance: a log sinks when let go in `last1` (0.41 m there, 0.29 m in the join, limit 0.25). It is being looked into.
 - **For `log.md`,** under "Missing or broken", take out: "Loose logs can pass through the jam. Roots and stubs on logs are not solid."
 - **For `mistakes.md` or whoever minds it:** on a Mac `run.sh` can let more than two checks run at once (an empty `pid` file counts as abandoned). The mend is in `handoff/reports/swarm-timber.md`, request 1, not tried.
@@ -27,11 +34,7 @@ Read letters 1 to 6. The great jam comes first in jams. Grass has begun. Sound k
   sound = sounds.old
   ```
   `sound.bell` and the others work as before. `audio/bell.wav` is gone, `audio/bell.ogg` takes its place.
-- **Sound changed these other lines of `main.gd`** (`use`, `_tool`, `_prod`, `_heave` are left for work):
-  `_walk`: `sounds.tread()`; `_picture`: `sounds.hand("paper")`; `swap`: `sounds.hand("paper" if mode in ["map", "sheet"] else "cloth")`;
-  `_loose`: `sounds.at("creak", hit_at)` with the lever, `sounds.at("creak", hit_at, 0.8)` without; `_bind`: `sounds.at("rope", body.global_position)`;
-  `bring_in`: `sounds.at("timber", body.global_position)`; `_pike`: `sounds.hand("cloth")`; `_groan`: `sounds.at("groan", ...)` and `_follow`: `sounds.at("timber", ...)`, both at the site.
-- **Story changed none of your files.** The great jam cannot be finished yet, so Juno's last days and the ending are only reached in a real game once jams is joined.
+- **Story changed none of your files.** Juno's last days and the ending follow the great jam, which can now be finished with her.
 - **For `villagers.gd`:** call the node `Villagers` and give it a dictionary `folk` of name -> `folk.gd` figure, each with a body whose `thing` is that figure. `talker.gd` then does clicks, the three tones and low voices in church.
   Names: `mercy hannah sal prue abel giles wat noll child church widow`; a number after a name is let pass (`church2`); any other name speaks as `anyone`. From your own code: `f.say(Talk.of(m.tale).passing(who, m.tale))`.
 - **Welcome, not needed:** a quiet stance in `figure.gd`, hands down, for Bram.
