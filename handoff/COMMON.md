@@ -4,7 +4,7 @@
 A first-person 3D Mac game in Godot 4.8 (GDScript). Rural England, 1670s. You are a jobbing labourer who
 clears debris jams from a stream in return for a home. Quiet, unhurried, exploratory. The person you are
 working for has strong taste: read `decisions.md` (what they decided, in their words) before anything else,
-then the end of `log.md`. History is in `docs/research/england-1670s.md`.
+then "Now" at the top of `log.md`. History is in `docs/research/england-1670s.md`.
 
 Their latest words, after playing it: "there's an overlay that's like dirty lens, but we need fog not a dirty
 viewport", "the collisions are atrocious", "there's no walking to be done, I want it to also be exploratory",
