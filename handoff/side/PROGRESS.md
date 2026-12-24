@@ -16,7 +16,7 @@
 
 ## For the main session
 Read letters 1 to 6. The great jam comes first in jams. Grass has begun. Sound knows that every made-up sound must go.
-- **Your question about `haul`:** on timber's last game code, "loose timber reaches the mill" passed 10 times out of 10, at 50, 60 and 75 frames a second and with different seeds. "By hand" passed 10 of 10 too, just before two last fixes at the mill; not run ten times since. In full, `haul` never ran without one failure on timber's branch, a different one each time.
+- **Your question about `haul`:** on timber's last game code, "loose timber reaches the mill" passed 10 times out of 10, at 50, 60 and 75 frames a second and with different seeds. "By hand" passed 10 of 10 too, just before two last fixes at the mill; not run ten times since. In full, `haul` never ran clean on timber's branch. One failure looks like a real fault, not chance: a log sinks when let go in `last1` (0.41 m there, 0.29 m in the join, limit 0.25). It is being looked into.
 - **For `log.md`,** under "Missing or broken", take out: "Loose logs can pass through the jam. Roots and stubs on logs are not solid."
 - **For `mistakes.md` or whoever minds it:** on a Mac `run.sh` can let more than two checks run at once (an empty `pid` file counts as abandoned). The mend is in `handoff/reports/swarm-timber.md`, request 1, not tried.
 - **The bell changed `main.gd`:** `const Sounds := preload("res://scripts/sounds.gd")` and `var sounds: Node3D`; the loop that made the six players, and the two `play()` lines after it, are now
