@@ -1,5 +1,5 @@
-Wed Dec 23 21:54:19 UTC 2026
-version f6b3166
+Thu Dec 24 11:58:38 UTC 2026
+version 79d3458
 26.7
 Apple M5
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
@@ -13,80 +13,80 @@ Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 [  83% ] [90m[1mfirst_scan_filesystem[22m | Starting file scan...[39m[0m
 [92m[ DONE ][39m [1mfirst_scan_filesystem[22m
 [0m
-[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (39 steps)[39m[0m
+[   0% ] [90m[1mupdate_scripts_classes[22m | Started Registering global classes... (27 steps)[39m[0m
 [   0% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[   2% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[   5% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[   3% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [   7% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  10% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  12% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  15% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  14% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  17% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  20% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  22% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  21% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  25% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  27% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  30% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  28% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  32% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  35% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  37% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  40% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  39% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  42% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  45% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  47% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  46% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  50% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  52% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  55% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  53% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  57% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  60% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  62% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  65% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  64% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  67% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  70% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  72% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  71% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  75% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  77% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  80% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  78% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  82% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  85% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  87% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  90% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
+[  89% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [  92% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
-[  95% ] [90m[1mupdate_scripts_classes[22m | [39m[0m
 [92m[ DONE ][39m [1mupdate_scripts_classes[22m
 [0m
-[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (4 steps)[39m[0m
-[   0% ] [90m[1m_update_scan_actions[22m | joan.glb[39m[0m
-[  20% ] [90m[1m_update_scan_actions[22m | joan_joan_albedo.jpg[39m[0m
-[  40% ] [90m[1m_update_scan_actions[22m | joan_joan_normal.jpg[39m[0m
-[  60% ] [90m[1m_update_scan_actions[22m | joan_joan_orm.png[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | Started Scanning actions... (2 steps)[39m[0m
+[   0% ] [90m[1m_update_scan_actions[22m | sheet.png[39m[0m
+[  33% ] [90m[1m_update_scan_actions[22m | joan.glb[39m[0m
 [92m[ DONE ][39m [1m_update_scan_actions[22m
 [0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (4 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (5 steps)[39m[0m
 [   0% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  20% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  40% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
-[  60% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  16% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  33% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  50% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
+[  66% ] [90m[1mreimport[22m | Preparing files to reimport...[39m[0m
 [   0% ] [90m[1mreimport[22m | Executing pre-reimport operations...[39m[0m
+ERROR: Unrecognized UID: "uid://ccld6321i5rc3".
+   at: get_id_path (core/io/resource_uid.cpp:214)
+ERROR: Unrecognized UID: "uid://5dsn1q2yseps".
+   at: get_id_path (core/io/resource_uid.cpp:214)
+ERROR: Unrecognized UID: "uid://cs7whyl7rq3fl".
+   at: get_id_path (core/io/resource_uid.cpp:214)
 [   0% ] [90m[1mpreload_reimporting_scene[22m | Started Preparing scenes for reload (1 steps)[39m[0m
 [   0% ] [90m[1mpreload_reimporting_scene[22m | Analyzing scene [empty][39m[0m
 [  50% ] [90m[1mpreload_reimporting_scene[22m | Preparation done.[39m[0m
 [92m[ DONE ][39m [1mpreload_reimporting_scene[22m
 [0m
-[   0% ] [90m[1mreimport[22m | joan_joan_albedo.jpg[39m[0m
-[  20% ] [90m[1mreimport[22m | joan_joan_normal.jpg[39m[0m
-[  40% ] [90m[1mreimport[22m | joan_joan_orm.png[39m[0m
-[  60% ] [90m[1mreimport[22m | joan.glb[39m[0m
+[   0% ] [90m[1mreimport[22m | ccld6321i5rc3[39m[0m
+ERROR: Can't find file 'uid://ccld6321i5rc3' during file reimport.
+   at: _reimport_file (editor/file_system/editor_file_system.cpp:2814)
+[  16% ] [90m[1mreimport[22m | 5dsn1q2yseps[39m[0m
+ERROR: Can't find file 'uid://5dsn1q2yseps' during file reimport.
+   at: _reimport_file (editor/file_system/editor_file_system.cpp:2814)
+[  33% ] [90m[1mreimport[22m | cs7whyl7rq3fl[39m[0m
+ERROR: Can't find file 'uid://cs7whyl7rq3fl' during file reimport.
+   at: _reimport_file (editor/file_system/editor_file_system.cpp:2814)
+[  50% ] [90m[1mreimport[22m | sheet.png[39m[0m
+[  66% ] [90m[1mreimport[22m | joan.glb[39m[0m
 [   0% ] [90m[1mimport[22m | Started Import Scene (104 steps)[39m[0m
 [   0% ] [90m[1mimport[22m | Importing Scene...[39m[0m
 [   1% ] [90m[1mimport[22m | Running Custom Script...[39m[0m
 [  99% ] [90m[1mimport[22m | Saving...[39m[0m
 [92m[ DONE ][39m [1mimport[22m
 [0m
-[  80% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
+[  83% ] [90m[1mreimport[22m | Finalizing Asset Import...[39m[0m
 [92m[ DONE ][39m [1mreimport[22m
 [0m
-[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (4 steps)[39m[0m
+[   0% ] [90m[1mreimport[22m | Started (Re)Importing Assets (5 steps)[39m[0m
 [   0% ] [90m[1mreimport[22m | Executing post-reimport operations...[39m[0m
 [92m[ DONE ][39m [1mreimport[22m
 [0m
@@ -116,34 +116,35 @@ ok   now she pulls  (2 s)
 ok   the log comes out and the water goes  (2 s)
 ok   she draws it to the pile  (2 s)
 ok   a lad says his price before you pay  (2 s)
-ok   and will not work for a penny  (2 s)
-ok   the rod finds the base (log)  (2 s)
+ok   and will not work for a penny  (3 s)
+ok   the rod finds the base (log)  (3 s)
 ok   prodding opens a leak  (3 s)
 ok   the pool bleeds down with no flood (-0.60)  (4 s)
 ok   your hands are empty once a log is free ()  (4 s)
 ok   a log stirs under a heave  (6 s)
 ok   the drawn jam still matches the rules  (6 s)
 ok   freed logs lie where they came loose (15)  (6 s)
-ok   one is dragged to the pile by hand  (7 s)
-ok   twine comes to hand  (12 s)
-ok   three laid side by side are bound, and set right  (12 s)
-ok   the horse draws the bunch to the pile  (13 s)
-ok   the tour gets to its end  (13 s)
-fps 769.0  failures 0
-ERROR: 5 resources still in use at exit (run with --verbose for details).
-ok   open ground is easy going (10.0 m in 4 s)  (1 s)
+ok   one is dragged to the pile by hand  (6 s)
+ok   twine comes to hand  (10 s)
+ok   three laid side by side are bound, and set right  (10 s)
+ok   the horse draws the bunch to the pile  (11 s)
+ok   the tour gets to its end  (11 s)
+fps 1126.0  failures 0
+ERROR: 6 resources still in use at exit (run with --verbose for details).
+ok   open ground is easy going (12.8 m in 4 s)  (1 s)
 ok   feet on the ground  (1 s)
-ok   the cottage wall stops you (3.1 m from its middle)  (2 s)
-ok   Bram is solid  (2 s)
-ok   the jam stops you or you climb it, never pass through (z 1.4, 0.0 m up)  (2 s)
-ok   you can walk out of the stream (height 0.10)  (2 s)
-ok   you can clamber onto the jam (1.8 m above the bed)  (2 s)
-ok   on the bank the rush leaves you be  (3 s)
-ok   tearing at the base knocks you off your feet (6 logs loose)  (3 s)
-ok   it carries you 24 m in 10 s, and lets you go  (4 s)
-ok   you come up standing  (4 s)
-ok   the timber goes down with the water (6 of 6 past 10 m)  (4 s)
-ok   no log falls through the world or flies off  (4 s)
+ok   the cottage wall stops you (3.1 m from its middle)  (1 s)
+ok   Bram is solid  (1 s)
+ok   the jam stops you or you climb it, never pass through (z 0.4, 0.0 m up)  (1 s)
+ok   you can walk out of the stream (height 0.23)  (1 s)
+ok   you can clamber onto the jam (2.2 m above the bed)  (2 s)
+ok   on the bank the rush leaves you be  (2 s)
+ok   tearing at the base knocks you off your feet (6 logs loose)  (2 s)
+ok   it carries you 24 m in 10 s, and lets you go  (3 s)
+ok   you come up standing  (3 s)
+ok   the timber goes down with the water (6 of 6 past 10 m)  (3 s)
+ok   no log falls through the world or flies off  (3 s)
+ERROR: 4 resources still in use at exit (run with --verbose for details).
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
 
@@ -153,22 +154,4 @@ played 27 s, 17 frames a second, slowest frame 60 ms, 0 pictures, purse 15, satc
 Godot Engine v4.8.stable.official.6b1d9928d - https://godotengine.org
 Metal 4.0 - Forward+ - Using Device #0: Apple - Apple M5 (Apple9)
 
-ERROR: Condition "array_len == 0" is true. Returning: ERR_INVALID_DATA
-   at: mesh_create_surface_data_from_arrays (servers/rendering/rendering_server.cpp:1212)
-   GDScript backtrace (most recent call first):
-       [0] surface (res://scripts/shape.gd:51)
-       [1] heap (res://scripts/land.gd:996)
-       [2] look (res://scripts/site.gd:125)
-       [3] water (res://scripts/place.gd:115)
-       [4] _water (res://scripts/main.gd:666)
-       [5] _process (res://scripts/main.gd:756)
-ERROR: Condition "err != OK" is true.
-   at: add_surface_from_arrays (scene/resources/mesh.cpp:1856)
-   GDScript backtrace (most recent call first):
-       [0] surface (res://scripts/shape.gd:51)
-       [1] heap (res://scripts/land.gd:996)
-       [2] look (res://scripts/site.gd:125)
-       [3] water (res://scripts/place.gd:115)
-       [4] _water (res://scripts/main.gd:666)
-       [5] _process (res://scripts/main.gd:756)
-played 960 s, 60 frames a second, slowest frame 137 ms, 11 pictures, purse 1, satchel true, horse hired true, first log out 3.7 min, stream running 9.5 min, finished never, floods 1, swept off your feet 1, logs left by hand 6, bunch 0, horse 2, water 8
+played 104 s, 60 frames a second, slowest frame 133 ms, 1 pictures, purse 15, satchel false, horse hired false, first log out never, stream running never, finished never, floods 0, swept off your feet 0, logs left by hand 0, bunch 0, horse 0, water 0

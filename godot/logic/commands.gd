@@ -4,6 +4,7 @@ extends RefCounted
 ## name, what comes after it, and what it does in a few words. `range` is [least, most] for a number.
 const ALL := [
 	{name = "help", plain = "all of these"},
+	{name = "skip", plain = "past the gathering, or whatever they are saying"},
 	{name = "go", after = "place or person", plain = "and you are there"},
 	{name = "jobs", plain = "what there is to do"},
 	{name = "next", plain = "straight to the next job"},

@@ -6,7 +6,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 
 **Keys:** W A S D walk, Shift run, click to use, I pouch, O next tool, P map, U shout, 1 2 3 talk (kind, dry, rude), H key sheet, K picture, Cmd+Q quit.
 
-**Commands:** press `\` and type, Tab finishes the word. `\go mill` or `\go joan` puts you there. `\jobs`, `\next`, `\how binding`, `\time 14`, `\day 4`, `\pence 20`, `\fast`, `\clear` (this jam is done), `\where`, `\help`.
+**Commands:** press `\` and type, Tab finishes the word. `\skip` gets you past the opening talk. `\go mill` or `\go joan` puts you there. `\jobs`, `\next`, `\how binding`, `\time 14`, `\day 4`, `\pence 20`, `\fast`, `\clear` (this jam is done), `\where`, `\help`.
 
 **What you can do**
 - Start at the neighbours' gathering and take the work. Talk to them; what you do and say earns you one name in the valley.
@@ -47,6 +47,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 | 16 min | stream running after 9½ min; not finished | binding, jobs, waypoints, few people, too much walking, straw on your shoulder unexplained | too much walking: yes. The rest: only through `\how` and `\jobs` |
 
 ## What changed (newest first)
+- `\skip`: past the opening gathering with the work already yours, or past whatever anybody is saying.
 - **Since you last played:** the year opens in a raw early spring, with bare trees, thick mist and short corn, and warms into hay time by day 6. Type `\day 6` to see the difference.
 - Commands you can type, teleport, quicker walking and running. The rope binds: click a log with two others by it, click the bunch to tie it to Juno.
 - Joan in her own body, looking at you as you come near. Shadows start at people's feet, so nobody seems to hover.
