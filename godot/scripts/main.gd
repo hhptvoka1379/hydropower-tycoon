@@ -740,8 +740,7 @@ func _walk(dt: float) -> void:
 	stepped += speed * dt
 	if stepped > (1.55 if speed < 4.0 else 2.3) and player.is_on_floor():
 		stepped = 0.0
-		sound.step.pitch_scale = randf_range(0.85, 1.1) * (0.8 if player.depth() > 0.1 else 1.0)
-		sound.step.play()
+		sounds.tread()
 
 func _process(dt: float) -> void:
 	played += dt
