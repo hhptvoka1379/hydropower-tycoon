@@ -162,7 +162,7 @@ func _do(said: String, on: RigidBody3D, see: Vector3) -> void:
 
 ## Up beside the others on the bank, a little further along each time there are three.
 func _bring(b: RigidBody3D) -> void:
-	if m.drift.kg(b) > 330.0 and m.drift.afloat(b) < 0.3:
+	if m.drift.kg(b) > 330.0 and m.drift.afloat(b) < 0.12:
 		await w.pry(b)
 		return
 	if b.global_position.z > 30.0:              # it has gone down the stream: the bank there will do, clear of the mill

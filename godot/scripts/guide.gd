@@ -167,10 +167,12 @@ func _over(name_: String) -> String:
 		if far.bake == null:
 			far.bake = Thread.new()
 			far.bake.start(far._ahead.bind(far.HOME if far.far else far.FAR))
+		PhysicsServer3D.set_active(false)      # making a valley takes every hand there is, and the physics engine cannot bear to wait for one
 		far.going = true
 	return "Over the hill."
 
 func _finish_going() -> void:
+	PhysicsServer3D.set_active(true)
 	if tale.kept.has("go"):
 		var name_: String = tale.kept.go
 		tale.kept.erase("go")
