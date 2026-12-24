@@ -307,6 +307,25 @@ func _yes(unsaid := false) -> void:
 		_go_home("edgar"))
 	hail = 30.0
 
+## \\skip: the first gathering is over and the work is yours; later, whatever is being said has been said.
+func skip() -> String:
+	var first := stage in ["gather", "offer", "seek"]
+	if first:
+		begun = true
+		offered = true
+		_yes()
+	elif lines.is_empty() and not after.is_valid():
+		return "Nobody’s telling you anything."
+	lines = []
+	wait = 0.0
+	var then := after
+	after = Callable()
+	if then.is_valid():
+		then.call()
+	for who: String in folk:
+		folk[who].talk = 0.0
+	return "The work’s yours. \\next takes you straight to it, \\jobs lists the rest." if first else "Told."
+
 # ---- as the work goes ----
 
 ## Another part has them just now: Thomas at his channels, Bram with a load on or bringing Juno up his way.

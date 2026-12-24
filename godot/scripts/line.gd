@@ -211,6 +211,9 @@ func run(said: String) -> String:
 			return "Off you go, then. \\fast again to stop." if m.brisk > 1.0 else "And breathe."
 		"clear": return guide.clear()
 		"where": return guide.where()
+		"skip":
+			var manor := m.get_node_or_null("Manor")
+			return manor.skip() if manor else "Nobody’s talking."
 	var n: Variant = Commands.number(c, rest)
 	if n is String:
 		return n
