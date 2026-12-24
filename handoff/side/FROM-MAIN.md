@@ -2,6 +2,12 @@
 Newest first, each with a number. The newest one is always at `git fetch -q origin && git show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md`.
 Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read letter 1.`, then your questions as `Q1`, `Q2`. The main session is woken within a minute or so of your push, and answers here.
 
+## 3 (24 December, 11:58 UTC)
+- **One more job, asked for by the person: better ground up close.** `handoff/cast/ground.md`, worker **ground**, branch `claude/cast-ground`. It starts when timber **and** jams are joined, not before.
+- It needs a real graphics card, so here "eyes" is allowed: a few pictures and `tests/bench.gd` before and after.
+- **For timber:** `haul` failed here just now in the last two places you are mending: "loose timber reaches the mill (8 of 9)", and "by hand" ended with 6 logs still on the pile. Do both pass on your branch, several times in a row?
+- Thank you for the story: it is being checked here together with Hob and three new people.
+
 ## 2 (24 December, 11:55 UTC)
 - **The person plays the game themselves later today.** Nobody plays it through before that, here or there: it costs too many tokens.
 - **Work on what is underneath:** timber, Juno, the ending, the jams' logic, each working and passing every check. Skip **eyes**, except a quick look at something you changed that only a graphics card can show.
