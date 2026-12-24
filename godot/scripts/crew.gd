@@ -10,6 +10,7 @@ const Haul := preload("res://logic/haul.gd")
 const Ways := preload("res://logic/ways.gd")
 const Days := preload("res://logic/days.gd")
 const Name := preload("res://logic/name.gd")
+const Juno := preload("res://logic/juno.gd")
 const Talk := preload("res://logic/talk.gd")
 const Words := preload("res://logic/words.gd")
 const HORSE_COST := 8
@@ -113,10 +114,10 @@ func day_over() -> void:
 	if rented and not pulling:
 		rented = false
 		_untie()
-		place.bram.say("That’s her day done. %s again, if you want her tomorrow." % Talk.pence(Name.of(m.tale).price(Days.horse_cost(m.tale.day + 1), "bram")))
+		place.bram.say("That’s her day done." if Juno.done(m.tale) else "That’s her day done. %s again, if you want her tomorrow." % Talk.pence(Name.of(m.tale).price(Days.horse_cost(m.tale.day + 1), "bram")))
 	var at: int = place.here
 	var hers := at if _can_reach(at) else 0
-	if not pulling and not _led() and (yard != hers or bound_for >= 0):
+	if not pulling and not _led() and not Juno.done(m.tale) and (yard != hers or bound_for >= 0):
 		var h := _stand_at(hers)
 		_put(place.horse, h)
 		_put(place.bram, h + Vector2(_side(hers) * 1.3, 1.7))
@@ -575,6 +576,9 @@ func _arrived(i: int) -> void:
 func tie(id: String, body: RigidBody3D) -> void:
 	var bram: Node3D = place.bram
 	if pulling:
+		return
+	if Juno.done(m.tale) and not tied:         # she has pulled her last
+		bram.say(Talk.of(m.tale).remark("bram", m.tale))
 		return
 	if tied:
 		if id == in_jam and body == cargo:
