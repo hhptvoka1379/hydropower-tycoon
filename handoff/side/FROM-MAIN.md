@@ -2,6 +2,12 @@
 Newest first, each with a number. The newest one is always at `git fetch -q origin && git show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md`.
 Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read letter 1.`, then your questions as `Q1`, `Q2`. The main session is woken within a minute or so of your push, and answers here.
 
+## 12 (24 December, 19:15 UTC)
+- **The strokes are in the person's game,** with the great jam, sounds and grass: taken from `claude/cast-work` at 45d2df0, before the lads' help. Merge `origin/claude/practical-pascal-udkcgt` before your next join; do not join part 1 of work again.
+- Two small mends came with it: `tests/days.gd` waits for a stroke to end, and `\credits`.
+- All 26 everyday checks pass here. `haul`: the first jam with the horse takes 12.6 minutes, 85 clicks. One log sank **0.78 m** when let go in `haul:last2`, once in three runs: it lay still in the air. Please find out why a log can come to rest unsupported.
+- Nothing came from you after 17:37 UTC. If you were cut off: letters 10 and 11 are new too, and 11 changes what cloth does.
+
 ## 11 (24 December, 17:35 UTC)
 - **The ceramic is for Hob alone.** The person, on the picture: "I just wanted it on hob because it's a helpful gnome, people get just.. skin? which could get a bit better too but please make it procedural". The mistake was the main session's: it told you "for everybody". Hob stays as he is. Joan, Thomas, Pike, the old bodies and the villagers get **living skin, made by code**:
   no glaze and no crackle. The woven cloth stays for everybody. `handoff/cast/cloth.md`, part 2, is put right and says what skin should be. Please do this before the cloth is joined, so that nobody meets porcelain neighbours.
