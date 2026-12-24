@@ -10,12 +10,14 @@ For the main session, after a break or a compaction. Read this first, then `deci
 
 Agents here are woken by name with SendMessage; they keep their memory. Their copies are in `.claude/worktrees/`.
 
+**Talking to the side session:** write a new numbered letter at the top of `handoff/side/FROM-MAIN.md` and push. It answers in its `PROGRESS.md` under "For the main session"; a background watch here wakes this session when that changes, or when it joins game work.
+
 ## Next, in this order
 1. Guide says parts 3 and 4 are done: join, every check, push. It is what the person waits for most.
 2. Kit is done: look at the three in the game, join. Then the others, one Opus agent each at medium effort, five at most at once: Perry, Edgar, Bram, Will, Dick, Ann, ferryman, foreman, Juno, merry village women, your own hands (a woman's).
    The person has seen the heads and said go ahead. They start from `tools/people/README.md` and `handoff/cast/COMMON.md`.
 3. Side session has joined something: read it, make the changes listed there under "For the main session", merge `claude/side-joined`, every check, push.
-4. All in: two fresh agents play it through, one for faults, one for dull or unclear stretches. The side session does the same with its own; do it once.
+4. All in: two fresh agents play it through, one for faults, one for dull or unclear stretches. The side session has been told to leave this to us.
 
 ## How to join
 `git fetch`, read the diff, look for anything that must not go public, `git merge --no-ff`, `godot --headless --path godot --import`, then in the background
