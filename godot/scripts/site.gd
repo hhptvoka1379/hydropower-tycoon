@@ -12,7 +12,7 @@ const RUNNING := -0.8       # how high the stream stands once it runs free, from
 const NEAR := 110.0         # from further off than this a jam is one lump, and its timber is not made until you come
 
 ## What makes each jam its own. `pile` is where the timber is stacked and `catch` how far down loose timber
-## floats before it lodges, both in metres from the jam; the first jam's goes all the way to the mill.
+## floats before it lodges, both in metres from the jam, `wide` half the width of the pile; the first jam's goes all the way to the mill.
 ## `rules` goes to jam.tune. A layout may bring its own list as `sites`.
 const HOW := [
 	{layout = Jam.FIRST, pile = [16.0, 4.6]},
@@ -65,12 +65,13 @@ func setup(land_: Node3D, i_: int) -> void:
 	jam.build(int(how.layout))
 	shown = jam.level
 	below = up + land.layout.stream.trickle
+	pile.wide = how.get("wide", pile.wide)
 	pile_at = Vector3(at.x + how.pile[0], 0, at.y + how.pile[1])
 	_r.seed = 21 + i
 	_todo.assign(jam.logs)
 
 func _ready() -> void:
-	if i == 0:
+	if i == 0 and not land.beyond:      # over the hill you come out a long way off
 		dress()
 
 ## Make everything there is to see and touch. Far jams are made a log at a time as you come up to them.
@@ -95,10 +96,11 @@ func _make(p: Dictionary) -> void:
 		great = n
 
 func _bed() -> void:
-	for k in 5:
-		spill.append(spray(Vector3(at.x - 4.0 + k * 2.0, up - 0.62, at.y + 1.15), 26, 0.55))
+	var spouts := roundi(jam.half / 6.0 * 5.0)
+	for k in spouts:
+		spill.append(spray(Vector3(at.x + (k - (spouts - 1) * 0.5) * 2.0, up - 0.62, at.y + 1.15), 26, 0.55))
 	var lie := func(px: float, pz: float) -> float: return maxf(land.height(px, pz), up + lerpf(-1.3, -0.5, smoothstep(at.y + 1.1, at.y - 0.7, pz)))
-	packing = Timber.debris(Rect2(at.x - 6.2, at.y - 1.3, 12.4, 2.9), _r, lie)
+	packing = Timber.debris(Rect2(at.x - jam.half - 0.2, at.y - 1.3, jam.half * 2.0 + 0.4, 2.9), _r, lie)
 	add_child(packing)
 	_bearers()
 

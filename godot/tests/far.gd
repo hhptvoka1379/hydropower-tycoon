@@ -224,7 +224,7 @@ func _valley() -> void:
 	var land: Node3D = m.land
 	check("this is the other valley", land.source == FAR and land.beyond and Tale.now.beyond)
 	check("there is one jam, the great one", m.place.sites.size() == 1 and m.tale.jam == 4)
-	check("and nothing of the first jam is in it", m.place.site.timber.is_empty() and m.place.site.brush.is_empty())
+	check("and it is a whole one (%d logs)" % m.place.jam.logs.size(), m.place.jam.logs.size() > 50 and not m.place.site.opened)
 	for i in 2:
 		check("lad %d stayed at home" % (i + 1), m.place.lads[i].position.length() > 1000.0 and not m.place.lads[i].wade)
 	await wait(8.0)
