@@ -6,12 +6,14 @@ extends Node3D
 ## What grows on a metre of ground, as sward.gdshader knows it. REED is any wet bank.
 enum {NONE, TURF, PASTURE, MEADOW, DRY, BOG, BARLEY, WHEAT, FALLOW, WOOD, REED, LOW_REED, WITHY}
 ## metres to a tile, tufts to the square metre, blades to a tuft, how wide a tuft, triangles to a blade, how far out it stands
-const RINGS := [[4.0, 22, 12, 0.13, 3, 13.0], [16.0, 9, 8, 0.2, 1, 35.0], [32.0, 1.6, 4, 0.25, 1, 78.0]]
+const RINGS := [[2.0, 22, 12, 0.13, 3, 11.0], [8.0, 9, 7, 0.2, 1, 35.0], [16.0, 1.6, 4, 0.25, 1, 78.0]]
 
 var land: Node3D
 var _paint: ShaderMaterial
 var _rings := []             # [size of a tile, how many a side, its tiles, the first of them on the ground, how far out they must reach]
 var _stale := true
+var _high: PackedFloat32Array      # the land's own heights, not a copy unless somebody digs
+var _wide: int
 
 func _init(land_: Node3D) -> void:
 	land = land_
@@ -70,6 +72,8 @@ func _show(name_: String, i: Image) -> void:
 
 ## Every tile has its own places in the world, a whole ring apart, so only those left behind move.
 func tend(eye: Vector3) -> void:
+	_high = land.high
+	_wide = land.W
 	for r: Array in _rings:
 		var size: float = r[0]
 		var lo := Vector2i(floori((eye.x - r[4]) / size), floori((eye.z - r[4]) / size))
@@ -82,14 +86,18 @@ func tend(eye: Vector3) -> void:
 			for i in range(lo.x, lo.x + side):
 				if i < old.x or j < old.y or i >= old.x + side or j >= old.y + side:
 					_stand(r[2][posmod(j, side) * side + posmod(i, side)], i, j, size)
+	_high = PackedFloat32Array()       # let go, or the next spade would copy the valley
 
 func _stand(t: MeshInstance3D, i: int, j: int, size: float) -> void:
 	var mid := Vector2(i + 0.5, j + 0.5) * size
 	var lo := INF
 	var hi := -INF
-	for v in 3:
+	var x := int(mid.x - size * 0.5) - int(land.X0)
+	var z := int(mid.y - size * 0.5) - int(land.Z0)
+	var step := int(size * 0.5)
+	for v in 3:            # straight out of the picture of the heights: land.height is ten times the work
 		for u in 3:
-			var y: float = land.height(mid.x + (u - 1) * size * 0.5, mid.y + (v - 1) * size * 0.5)
+			var y: float = _high[clampi(z + v * step, 0, land.D - 1) * _wide + clampi(x + u * step, 0, _wide - 1)]
 			lo = minf(lo, y)
 			hi = maxf(hi, y)
 	# a quarter turn or two, so that nobody sees it is the same tile again

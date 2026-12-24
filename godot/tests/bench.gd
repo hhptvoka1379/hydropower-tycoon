@@ -132,6 +132,9 @@ func _leave_out(m: Node3D, what: PackedStringArray) -> void:
 					m.land.grass.visible = false
 				else:
 					m.land.tufts = []
+			"ring0", "ring1", "ring2":           # one ring of the grass, the nearest first
+				for n: Node3D in m.land.grass._rings[int(w)][2]:
+					n.visible = false
 			"smooth": root.msaa_3d = Viewport.MSAA_DISABLED
 
 ## One at a time, the things that show something for the first time, and what the worst frame of each cost.
@@ -142,6 +145,8 @@ func _things(m: Node3D) -> void:
 		await process_frame
 	var todo := {
 		"nothing": func() -> void: pass,
+		"a jump": func() -> void: m.pos = Vector3(-80, m.land.height(-80, 100), 100),      # as \\go does, into tall hay
+		"and back": func() -> void: m.pos = Vector3(9.6, m.land.height(9.6, 8.5), 8.5),
 		"sheet": func() -> void: m.swap("sheet"), "map": func() -> void: m.swap("map"), "pouch": func() -> void: m.swap("pockets"),
 		"wheel": func() -> void: m.swap("wheel"), "hands free": func() -> void: m.swap("wheel"),
 		"someone speaks": func() -> void: m.place.tomas.say("No water, no hay. But loose it all at once and you’ll drown my meadow instead."),

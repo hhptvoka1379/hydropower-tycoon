@@ -54,8 +54,8 @@ void vertex() {
 	float far = distance(CAMERA_POSITION_WORLD, vec3(foot.x, ground, foot.y));
 
 	float here;                                    // each ring gives way to the next, blade by blade
-	if (ring == 0) here = 1.0 - smoothstep(0.0, 2.5, far - 7.0 - 3.5 * rank);
-	else if (ring == 1) here = smoothstep(0.0, 2.5, far - 6.0 - 3.5 * rank) * (1.0 - smoothstep(0.0, 4.0, far - 22.0 - 9.0 * rank));
+	if (ring == 0) here = 1.0 - smoothstep(0.0, 2.5, far - 5.0 - 3.5 * rank);
+	else if (ring == 1) here = smoothstep(0.0, 2.5, far - 4.0 - 3.5 * rank) * (1.0 - smoothstep(0.0, 4.0, far - 22.0 - 9.0 * rank));
 	else here = smoothstep(0.0, 5.0, far - 20.0 - 9.0 * rank) * (1.0 - smoothstep(0.0, 10.0, far - 55.0 - 13.0 * rank));
 	float worn = textureLod(way, uv, 0.0).r;
 	if (land == 0 || here <= 0.0 || texelFetch(way, clamp(ivec2(round(foot - from)), ivec2(0), ivec2(size) - 1), 0).r > 0.2745) {
@@ -135,7 +135,7 @@ void vertex() {
 		if (!flower && e.x > kept) here = 0.0;
 
 		float wide = kind == RUSH ? 0.009 : kind == CORN ? 0.0085 : kind == WEED ? 0.017 : kind == HAY ? 0.0052 : 0.0068;
-		wide *= (0.7 + 0.6 * e.y) * (ring == 0 ? 1.0 + 0.05 * far : ring == 1 ? 1.4 + 0.11 * far : 3.0 + 0.09 * far);
+		wide *= (0.7 + 0.6 * e.y) * (ring == 0 ? 1.0 + 0.05 * far : ring == 1 ? 1.5 + 0.12 * far : 3.0 + 0.09 * far);
 		if (ring == 1 && low) wide *= 1.25;
 		vec2 away = normalize(foot - CAMERA_POSITION_WORLD.xz + 0.001);
 		float turn = b.z * TAU;
