@@ -179,6 +179,7 @@ func _physics_process(dt: float) -> void:
 			if p.y < floor_ - 0.5:          # beyond the solid ground
 				body.global_position.y += floor_ - p.y
 				body.linear_velocity.y = maxf(body.linear_velocity.y, 0.0)
+				body.linear_velocity.x = -signf(p.x - float(land.cx(p.z))) * 0.8      # off the bank, or it would hop there for ever
 		body.set_meta("afloat", lerpf(body.get_meta("afloat"), wet, 1.0 - exp(-dt * 4.0)))
 		var held := gripped(body)
 		var dry := 1.0 - smoothstep(0.35, 0.6, wet)
