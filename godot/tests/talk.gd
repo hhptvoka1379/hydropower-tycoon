@@ -60,10 +60,15 @@ func _plain() -> void:
 				if not HOW.all(func(h: String) -> bool: return _pair(x.get(h))):
 					wrong.append(w + " story")
 	check("everyone has a full set of words %s" % [wrong], wrong.is_empty())
+	for w: String in Words.VILLAGE:
+		var v: Dictionary = Words.VILLAGE[w]
+		if v.before.size() < 2 or v.after.size() < 2 or not HOW.all(func(h: String) -> bool: return v[h].size() == 2 and v[h].all(_pair)):
+			wrong.append(w)
+	check("and so has the village %s" % [wrong], wrong.is_empty())
 	var lines := []
 	for set_: Array in [["hello", Words.HELLO], ["part", Words.PART], ["pass", Words.PASS], ["left", Words.LEFT], ["quiet", Words.QUIET], ["greet", Words.GREET], ["offered", Words.OFFERED],
 			["hush", Words.HUSH], ["juno", Words.JUNO], ["topics", Words.TOPICS], ["threads", Words.THREADS], ["asks", Words.ASKS], ["horse", Words.HORSE], ["lads", Words.LADS],
-			["satchel", Words.SATCHEL], ["close", Words.CLOSE_WITH], ["name", Words.CLOSE_NAME]]:
+			["satchel", Words.SATCHEL], ["jobs", Words.JOBS.values().map(func(j: Dictionary) -> String: return j.words)], ["woman", Words.WOMAN], ["village", Words.VILLAGE], ["bram", Words.BRAM], ["last", Words.LAST_OF_JUNO], ["heard", Words.HEARD], ["door", Words.DOOR], ["slow", Words.SLOWING], ["close", Words.CLOSE_WITH], ["name", Words.CLOSE_NAME]]:
 		_all(set_[1], set_[0], lines)
 	lines = lines.filter(func(l: Array) -> bool: return " " in l[1])
 	var ugly := lines.filter(func(l: Array) -> bool: return "'" in l[1] or "\"" in l[1] or "…" in l[1] or "—" in l[1] or "  " in l[1] or l[1].right(1) not in [".", "!", "?", "’"])
@@ -118,6 +123,8 @@ func _never_stuck() -> void:
 							mine = s.you
 						t.close()
 				for who: String in Words.THREADS:
+					if who == "bram" and name_ == "great":      # with Juno's work done he has other things to say
+						continue
 					if not t.ended.has(who) or (manner == ["kind"] and t.ended[who] != "well") or (manner == ["rude"] and who not in Talk.OVER and t.ended[who] != "ill"):
 						unended.append([who, name_, manner, t.ended.get(who)])
 	check("everyone answers every tone in every case (%d times) %s" % [said, dumb.slice(0, 3)], dumb.is_empty())
@@ -148,6 +155,44 @@ func _flow() -> void:
 	check("kept, if the wheel turns", t.reckon(tale) == [["joan", "kept"]])
 	t.promised.edgar = 9
 	check("no timber lying is known in the morning", t.reckon(tale).is_empty() and t.reckon(tale, true, true) == [["edgar", "broken"]])
+
+## Whoever wants something says it once, plainly; and that you are a woman is remarked on, once each, and not by Joan.
+func _said_plainly() -> void:
+	var tale := _tale([["work"], ["running", {jam = 0}]])
+	var t := Talk.new()
+	check("Edgar says where the second jam is, once", "in the wood" in t.job("edgar", tale) and t.job("edgar", tale) == "")
+	check("nobody asks for what is not wanted yet, or is done", t.job("perry", tale) == "" and t.job("joan", tale) == "" and t.job("bram", _tale([["work"], ["running", {jam = 0}], ["helped", {who = "bram"}]])) == "")
+	check("Bram asks a favour", t.call_out("bram", tale, 1.0) == Words.ASKS.bram.open)
+	var s: Dictionary = t.speak("bram", "dry", tale, {}, 1.0)
+	check("and says exactly what it is, and not again", s.then == Words.JOBS.way.words and t.job("bram", tale) == "")
+	var heard := {}
+	for day in 12:
+		tale.day += 1
+		if day == 1:
+			tale.tell("log_out", {jam = 0, id = "x", by = "hand"})
+			tale.tell("finished", {jam = 0})
+		for who: String in Words.PASS:
+			for i in 4:
+				var d: Dictionary = t.speak(who, "dry", tale, {}, float(tale.day))
+				for w: String in Words.WOMAN:
+					if Words.WOMAN[w].open in [d.them, d.then]:
+						heard[w] = heard.get(w, 0) + 1
+			t.close()
+	check("that you are a woman is said once by each who says it %s" % heard, heard.size() == Words.WOMAN.size() and heard.values().all(func(n: int) -> bool: return n == 1) and not Words.WOMAN.has("joan"))
+
+## The village: any name will do, and nobody says a thing twice running.
+func _village() -> void:
+	var t := Talk.new()
+	var tale := _tale([["work"]])
+	var fine := true
+	for who: String in Words.VILLAGE.keys() + ["child1", "child2", "goodwife"]:
+		for how: String in HOW:
+			var a: Dictionary = t.speak(who, how, tale)
+			var b: Dictionary = t.speak(who, how, tale)
+			fine = fine and a.them != b.them and a.you != b.you
+		fine = fine and t.passing(who, tale) != t.passing(who, tale)
+	check("the village answers every tone, twice, and differently", fine)
+	check("and has something else to say once there is water", t.passing("mercy", _tale([["work"], ["running", {jam = 0}]])) in Words.VILLAGE.mercy.after and Talk.voice("child2") == "child" and Talk.voice("goodwife") == "anyone")
 
 func _name_rules() -> void:
 	var n := Name.new()
@@ -231,6 +276,8 @@ func _run() -> void:
 	_plain()
 	_never_stuck()
 	_flow()
+	_said_plainly()
+	_village()
 	_name_rules()
 	_two_lives()
 	Engine.time_scale = 4.0

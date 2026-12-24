@@ -41,4 +41,10 @@ run() {
 }
 [ -d "$HERE/.godot/imported" ] || "$G" --headless --path "$HERE" --import > "$OUT/import.txt" 2>&1
 pids=(); for c in "$@"; do run "$c" & pids+=($!); done
-bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done; exit $bad
+bad=0; for p in "${pids[@]}"; do wait "$p" || bad=1; done
+# The side session on the other Mac runs this before every join: show it the newest letter from the main session.
+if [ "$(git -C "$HERE" branch --show-current 2>/dev/null)" = claude/side-joined ]; then
+	git -C "$HERE" fetch -q origin claude/practical-pascal-udkcgt 2>/dev/null
+	git -C "$HERE" show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md 2>/dev/null | awk '/^## /{n++} n<2'
+fi
+exit $bad

@@ -8,7 +8,7 @@ like hers. Their words: "keep the style coherent, visible muscle, fit, so on (bu
 more dandy". No MakeHuman and no other ready-made human, rig or skin.
 
 ## Every figure
-- `godot/models/<name>.glb`. Meshes `<Name>_LOD0`, `_LOD1`, `_LOD2` (from 0, 12 and 35 m): 4,000 to 6,000 triangles, about 1,500, about 400.
+- `godot/models/<name>.glb`. Meshes `<Name>_LOD0`, `_LOD1`, `_LOD2` (from 0, 12 and 35 m): 6,000 to 9,000 triangles, about 1,500, about 400.
   What comes off in warm weather is a mesh of its own, `<Name>_coat_LOD0` to `_LOD2`, counted in that sum, with the shirt or shift whole
   underneath. Off by default is wrong: the game hides it.
 - Joan's 24 bones by the same names, faces +Z in the file, feet at the origin, metres. One material, one 1024 set (albedo, normal, ORM),

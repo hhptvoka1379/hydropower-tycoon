@@ -4,6 +4,7 @@ extends Node3D
 
 const Rules := preload("res://logic/channels.gd")
 const Shape := preload("res://scripts/shape.gd")
+const Talk := preload("res://logic/talk.gd")
 
 const GATE := Vector2(-2.5, -301.0)
 const JAM := 2                  # which of layout.jams this belongs to
@@ -694,7 +695,8 @@ func _thomas(dt: float) -> void:
 				lines_said = 1
 			elif lines_said == 1 and waited > 9.0:
 				lines_said = 2
-				_say("Clear them and she’s somewhere to go besides my hay. Spade’s on the gate.", 6.0)
+				Talk.of(m.tale).told.grips = true
+				_say("Clear them and she’s somewhere to go besides my hay. Take the spade off the gate, and dig from the stream upwards.", 8.0)
 			elif waited > 35.0:
 				his = "digging"
 				_say("Suit yourself. I’ll make a start.")
