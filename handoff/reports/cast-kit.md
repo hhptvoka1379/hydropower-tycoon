@@ -5,7 +5,8 @@
 All three are in `godot/models/` with textures inside and their walks in `figures.json`: Joan and Pike 1.4 m a second, Thomas 1.35.
 
 **The heads are built from the bones up:** skull and jaw as solid shapes, then muscle and fat, then features, then paint. Nine sizes of each skull are measured
-against living women or men, within two standard deviations (those averages are from memory of the usual surveys, not looked up). `skull.py <name> bone` shows it.
+against living women or men (averages from memory of the usual surveys, not looked up). All are within two standard deviations but one: with the flesh
+on, the jaw is broad at its corners (Joan 2.8, Thomas 2.2, Pike 2.0). `jaw=0.93` in `face` narrows it, if they look heavy there to you. `skull.py <name> bone` shows it.
 Joan is no longer a copy of the first one, as agreed: about 46, tired and amused, grey-green eyes, flour, the same clothes.
 
 **Checked.** `run.sh manor` 49 ok, `run.sh tour` 34 ok. `run.sh figures` 73 ok, 5 bad:
