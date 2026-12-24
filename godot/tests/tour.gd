@@ -279,6 +279,7 @@ func haul_and_bundle() -> void:
 	var w: Node = load("res://tests/worker.gd").new()
 	w.job = func(_w: Node) -> void: pass
 	m.add_child(w)
+	m.hour = 12.0                     # with a stroke every two seconds the rest ran into the night, and the horse is hired by the day
 	var got := light()
 	await w.drag(got[0], Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
 	await wait(2.5)

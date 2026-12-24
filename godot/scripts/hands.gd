@@ -30,10 +30,10 @@ const BLOW := {
 		[0.47, Vector3(0.0, -0.17, -0.2), Vector3(17, 0, 0)], [0.62, Vector3(0.0, -0.2, -0.17), Vector3(20, 0, 2)], [0.8, Vector3(0.01, -0.09, -0.03), Vector3(6, 0, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 	"rod": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.05, 0.07, 0.3), Vector3(5, -4, 0)], [0.34, Vector3(0.04, 0.05, 0.34), Vector3(2, -3, 0)], [0.46, Vector3(-0.02, -0.07, -0.42), Vector3(-4, 1, 0)],
 		[0.6, Vector3(-0.02, -0.1, -0.46), Vector3(-2, 3, 0)], [0.68, Vector3(0.0, -0.08, -0.4), Vector3(-3, -3, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]],
-	"billhook": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.08, 0.2, 0.14), Vector3(46, -14, -8)], [0.34, Vector3(0.09, 0.23, 0.17), Vector3(54, -16, -10)], [0.46, Vector3(-0.1, -0.1, -0.2), Vector3(-48, 12, 14)],
-		[0.56, Vector3(-0.13, -0.16, -0.16), Vector3(-56, 16, 18)], [0.75, Vector3(-0.04, -0.12, -0.02), Vector3(-18, 5, 6)], [1.0, Vector3.ZERO, Vector3.ZERO]],
-	"rope": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.1, 0.12, 0.16), Vector3(16, -24, 0)], [0.34, Vector3(0.12, 0.13, 0.18), Vector3(18, -28, 0)], [0.46, Vector3(-0.12, -0.1, -0.3), Vector3(-22, 14, 0)],
-		[0.58, Vector3(-0.05, -0.2, -0.24), Vector3(-26, 4, 6)], [0.76, Vector3(0.04, -0.03, 0.12), Vector3(8, -6, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+	"billhook": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.06, 0.04, 0.08), Vector3(20, -10, -8)], [0.34, Vector3(0.07, 0.05, 0.1), Vector3(24, -12, -10)], [0.46, Vector3(-0.1, 0.06, -0.24), Vector3(-19, 12, 14)],
+		[0.56, Vector3(-0.13, 0.04, -0.22), Vector3(-23, 16, 18)], [0.75, Vector3(-0.04, -0.02, -0.04), Vector3(-10, 5, 6)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+	"rope": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.1, 0.12, 0.16), Vector3(16, -24, 0)], [0.34, Vector3(0.12, 0.13, 0.18), Vector3(18, -28, 0)], [0.46, Vector3(-0.1, 0.02, -0.28), Vector3(-8, 12, 0)],
+		[0.58, Vector3(-0.05, -0.03, -0.24), Vector3(-11, 4, 6)], [0.76, Vector3(0.04, -0.03, 0.12), Vector3(8, -6, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]],
 }
 const ABOUT := {"lever": Vector3(0.13, -0.09, -0.82), "rod": Vector3(0.1, -0.1, -0.8), "billhook": Vector3(0.45, -0.45, 0.05), "rope": Vector3(0.3, -0.45, 0.0)}      # what they turn about
 const PACE := {"spade": 1.05, "lever": 1.5}      # strokes in a second; the rest are quicker
