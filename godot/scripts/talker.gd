@@ -59,13 +59,16 @@ func _people() -> Dictionary:
 	var far := m.get_node_or_null("Far")
 	if far:
 		out.merge({hayward = far.keeper, ferryman = far.ferryman, foreman = far.foreman})
-	var village := m.get_node_or_null("Villagers")
-	if village:
-		out.merge(village.folk)
+	out.merge(_village())
 	for who: String in out.keys():
 		if out[who] == null or not is_instance_valid(out[who]) or not out[who].visible:
 			out.erase(who)
 	return out
+
+## Who villagers.gd has put there: name -> figure.
+func _village() -> Dictionary:
+	var v := m.get_node_or_null("Villagers")
+	return v.folk if v and v.get("folk") is Dictionary else {}
 
 func _far(f: Node3D) -> float:
 	return Vector2(f.position.x - m.pos.x, f.position.z - m.pos.z).length()
@@ -369,8 +372,7 @@ func shout(words: String) -> bool:
 
 ## The satchel has its price by your name too.
 func use(kind: String, thing: Node3D) -> bool:
-	var village := m.get_node_or_null("Villagers")
-	var who: Variant = village.folk.find_key(thing) if village and thing else null
+	var who: Variant = _village().find_key(thing) if thing else null
 	if who != null:
 		_say(who, talk.passing(who, tale))
 		return true

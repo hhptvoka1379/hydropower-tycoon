@@ -5,6 +5,11 @@ extends Node3D
 const Juno := preload("res://logic/juno.gd")
 const Shape := preload("res://scripts/shape.gd")
 
+## Her, with nothing on.
+class Bare extends "res://scripts/folk.gd":
+	func _harness(_clay: Body.Clay) -> void:
+		pass
+
 const GRASS := Vector2(243, 283)       # behind the church, outside its wall
 const BY_HER := Vector2(-2.4, 1.2)     # where Bram stands there
 const POST := Vector2(-1.2, -1.6)
@@ -67,6 +72,7 @@ func _set_out(now: String) -> void:
 	_stand(horse, GRASS, GRASS + Vector2(9, 3))
 	_stand(m.place.bram, GRASS + BY_HER, GRASS)
 	if now == "grass":
+		_unharness(horse)
 		return
 	horse.visible = false
 	for b in horse.get_children():
@@ -78,6 +84,17 @@ func _set_out(now: String) -> void:
 		var h: Node3D = m.get_node("Cottage").house
 		var gate: Vector3 = h.to_global(Vector3(-7.4, 0, 2.4))
 		_stand(m.place.bram, _flat(gate), _flat(h.to_global(Vector3(-2.7, 0, 0.4))))
+
+## A made model (models/juno.glb) keeps what it has on: it would need a part of its own to take off.
+func _unharness(horse: Node3D) -> void:
+	if horse.bones == null or horse.figure:
+		return
+	var bare := Bare.new()
+	bare.horse(Color(0.47, 0.31, 0.2))     # her coat, as folk.gd has it
+	horse.bones.queue_free()
+	horse.bones = bare.bones
+	bare.bones.reparent(horse, false)
+	bare.free()
 
 static func _flat(p: Vector3) -> Vector2:
 	return Vector2(p.x, p.z)

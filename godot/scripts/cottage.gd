@@ -230,6 +230,8 @@ func _coin(parent: Node3D, at: Vector3, r: float) -> MeshInstance3D:
 func _bed() -> void:
 	_sound("rustle", 0.7)
 	if m.hour >= Days.BEDTIME:
+		if m.get_node("Talker/Ending").to_bed():
+			return
 		slept = true
 		m.hour = 20.4            # main.gd turns the day over on its next frame
 		m.player.eye = 0.45

@@ -57,6 +57,8 @@ func _process(dt: float) -> void:
 	if stage == "" and (tale.beyond or tale.kept.has("ended") or not tale.has("given", {what = "cottage"})):
 		return
 	t += dt
+	if stage in ["dark", "names", "last"]:
+		m.hour = minf(m.hour, NIGHT)       # the night waits for the page
 	match stage:
 		"": _coming_home()
 		"door": _evening()
@@ -96,23 +98,33 @@ func _off() -> float:
 	var d: Vector3 = _house().to_global(DOOR)
 	return Vector2(d.x - m.pos.x, d.z - m.pos.z).length()
 
-## Not before they have finished with you, nor on any later day.
-func _coming_home() -> void:
+## Not before they have finished with you. Go over the hill first, and it is the first evening you are home.
+func _due() -> bool:
 	var manor := m.get_node("Manor")
-	if manor.stage == "work" and manor.kept.get("closed", -1) == tale.day and m.hour > 19.0 and m.mode == "" and not m.typing() and _off() < NEAR:
+	return not tale.beyond and manor.stage == "work" and manor.kept.has("closed") and not tale.kept.has("ended")
+
+## cottage.gd asks when you go to bed: this once, that is the end too.
+func to_bed() -> bool:
+	if stage not in ["", "door"] or not _due():
+		return false
+	_dark()
+	return true
+
+func _coming_home() -> void:
+	if _due() and m.hour > 19.0 and m.mode == "" and not m.typing() and _off() < NEAR:
 		from = m.hour
 		_to("door")
 
 ## The light goes. You may walk about, or stand; go right off again and it waits for you.
 func _evening() -> void:
 	talker.quiet = maxf(talker.quiet, 30.0)
-	if _off() > NEAR + 12.0:
+	if _off() > NEAR + 12.0 or m.hour < from - 1.0:      # or it is another day
 		stage = ""
 		return
 	if not spoke and t > 2.0:
 		spoke = true
 		talker._yours(Words.DOOR.whole if m.get_node("Cottage").days.whole() else Words.DOOR.poor, _house())
-	m.hour = maxf(m.hour, lerpf(from, NIGHT, clampf(t / SIT, 0.0, 1.0)))
+	m.hour = maxf(minf(m.hour, NIGHT), lerpf(from, NIGHT, clampf(t / SIT, 0.0, 1.0)))
 	if t > SIT and m.mode == "" and not m.typing():
 		_dark()
 
@@ -219,7 +231,7 @@ func _page() -> void:
 		_text(row, n[1], true, 30 * u, Vector2(334 * u, y + 4 * u), wide - 380 * u, HORIZONTAL_ALIGNMENT_LEFT)
 		lines.append(row)
 		y += 55 * u
-	last = _text(body, Words.PAGE.last, true, 44 * u, Vector2(0, high * 0.46), wide, HORIZONTAL_ALIGNMENT_CENTER)
+	last = _text(body, Words.PAGE.last, true, 44 * u, Vector2(0, high * 0.41), wide, HORIZONTAL_ALIGNMENT_CENTER)
 	for l: Control in lines + [last]:
 		l.modulate.a = 0.0
 

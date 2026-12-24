@@ -120,6 +120,7 @@ func _live(w: Node, how: String) -> void:
 	var guide: Node3D = m.get_node("Guide")
 	var bram: Node3D = m.place.bram
 	var horse: Node3D = m.place.horse
+	var her_body: Mesh = horse.bones.get_child(0).mesh
 	var key: int = {kind = KEY_1, rude = KEY_3}[how]
 	var said := func() -> String: return bram.speech.text if bram.speech else ""
 	await w.click()
@@ -133,7 +134,13 @@ func _live(w: Node, how: String) -> void:
 	check("nothing comes of standing there", end.stage == "")
 	check("it gets to evening", await w.until(func() -> bool: return m.hour > 19.2, 60.0))
 	guide.go("cottage")
-	check("at your own door you say something of it", await w.until(func() -> bool: return talker.yours != null and talker.yours.text == Words.DOOR.poor, 12.0) and m.mode == "")
+	if how == "rude":                  # straight to bed
+		await w.wait(1.0)
+		var today: int = m.tale.day
+		m.ask("use", ["bed", null])
+		check("going to bed does not lose you the end", end.stage == "dark" and m.tale.day == today)
+	else:
+		check("at your own door you say something of it", await w.until(func() -> bool: return talker.yours != null and talker.yours.text == Words.DOOR.poor, 12.0) and m.mode == "")
 	await w.until(func() -> bool: return end.stage == "names", 60.0)
 	check("then it goes dark, and there are the names", end.stage == "names" and end.night.color.a == 1.0 and m.mode == "end")
 	var at: Vector3 = m.pos
@@ -145,6 +152,7 @@ func _live(w: Node, how: String) -> void:
 	check("and you can go on", await w.until(func() -> bool: return end.stage == "over", 12.0) and end.cover == null)
 	# her day
 	check("Juno is on her grass, and Bram by her", horse.visible and horse.position.distance_to(Vector3(hers.GRASS.x, horse.position.y, hers.GRASS.y)) < 1.0 and bram.position.distance_to(horse.position) < 4.0)
+	check("with nothing on her", horse.bones.get_parent() == horse and horse.bones.get_child(0).mesh != her_body)
 	check("which is dry, and level enough", m.land.water_depth(hers.GRASS.x, hers.GRASS.y) <= 0.0 and absf(horse.position.y - bram.position.y) < 0.8)
 	guide.go("bram")
 	await w.wait(0.5)
