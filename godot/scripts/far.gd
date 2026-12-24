@@ -86,7 +86,7 @@ func _ready() -> void:
 		_people()
 		_ink()
 	else:
-		keeper = _person(Vector2(280.1, 126.9), "hayward", Color(0.36, 0.34, 0.24), Color(0.3, 0.26, 0.2), Color(0.28, 0.22, 0.16), 1.7)
+		keeper = _person(Vector2(280.1, 126.9), "hayward")
 		keeper.facing = PI * 0.3
 		_walls()
 	if k.has("pence"):
@@ -489,9 +489,9 @@ func _clear_first_jam() -> void:
 	for l: Node3D in m.place.lads:
 		l.wade = false
 
-func _person(at: Vector2, kind: String, coat: Color, breeches: Color, hat: Color, tall: float) -> Node3D:
+func _person(at: Vector2, kind: String) -> Node3D:
 	var f := Folk.at(land, at.x, at.y)
-	f.person(coat, breeches, hat, tall)
+	f.be(kind)
 	var b := StaticBody3D.new()
 	b.collision_layer = 2
 	b.set_meta("kind", kind)
@@ -506,9 +506,9 @@ func _person(at: Vector2, kind: String, coat: Color, breeches: Color, hat: Color
 	return f
 
 func _people() -> void:
-	ferryman = _person(Vector2(-17.5, 47.5), "ferryman", Color(0.27, 0.34, 0.4), Color(0.3, 0.28, 0.23), Color(0.2, 0.18, 0.15), 1.72)
+	ferryman = _person(Vector2(-17.5, 47.5), "ferryman")
 	ferryman.facing = PI * 0.6
-	foreman = _person(Vector2(-47.0, 33.0), "foreman", Color(0.42, 0.25, 0.18), Color(0.33, 0.29, 0.22), Color(0.3, 0.24, 0.17), 1.82)
+	foreman = _person(Vector2(-47.0, 33.0), "foreman")
 	foreman.facing = PI
 
 ## One trunk to stand for all of about its size: `long` in lengths of a metre and a half, `fat` in tenths of a metre.

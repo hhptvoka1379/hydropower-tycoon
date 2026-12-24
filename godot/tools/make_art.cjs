@@ -83,17 +83,17 @@ h3{font-weight:400;font-style:italic;font-size:36px;text-align:center;line-heigh
 .cut svg{width:158px;height:158px;overflow:visible}
 .foot{font-size:29px;text-align:center;line-height:1.25}.foot i{font-size:27px}body>*{filter:url(#t)}</style>
 <svg width="0" height="0" style="position:absolute">${rough('r', .045, 5)}${rough('t', .09, 2.2)}</svg>
-<h1>The Labourer’s Ways</h1><div class="sub">or, how a Man may go about his Work with but two Hands</div><hr>
+<h1>The Labourer’s Ways</h1><div class="sub">or, how a Body may go about her Work with but two Hands</div><hr>
 ${row('pocket', 'I', 'Look in your pouch', 'It holds little. A satchel holds more, and Pike will sell you one.')}
 ${row('shout', 'U', 'Shout', 'Turn the wheel to choose your words. Those in earshot will heed you.')}
 ${row('tools', 'O', 'Take up another tool', 'The rod, the billhook, the lever, or the rope.')}
 ${row('map', 'P', 'Unfold your map', 'You draw it as you walk.')}
 <hr><h3>Of Timber, when it is loose</h3><div class="three">
 ${col('hold', 'Take hold', 'Click a log and walk off with its end. Click again to let it lie.')}
-${col('bunch', 'Bind it up', 'Lay three or more even on the bank. Take the twine from your pouch and click one.')}
+${col('bunch', 'Bind it up', 'Lay three side by side, rope in hand, and click one. Click again for the horse.')}
 ${col('pry', 'Heavy ones', 'What you cannot drag, the lever will shift. Click, and it goes the way you face.')}
 </div>
-<hr><div class="foot">Walk with W A S D. &nbsp;Look with mouse, trackpad or arrows.<br>Click to use what is in your hands, or to deal with whoever is before you.<br>Or speak to them: 1 kindly, 2 drily, 3 rudely. Word gets round.<br><i>Click to fold this away. H unfolds it again.</i></div>`;
+<hr><div class="foot">Walk with W A S D. &nbsp;Look with mouse, trackpad or arrows.<br>Click to use what is in your hands, or to deal with whoever is before you.<br>Or speak to them: 1 kindly, 2 drily, 3 rudely. Word gets round.<br>Or press \\ and write: \\go mill, \\jobs, \\next. &nbsp;\\help tells the rest.<br><i>Click to fold this away. H unfolds it again.</i></div>`;
 
 // ---- map ink, in world metres. Drawn about 900 high in the valley's own shape and printed twice as fine.
 // White strokes are read as bare paper by paper.gdshader. ----

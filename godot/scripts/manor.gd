@@ -82,15 +82,12 @@ func _green(who: String) -> Vector2:
 
 func _people() -> void:
 	var at := _crossing()
-	var make := func(who: String, coat: Color, breeches: Color, hat: Color, tall: float) -> void:
+	for who: String in ["edgar", "perry", "joan"]:
 		var f := Folk.at(land, at.x, at.y)
-		f.person(coat, breeches, hat, tall)
+		f.be(who)
 		f.speed = 1.6
 		_solid(f, who)
 		folk[who] = f
-	make.call("edgar", Color(0.17, 0.16, 0.19), Color(0.2, 0.18, 0.17), Color(0.11, 0.1, 0.1), 1.76)
-	make.call("perry", Color(0.36, 0.37, 0.22), Color(0.33, 0.27, 0.19), Color(0.46, 0.38, 0.24), 1.68)
-	make.call("joan", Color(0.52, 0.29, 0.24), Color(0.3, 0.25, 0.24), Color(0.7, 0.66, 0.56), 1.62)
 	folk.thomas = m.folk("tomas")
 	folk.bram = m.folk("bram")
 	folk.pike = m.folk("pike")

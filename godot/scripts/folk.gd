@@ -3,6 +3,22 @@ extends Node3D
 
 const Shape := preload("res://scripts/shape.gd")
 const Body := preload("res://scripts/body.gd")
+const Figure := preload("res://scripts/figure.gd")
+# Everyone's old body, until models/<name>.glb is there: coat, breeches, hat, how tall.
+const WHO := {
+	joan = [Color(0.52, 0.29, 0.24), Color(0.3, 0.25, 0.24), Color(0.7, 0.66, 0.56), 1.62],
+	thomas = [Color(0.55, 0.45, 0.31), Color(0.35, 0.33, 0.27), Color(0.66, 0.56, 0.35), 1.74],
+	perry = [Color(0.36, 0.37, 0.22), Color(0.33, 0.27, 0.19), Color(0.46, 0.38, 0.24), 1.68],
+	edgar = [Color(0.17, 0.16, 0.19), Color(0.2, 0.18, 0.17), Color(0.11, 0.1, 0.1), 1.76],
+	bram = [Color(0.43, 0.3, 0.2), Color(0.31, 0.29, 0.25), Color(0.23, 0.18, 0.14), 1.78],
+	pike = [Color(0.31, 0.36, 0.31), Color(0.35, 0.28, 0.2), Color(0.35, 0.26, 0.16), 1.66],
+	will = [Color(0.42, 0.44, 0.42), Color(0.4, 0.35, 0.27), Color(0.42, 0.34, 0.22), 1.52],
+	dick = [Color(0.5, 0.33, 0.23), Color(0.4, 0.35, 0.27), Color(0.42, 0.34, 0.22), 1.58],
+	ann = [Color(0.46, 0.32, 0.3), Color(0.3, 0.3, 0.33), Color(0.78, 0.74, 0.64), 1.63],
+	ferryman = [Color(0.27, 0.34, 0.4), Color(0.3, 0.28, 0.23), Color(0.2, 0.18, 0.15), 1.72],
+	hayward = [Color(0.36, 0.34, 0.24), Color(0.3, 0.26, 0.2), Color(0.28, 0.22, 0.16), 1.7],
+	foreman = [Color(0.42, 0.25, 0.18), Color(0.33, 0.29, 0.22), Color(0.3, 0.24, 0.17), 1.82],
+}
 const SKIN := Color(0.62, 0.45, 0.355)
 const LINEN := Color(0.62, 0.575, 0.48)
 const LEATHER := Color(0.3, 0.215, 0.15)
@@ -37,6 +53,13 @@ var bones: Skeleton3D
 var gait := 0.0            # 0 standing, 1 walking
 var habit := 0             # how the arms are held when idle
 var look := 0.0            # which way the head is turned
+var figure: Node3D         # the modelled body, or nothing for the old one
+var who := ""
+var lean := 0.0            # 0 to 1: putting the back into something
+var dressed := false       # for the season, once at least
+var _load := []            # what each hand holds, when it is not the rod: see grip()
+var _wait := 0.0
+var _late := 0.0
 
 static var _face := []     # the head everyone's is made from
 
@@ -48,6 +71,48 @@ static func at(land_: Node3D, x: float, z: float) -> Node3D:
 	return f
 
 # ---- people ----
+
+## Become somebody: in the body made for them if models/<name>.glb is there, whatever the name, else in the old
+## one in their colours. A stranger to WHO without a body gets colours by the sound of his name.
+func be(name_: String) -> void:
+	who = name_
+	if name_ == "juno":
+		is_horse = true
+		speed = 1.1
+		tall = 2.15
+	if Figure.has(name_):
+		figure = Figure.wear(name_, self)
+		if not is_horse:         # what others hang on people is made for a body of 1.7 m
+			tall = figure.make.tall
+			scale = Vector3.ONE * tall / 1.7
+			figure.scale = Vector3.ONE / scale
+	elif is_horse:
+		horse(Color(0.47, 0.31, 0.2))
+	else:
+		var w: Array = WHO.get(name_, [])
+		if w.is_empty():
+			w = WHO.values()[absi(hash(name_)) % WHO.size()].duplicate()
+			w[0] = (w[0] as Color).lerp(HAIR[absi(hash(name_ + "x")) % HAIR.size()], 0.4)
+		person(w[0], w[1], w[2], w[3])
+
+## Coats come off as the days grow warm, each on a day of his own, and never while you are looking.
+func _dress(seen: bool) -> void:
+	var m := land.get_parent()
+	if figure.coats.is_empty() or (seen and dressed) or m == null or not "tale" in m or m.tale == null:
+		return
+	dressed = true
+	var warm: float = m.weather.warmth() if m.weather and m.weather.has_method("warmth") else clampf((m.tale.day - 1) / 5.0, 0.0, 1.0)
+	var one := WHO.keys().find(who) if WHO.has(who) else absi(hash(who))
+	var enough := 0.3 + 0.6 * float(one % 12 * 5 % 12) / 11.0          # for him
+	if figure.coated() and warm >= enough:
+		coat(false)
+	elif not figure.coated() and warm < enough - 0.3:
+		coat(true)
+
+## Coat or shawl on or off. Nothing happens to those who have none.
+func coat(on: bool) -> void:
+	if figure:
+		figure.coat(on)
 
 func person(coat: Color, breeches: Color, hat: Color, tall_ := 1.7) -> void:
 	tall = tall_
@@ -346,6 +411,31 @@ func give_rod() -> void:
 	clay.tube([[ROD_A, Vector3.ONE * 0.019, Color(0.52, 0.41, 0.27)], [ROD_A.lerp(ROD_B, 0.4) + Vector3(0.008, 0, 0), Vector3.ONE * 0.018, Color(0.5, 0.39, 0.25)], [ROD_B, Vector3.ONE * 0.013, Color(0.44, 0.34, 0.22)], [ROD_B + (ROD_B - ROD_A).normalized() * 0.1, Vector3.ONE * 0.003, Color(0.35, 0.35, 0.35)]], 7, Vector3.UP)
 	clay.node(rod)
 
+## Take hold of a thing with both hands. For each hand, left then right: where on the thing, which way the thumb
+## points along it, and which way the palm faces (nought: as it falls). `thick` is half its thickness.
+func hold(thing: Node3D, left: Array, right: Array, thick := 0.018) -> void:
+	_load = []
+	for h: Array in [left, right]:
+		_load.append([thing, h[0], h[1], h[2] if h.size() > 2 else Vector3.ZERO, thick])
+
+## Carry a log's end: `at` is the middle of it and `way` along it, away from you, both as the log has them.
+func carry(log_: Node3D, at_: Vector3, way: Vector3, thick := 0.1) -> void:
+	var out := (log_.global_basis * way).cross(Vector3.UP).normalized()       # to the right of the way it goes
+	var inv := log_.global_basis.inverse()
+	var up := inv * Vector3.UP
+	hold(log_, [at_, way, inv * out * 0.75 + up * 0.65], [at_, way, inv * -out * 0.75 + up * 0.65], thick)
+
+func let_go() -> void:
+	_load = []
+
+## What the left (0) or right (1) hand is on: [thing, where, thumb, palm, half thickness], or nothing.
+func grip(i: int) -> Array:
+	if _load and is_instance_valid(_load[i][0]):
+		return _load[i]
+	if rod and rod.visible:
+		return [rod, ROD_A.lerp(ROD_B, 0.29 if i == 0 else 0.145), ROD_B - ROD_A, Vector3.ZERO, 0.018]
+	return []
+
 # ---- the horse ----
 
 const LEGS := [      # shoulder or hip, knee or hock, fetlock: near fore, off fore, near hind, off hind
@@ -486,13 +576,33 @@ func _process(dt: float) -> void:
 			position.z += step.y
 			facing = atan2(-d.x, -d.y)
 			stride += dt * speed * (3.6 if is_horse else 5.4 / scale.y)
-	position.y = lerpf(position.y, land.height(position.x, position.z), minf(1.0, dt * 9.0))
+	position.y = lerpf(position.y, land.height(position.x, position.z), minf(1.0, dt * 30.0))      # slower, and he floats going downhill
 	rotation.y = lerp_angle(rotation.y, facing, minf(1.0, dt * 6.0))
 	gait = move_toward(gait, 1.0 if moving() else 0.0, dt * 3.5)
-	if is_horse:
-		_amble(dt)
+	_live(dt)
+
+## Move the body, but no oftener than anyone would notice.
+func _live(dt: float) -> void:
+	_late += dt
+	_wait -= dt
+	if _wait > 0.0 or not is_visible_in_tree():
+		return
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	var eyes := cam.global_position if cam else Vector3.INF
+	var away := eyes.distance_to(global_position) if cam else 0.0
+	if cam:
+		var seen := away < 3.0 or cam.is_position_in_frustum(global_position + Vector3(0, 1.0, 0)) or cam.is_position_in_frustum(global_position + Vector3(0, 0.1, 0)) or cam.is_position_in_frustum(global_position + Vector3(0, 1.8, 0))
+		_wait = (0.0 if away < 20.0 else 0.03 if away < 40.0 else 0.09 if away < 90.0 else 0.4) if seen else 0.15 if away < 25.0 else 0.5
+		if figure:
+			_dress(seen and away < 120.0)
+	var t := minf(_late, 0.5)
+	_late = 0.0
+	if figure:
+		figure.step(t, away, eyes)
+	elif is_horse:
+		_amble(t)
 	else:
-		_stand(dt)
+		_stand(t)
 
 # ---- how they move ----
 

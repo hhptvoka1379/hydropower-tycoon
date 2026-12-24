@@ -103,8 +103,9 @@ func _sky() -> void:
 	sun.directional_shadow_max_distance = 70.0
 	sun.directional_shadow_blend_splits = true
 	sun.shadow_blur = 1.6
-	sun.shadow_bias = 0.15
-	sun.shadow_normal_bias = 2.6
+	sun.directional_shadow_split_1 = 0.22       # fine shadows as far as 15 m
+	sun.shadow_bias = 0.04                      # more, and shadows let go of the feet: everybody seems to float
+	sun.shadow_normal_bias = 1.2
 	add_child(sun)
 	fill = DirectionalLight3D.new()
 	fill.rotation.x = -PI * 0.5

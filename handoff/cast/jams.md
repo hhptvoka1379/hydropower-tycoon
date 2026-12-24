@@ -10,3 +10,4 @@ The person said yes to finishing all of them tonight, so that the story can be p
 4. The scripted player opens each jam the good way and the hard way and prints the minutes.
 5. A jam is finished only when every last loose log is out of the stream (the person was asked, and chose that). So no log may end where nobody can reach it. The river stays as dangerous as it is: rushes, lost time, never a loss.
 6. Juno works all of the great jam; the talk agent has her die some days after it. The way without her must exist there too.
+7. The person's last run printed an error from `land.heap`, called from `site.gd` (`array_len == 0`): probably a jam with no logs left. Find it and add the case to `tests/sites.gd`.
