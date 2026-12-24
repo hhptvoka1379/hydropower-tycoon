@@ -30,8 +30,13 @@ func _go() -> void:
 	done.emit()
 
 func tell(what: String) -> void:
-	if "--talk" in OS.get_cmdline_user_args():
+	if "--talk" in OS.get_cmdline_user_args() or OS.has_environment("TALK"):
 		print("   %5.0f s  %s" % [m.played, what])
+
+## What is said of the first jam, measured from the one you are at: its middle, and a line two metres below it.
+func from_jam() -> Vector2:
+	var s: Node3D = place.site
+	return Vector2(s.at.x if s.i else 0.0, s.at.y + 2.0)
 
 func press(k: Key, down: bool) -> void:
 	var e := InputEventKey.new()
@@ -120,7 +125,7 @@ func work_free(p: Dictionary) -> RigidBody3D:
 	var got: RigidBody3D = null
 	for side: float in [0.0, 0.3, -0.3, 0.45, -0.45]:
 		var at: Vector3 = p.a.lerp(p.b, 0.5 + side)
-		await go(clampf(at.x, place.jam.x0 - place.jam.half - 0.5, place.jam.x0 + place.jam.half + 0.5), 1.0)
+		await go(clampf(at.x, place.jam.x0 - place.jam.half - 0.5, place.jam.x0 + place.jam.half + 0.5), from_jam().y + 1.0)
 		await wait(LOOK)
 		var n: Node3D = place.timber.get(id)
 		while n and place.jam.find(id).brush and not place.brush[id].is_empty():
@@ -170,8 +175,9 @@ func drag(body: RigidBody3D, to: Vector2, via: Array[Vector2] = []) -> bool:
 		if m.held and m.held.body == body:
 			for v in via:
 				await go(v.x, v.y, 0.7)
-			if to.x > 10.0 and m.pos.z < 8.0 and not via:
-				await go(8.6 + wide, LANE, 0.7)          # up the bank by the way the horse goes
+			var o := from_jam()
+			if to.x > o.x + 10.0 and m.pos.z < o.y + 8.0 and not via:
+				await go(o.x + 8.6 + wide, o.y + LANE, 0.7)          # up the bank by the way the horse goes
 			await go(to.x, to.y, 0.3 if via else 0.7)
 			var ok: bool = m.held and m.held.body == body
 			tell("brought to %s, still held %s" % [body.global_position.snappedf(0.1) if is_instance_valid(body) else Vector3.ZERO, ok])
@@ -256,11 +262,11 @@ func by_horse(body: RigidBody3D) -> bool:
 	if not m.crew.tied:
 		tell("could not tie %.0f kg" % drift.kg(body))
 		return false
-	await go(7.5 + wide, clampf(m.pos.z, 4.0, 12.0), 0.8)
-	if place.lads.any(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) < -0.3):
+	await go(from_jam().x + 7.5 + wide, clampf(m.pos.z, from_jam().y + 4.0, from_jam().y + 12.0), 0.8)
+	if place.lads.any(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) - m.land.fall(l.position.z) < -0.3):
 		await shout_out("Stand clear!")
 		for i in 20:
-			if place.lads.all(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) > -0.3):
+			if place.lads.all(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) - m.land.fall(l.position.z) > -0.3):
 				break
 			await wait(0.5)
 	await shout_out("Pull!")
@@ -351,9 +357,21 @@ func whole(hire: bool) -> void:
 	tell("drained to %.2f, leak %.4f" % [place.jam.level, place.jam.leak])
 	await out_with_it(2400.0)
 
+## What to take next: the highest, and in the great jam a third of the river at a time, from the near side.
+func _first(p: Dictionary) -> float:
+	var j: RefCounted = place.jam
+	return p.a.y + p.b.y + (0.0 if not m.land.beyond else 10.0 * floorf((p.x - j.x0 + j.half) / j.half * 1.5))
+
 ## Log after log, from the top, until this jam is finished or time is up.
 func out_with_it(most: float) -> void:
-	while m.played < most and not m.when.has("finished"):
+	var called := -INF
+	var skip := 0                # so many of those it could take would not come: go on to the next, as anyone would
+	var s: Node3D = place.site
+	while m.played < most and not s.done:
+		if (m.land.beyond or s.i) and m.played - called > 25.0 and m.place.lads.all(func(l: Node3D) -> bool: return flat(l.position).distance_to(flat(m.pos)) < m.EARSHOT) \
+				and m.crew.lads.any(func(c: Dictionary) -> bool: return c.paid and not c.work) and (s.i or m.get_node("Far").gang.rest <= 0.0):
+			called = m.played
+			await shout_out("To work!")
 		var out := loose_in_stream()
 		balked = balked.filter(func(b: Variant) -> bool: return is_instance_valid(b))
 		out = out.filter(func(b: RigidBody3D) -> bool: return b not in balked)
@@ -368,14 +386,17 @@ func out_with_it(most: float) -> void:
 			await wait(1.0)
 			continue
 		var can: Array = place.jam.logs.filter(func(p: Dictionary) -> bool: return place.jam.effort(p) <= 28.0)
-		can.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.a.y + p.b.y > q.a.y + q.b.y)
+		can.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return _first(p) > _first(q))
 		if place.jam.load > 0.12:
 			await wait(4.0)      # let the ditches clear
 			continue
 		var got: RigidBody3D = null
-		for p: Dictionary in can.slice(0, 4):
+		if skip >= can.size():
+			skip = 0
+		for p: Dictionary in can.slice(skip, skip + 4):
 			got = await work_free(p)
 			if got or m.opened:
 				break
+		skip = 0 if got else skip + 4
 		balked.clear()           # what would not come may lie under the jam: with one more off it, try again
 		tell("freed %s, water %.2f" % ["%.0f kg" % drift.kg(got) if is_instance_valid(got) else "nothing", place.jam.level])

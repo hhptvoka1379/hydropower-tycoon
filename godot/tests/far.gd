@@ -226,7 +226,7 @@ func _valley() -> void:
 	check("there is one jam, the great one", m.place.sites.size() == 1 and m.tale.jam == 4)
 	check("and it is a whole one (%d logs)" % m.place.jam.logs.size(), m.place.jam.logs.size() > 50 and not m.place.site.opened)
 	for i in 2:
-		check("lad %d stayed at home" % (i + 1), m.place.lads[i].position.length() > 1000.0 and not m.place.lads[i].wade)
+		check("lad %d has come over to help" % (i + 1), m.place.lads[i].position.length() < 60.0 and m.crew.lads[i].paid and not m.place.lads[i].wade)
 	await wait(8.0)
 	var j: Vector2 = land.spot("jam")
 	check("the pool stands behind it: %.2f m deep above and %.2f below" % [land.water_depth(land.cx(j.y - 12.0), j.y - 12.0), land.water_depth(land.cx(j.y + 12.0), j.y + 12.0)],

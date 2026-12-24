@@ -65,9 +65,9 @@ func _ready() -> void:
 		join(lad)
 	_recall.call_deferred()               # when far.gd has put everyone back where they stood
 
-## Another pair of hands.
+## Another pair of hands. Over the hill nobody is hired: whoever is there came to help.
 func join(who: Node3D) -> void:
-	lads.append({who = who, paid = false, asked = false, work = false, job = "", on = null, busy = 0.0, yard = 0, gone = false, away = false, wait = 0.0, out = -1, cannot = [], mowed = false})
+	lads.append({who = who, paid = land.beyond, asked = false, work = false, job = "", on = null, busy = 0.0, yard = 0, gone = false, away = false, wait = 0.0, out = -1, cannot = [], mowed = false})
 
 ## You are off over the hill: how things stand here, for when you come back. far.gd keeps the rest.
 func _exit_tree() -> void:
@@ -77,7 +77,7 @@ func _exit_tree() -> void:
 
 func _recall() -> void:
 	var k: Dictionary = m.tale.kept.get("crew", {}).get(land.source, {})
-	if k.is_empty() or land.beyond:
+	if k.is_empty():
 		return
 	yard = k.yard
 	if k.day != m.tale.day:
@@ -96,8 +96,6 @@ func _process(dt: float) -> void:
 			_way_of(f).was = f.position
 	_horse(dt)
 	_follow_you(dt)
-	if land.beyond:                           # the lads stay at home
-		return
 	for i in lads.size():
 		_waiting(i, dt)
 		if lads[i].work:
@@ -123,14 +121,13 @@ func day_over() -> void:
 		_put(place.bram, h + Vector2(_side(hers) * 1.3, 1.7))
 		_arrived(hers)
 	grumbled = -1
-	if not land.beyond:
-		_morning(at, m.tale.day + 1)
+	_morning(at, m.tale.day + 1)
 
 func _morning(at: int, day: int) -> void:
-	var hay := Days.hay(day)              # they are wanted in the meadow by the first jam: cottage.gd sees to that
+	var hay: bool = Days.hay(day) and not land.beyond              # they are wanted in the meadow by the first jam: cottage.gd sees to that
 	for i in lads.size():
 		var c := lads[i]
-		c.paid = false
+		c.paid = land.beyond
 		c.asked = false
 		_down_tools(i)
 		c.gone = false
@@ -146,7 +143,7 @@ func _morning(at: int, day: int) -> void:
 			if not _mowing(lad):
 				_put(lad, _clear(0, i))
 			continue
-		lad.wade = not _running(at)
+		lad.wade = not c.paid and not _running(at)
 		_put(lad, _stream_spot(at, i) if lad.wade else _clear(at, i))
 
 func _put(f: Node3D, p: Vector2) -> void:
@@ -822,6 +819,14 @@ func to_work(i: int) -> void:
 
 ## A shout that the far-off lads are to hear too: those you have paid come on to where you are.
 func shout(words: String) -> bool:
+	for i in range(2, lads.size()):       # main.gd calls the two lads; whoever else has come hears it too
+		var f: Node3D = lads[i].who
+		if _flat(f.position).distance_to(_flat(m.pos)) >= m.EARSHOT:
+			continue
+		if words == "To work!" and not pulling:
+			to_work(i)
+		elif words in ["Stand clear!", "Come here!", "Hold!"]:
+			stand_clear(i)
 	if words == "Come here!":
 		for i in lads.size():
 			var c := lads[i]

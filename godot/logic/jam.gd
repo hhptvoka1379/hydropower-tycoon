@@ -246,6 +246,12 @@ func brim() -> float:
 			_low += clampf(c.slice(k * c.size() / parts, (k + 1) * c.size() / parts).min(), up + EMPTY - 0.1, up + FULL) / parts
 	return _low
 
+## Is this share of the width, one of so many counted from the west, open to the stream in each of its parts?
+func gone(k: int, of: int) -> bool:
+	var c := crests()
+	return range(k * parts / of, (k + 1) * parts / of).all(func(n: int) -> bool:
+		return c.slice(n * c.size() / parts, (n + 1) * c.size() / parts).min() <= up + EMPTY)
+
 func open() -> bool:
 	return level <= up + EMPTY
 

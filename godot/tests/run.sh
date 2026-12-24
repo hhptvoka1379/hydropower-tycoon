@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs checks side by side and prints only what matters. From anywhere inside the repository:
 #   bash godot/tests/run.sh                    the everyday ones: jam body tour valley
-#   bash godot/tests/run.sh jam haul:bunch     some of them; haul:<part> is one part of tests/haul.gd
+#   bash godot/tests/run.sh jam haul:bunch     some of them; haul:<part> is one part of tests/haul.gd, minutes:<part> of minutes.gd
 #   bash godot/tests/run.sh mine               tests/mine.gd, any script with "extends SceneTree"
 # At most SLOTS checks run at a time on the whole machine, however many sessions ask.
 MAC="$HOME/Library/Caches/hydropower-godot/Godot.app/Contents/MacOS/Godot"      # where try.sh keeps it
@@ -31,6 +31,7 @@ run() {
 		valley) "$@" -s res://tests/look_valley.gd -- "$OUT" check ;;
 		haul) "$@" --fixed-fps 60 -s res://tests/haul.gd -- --bare ;;
 		haul:*) "$@" --fixed-fps 60 -s res://tests/haul.gd -- --bare only "${name#haul:}" ;;
+		*:*) "$@" --fixed-fps 60 -s "res://tests/${name%%:*}.gd" -- --bare only "${name#*:}" ;;
 		*) "$@" --fixed-fps 60 -s "res://tests/$name.gd" -- --bare ;;
 	esac > "$OUT/$name.txt" 2>&1
 	local code=$? f="$OUT/$name.txt"

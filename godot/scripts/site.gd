@@ -119,15 +119,19 @@ func look(from: Vector3) -> void:
 			n.visible = near or n == _lump
 	var lump := not near or not packing
 	if lump and _lumped != jam.logs.size() and not "--bare" in OS.get_cmdline_user_args():
-		if not _lump:
-			_lump = MeshInstance3D.new()
-			_lump.material_override = land.plain()
-			_lump.visibility_range_end = 230.0
-			add_child(_lump)
-		_lump.mesh = land.heap(jam, i) if jam.logs else null
-		_lumped = jam.logs.size()
+		draw_lump()
 	if _lump:
 		_lump.visible = lump
+
+## The whole jam as one thing, for when it is far off. Nothing at all once its last log is out.
+func draw_lump() -> void:
+	if not _lump:
+		_lump = MeshInstance3D.new()
+		_lump.material_override = land.plain()
+		_lump.visibility_range_end = 230.0
+		add_child(_lump)
+	_lump.mesh = land.heap(jam, i) if jam.logs else null
+	_lumped = jam.logs.size()
 
 # ---- things you can touch ----
 

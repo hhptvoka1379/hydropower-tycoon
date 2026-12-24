@@ -12,6 +12,7 @@ const Folk := preload("res://scripts/folk.gd")
 const Buildings := preload("res://scripts/buildings.gd")
 const Timber := preload("res://scripts/timber.gd")
 const Site := preload("res://scripts/site.gd")
+const Gang := preload("res://scripts/gang.gd")
 const Hands := preload("res://scripts/hands.gd")
 const Talk := preload("res://logic/talk.gd")
 const HOME := "res://layout.json"
@@ -60,6 +61,7 @@ var keeper: Node3D
 var ferryman: Node3D
 var foreman: Node3D
 var scenery: Node3D
+var gang: Node               # who has come to work at the great jam
 var opened := false
 var going := false
 var held := 0.0
@@ -84,6 +86,10 @@ func _ready() -> void:
 		_shapes = {}
 		_people()
 		_ink()
+		gang = Gang.new()
+		gang.name = "Gang"
+		gang.m = m
+		add_child(gang)
 	else:
 		keeper = _person(Vector2(280.1, 126.9), "hayward")
 		keeper.facing = PI * 0.3
@@ -413,7 +419,7 @@ func _recall(k: Dictionary) -> void:
 	if k.satchel and not far:
 		m.place.satchel.visible = false
 		m.place.satchel.position.y = -50.0
-	if far and not k.horse:        # nobody has walked Juno over
+	if far and not k.horse and not Gang.owes(m.tale, "bram"):      # nobody has walked Juno over
 		for n: Node3D in [m.place.horse, m.place.bram]:
 			_put_away(n)
 	if k.get("arrive", false):
@@ -467,13 +473,11 @@ func _put_away(n: Node3D) -> void:
 	n.visible = false
 	n.position = Vector3(4000, -60, 4000)      # out of earshot, which is measured on the flat
 
-## place.gd builds the first valley's people wherever it is told the jam is. All but Bram and Juno stay at home.
+## place.gd builds the first valley's people wherever it is told the jam is. These stay at home; gang.gd sees to the rest.
 func _leave_at_home() -> void:
-	for who: Array in _folk():
-		if who[0] not in ["horse", "bram"]:
+	for who: Array in [["thomas", m.place.tomas], ["pike", m.place.pike]]:
+		if not Gang.owes(m.tale, who[0]):
 			_put_away(who[1])
-	for l: Node3D in m.place.lads:
-		l.wade = false
 
 func _person(at: Vector2, kind: String) -> Node3D:
 	var f := Folk.at(land, at.x, at.y)

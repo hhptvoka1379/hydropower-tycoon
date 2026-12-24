@@ -74,3 +74,10 @@ func _play(_w: Node) -> void:
 		if far:
 			print(far.map(func(b: RigidBody3D) -> Vector3: return b.global_position.snappedf(0.1)))
 	check("the first jam never noticed", not sites[0].opened and sites[0].jam.logs.size() == 25 and not m.tale.has("log_out", {jam = 0}))
+	var last: Node3D = sites[3]
+	last.draw_lump()
+	var drawn: bool = last._lump.mesh != null
+	while not last.jam.logs.is_empty():
+		last.jam.take(last.jam.logs[-1].id)
+	last.draw_lump()
+	check("a jam with no logs left is drawn from far off as nothing", drawn and last._lump.mesh == null)
