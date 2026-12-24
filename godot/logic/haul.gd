@@ -9,9 +9,9 @@ const MOST := 330.0          # the most one person can drag over the ground
 const GOING := 1.2           # once you have it in hand you keep this much more moving than you could start
 const FEW := 3               # fewer than this is not a bunch
 const MANY := 6              # and the twine goes round no more than this
-const BESIDE := 0.45         # how far apart logs may lie and still be drawn together
-const TRUE := 0.96           # how far from in line a log may lie: about 16 degrees
-const FLUSH := 0.8           # and how far its middle may be from the others'
+const BESIDE := 0.8          # how far apart logs may lie and still be drawn together
+const TRUE := 0.93           # how far from in line a log may lie: about 21 degrees
+const FLUSH := 1.1           # and how far its middle may be from the others'
 
 var wide := 1.7              # half the width of the pile
 var pile: Array[Vector3] = []      # what lies on it, end on: across, up, and how thick

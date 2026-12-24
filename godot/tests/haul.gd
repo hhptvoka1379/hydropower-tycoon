@@ -21,6 +21,11 @@ func _rules() -> void:
 	check("three side by side are set right", Haul.set_right(lie.call([0.0, 0.1, PI - 0.1], [0.0, 0.2, -0.2])))
 	check("one lying across is not", not Haul.set_right(lie.call([0.0, 0.6, 0.0], [0.0, 0.0, 0.0])))
 	check("nor with the ends uneven", not Haul.set_right(lie.call([0.0, 0.0, 0.0], [0.0, 1.8, 0.0])))
+	var rough: Array = lie.call([0.0, 0.25, -0.1], [0.0, 0.6, -0.5])
+	for i in 3:
+		for k in 2:
+			rough[i][k].z += i * 0.6      # near a metre from one to the next, as you would leave them
+	check("three laid down by hand, roughly side by side, will do", Haul.beside(rough, 0).size() == 3 and Haul.set_right(rough))
 	check("two are not a bunch", not Haul.set_right(lie.call([0.0, 0.0], [0.0, 0.0])))
 	check("the light ones come easily, the heavy slow you, the biggest will not move", Haul.pace(90.0) > 0.7 and Haul.pace(300.0) < 0.4 and Haul.pace(300.0) > 0.0 and Haul.pace(700.0) == 0.0)
 	check("water carries the weight", Haul.pace(700.0, 1.0) > 0.0)
@@ -50,7 +55,7 @@ func _run() -> void:
 	var only := a[a.find("only") + 1] if "only" in a else ""
 	if only in ["", "rules"]:
 		_rules()
-	for part: String in ["small", "bunch", "leave", "second", "people", "mill", "beside", "upper", "hand", "horse"]:
+	for part: String in ["small", "bunch", "leave", "second", "people", "mill", "beside", "upper", "last1", "last2", "last3", "last4", "hand", "horse"]:
 		if only in ["", part]:
 			print("-- ", part)
 			var g: Node3D = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
@@ -59,7 +64,7 @@ func _run() -> void:
 			w.job = Callable(self, "_" + part)
 			g.add_child(w)
 			await w.done
-			_sound(g)
+			await _sound(g)
 			bad += w.bad
 			g.queue_free()
 			await process_frame
@@ -67,17 +72,25 @@ func _run() -> void:
 	print("failures ", bad)
 	quit(1 if bad else 0)
 
-## Nothing in the air, nothing under the ground.
+## Nothing under the ground, and nothing that lies still only because it is held still: let go, it stays where it is,
+## on the ground or on whatever is under it.
 func _sound(g: Node3D) -> void:
 	var worst := 0.0
-	var high := 0.0
+	var was := {}
 	for b: RigidBody3D in g.drift.loose:
 		for l: Array in g.drift.logs_in(b):
 			var mid: Vector3 = (l[2] + l[3]) * 0.5
 			worst = minf(worst, mid.y - g.land.height(mid.x, mid.z))
-			if b.freeze:
-				high = maxf(high, minf(l[2].y - g.land.height(l[2].x, l[2].z), l[3].y - g.land.height(l[3].x, l[3].z)) - l[4])
-	check("nothing under the ground (%.2f) or hanging in the air (%.2f)" % [worst, high], worst > -0.1 and high < 1.0)
+		if b.freeze:
+			was[b] = b.global_position.y
+	for b: RigidBody3D in was:
+		g.drift.wake(b)
+	await create_timer(1.5).timeout
+	var sank := 0.0
+	for b: Variant in was:
+		if is_instance_valid(b):
+			sank = maxf(sank, was[b] - b.global_position.y)
+	check("nothing under the ground (%.2f) or hanging in the air (the most any sinks when let go is %.2f)" % [worst, sank], worst > -0.1 and sank < 0.25)
 
 func _jam_log(w: Node, light: float, heavy: float) -> Dictionary:
 	var may: Array = w.place.jam.logs.filter(func(p: Dictionary) -> bool:
@@ -314,6 +327,33 @@ func _people(w: Node) -> void:
 	check("once the jam is gone it floats on (now at %.1f), and nothing was thrown (%.1f m a second)" % [b.global_position.z, fast], b.global_position.z > most + 5.0 and fast < 7.5)
 	if b.global_position.z < most + 5.0:
 		_where(w)
+
+## A jam is finished only when every last log is out. So let it all run and gather, then draw each one out by hand.
+func _last(w: Node, i: int) -> void:
+	await w.click()
+	var m: Node3D = w.m
+	var s: Node3D = m.place.sites[i]
+	var many: int = await _let_run(w, s)
+	var z: float = s.at.y + s.how.catch if i else m.land.layout.mill[1]
+	await w.stand(m.land.cx(z) + 9.5, z + 4.0)
+	await w.wait(120.0 if i else 360.0)
+	var from: float = m.played
+	await w.clear(s, 2400.0)
+	check("all %d logs of jam %d that ran down the stream can be got out by hand (%.0f minutes)" % [many, i + 1, (m.played - from) / 60.0], s.done)
+	if not s.done:
+		_where(w)
+
+func _last1(w: Node) -> void:
+	await _last(w, 0)
+
+func _last2(w: Node) -> void:
+	await _last(w, 1)
+
+func _last3(w: Node) -> void:
+	await _last(w, 2)
+
+func _last4(w: Node) -> void:
+	await _last(w, 3)
 
 func _all(w: Node, hire: bool) -> void:
 	await w.whole(hire)

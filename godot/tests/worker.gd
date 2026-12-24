@@ -270,6 +270,35 @@ func by_horse(body: RigidBody3D) -> bool:
 	spend("with the horse", from)
 	return not is_instance_valid(body)
 
+## Bring it straight up the nearer bank, but not the one the mill stands on.
+func tow(body: RigidBody3D) -> bool:
+	var p := body.global_position
+	var c: float = m.land.cx(p.z)
+	var side := -1.0 if p.x < c and absf(p.z - float(m.land.layout.mill[1])) > 25.0 else 1.0
+	var z := minf(p.z, 29.0) if side < 0.0 and p.z > 0.0 and p.z < 60.0 else p.z
+	var off: float = 7.5 + 1.5 * float(body.get_meta("half"))      # far enough up that its tail is out as well
+	while off < 18.0 and m.land.height(m.land.cx(z) + off * side, z) - m.land.fall(z) < m.RUNNING + 0.3:
+		off += 1.0               # not into a hollow or a ditch
+	return await drag(body, Vector2(m.land.cx(z) + off * side, z), [Vector2(m.land.cx(z) + 7.0 * side, z)])
+
+## Get whatever is loose in the stream out on to the bank, until this jam is done with.
+func clear(s: Node3D, most: float) -> void:
+	var from: float = m.played
+	var turn := 0
+	while m.played - from < most and not s.done:
+		var out := loose_in_stream()
+		if out.is_empty():
+			await wait(1.0)
+			continue
+		out.sort_custom(func(b: RigidBody3D, c: RigidBody3D) -> bool: return b.global_position.distance_to(m.pos) < c.global_position.distance_to(m.pos))
+		var b: RigidBody3D = out[turn % out.size()]
+		if Haul.pace(drift.kg(b), drift.afloat(b)) > 0.0:
+			await tow(b)
+		else:
+			await pry(b)
+		turn = turn + 1 if is_instance_valid(b) and drift.in_stream(b, m.RUNNING) else 0      # leave it for now and see to another
+		tell("%d still in the stream" % loose_in_stream().size())
+
 ## See to one loose log the way a sensible person would.
 func deal(body: RigidBody3D) -> void:
 	if Haul.pace(drift.kg(body)) > 0.0:
@@ -278,13 +307,7 @@ func deal(body: RigidBody3D) -> void:
 	elif m.crew.rented:
 		await by_horse(body)
 	elif Haul.pace(drift.kg(body), drift.afloat(body)) > 0.0:      # tow it to the nearer bank while it floats
-		var p := body.global_position
-		var c: float = m.land.cx(p.z)
-		var z := minf(p.z, 29.0) if p.x < c else p.z
-		var off: float = 7.5 + 1.5 * float(body.get_meta("half"))      # far enough up that its tail is out as well
-		while off < 18.0 and m.land.height(m.land.cx(z) + (off if p.x > c else -off), z) - m.land.fall(z) < m.RUNNING + 0.3:
-			off += 1.0           # not into a hollow or a ditch
-		await drag(body, Vector2(m.land.cx(z) + (off if p.x > c else -off), z))
+		await tow(body)
 	else:
 		await pry(body)
 	tell("dealt with one: %d on the pile, %d in the jam, loose in the stream %s" % [place.pile.pile.size(), place.jam.logs.size(), loose_in_stream().map(func(b: RigidBody3D) -> String: return "%.0f kg %s afloat %.1f" % [drift.kg(b), b.global_position.snappedf(0.1), drift.afloat(b)])])
