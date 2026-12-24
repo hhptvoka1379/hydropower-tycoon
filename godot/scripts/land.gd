@@ -60,6 +60,8 @@ var mend := PackedByteArray()       # the colour each place comes back to, and h
 var eased := {parched = 0.0, drowned = 0.0}    # how far each meadow has come back
 var _rows := []
 var _site := 0.0
+var season := 1.0                   # 0 raw early spring, 1 hay time: weather.gd says
+var _painted: Array[ShaderMaterial] = []      # everything that changes with it
 
 var trees := []                     # [kind, place, size, turn]
 var hedges: Array[Transform3D] = []
@@ -577,6 +579,7 @@ func _tiles() -> Array:
 func _ground() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scripts/ground.gdshader")
+	_wintry(m)
 	m.set_shader_parameter("grain", load("res://textures/ground.png"))
 	m.set_shader_parameter("splat", ImageTexture.create_from_image(Image.create_from_data(W, D, false, Image.FORMAT_RGBA8, splat)))
 	m.set_shader_parameter("tint", ImageTexture.create_from_image(Image.create_from_data(W, D, false, Image.FORMAT_RGB8, tint)))
@@ -604,6 +607,21 @@ func _ground() -> void:
 			v.append(Vector3(p.x, _lie(p.x, p.y, cx(p.y), fall(p.y)) - (9.0 if inside else 0.0), p.y))
 			n.append(Vector3.UP)
 	_sod([v, n], _weave(65, 77), m, Vector3.ZERO, 0.0, 0.0)
+
+## Early in the year last year's grass lies pale over the ground, and by hay time the new is ripening in places. Put into ground.gdshader, whichever version is there.
+const WINTRY := """
+	grass = mix(grass, vec3(0.2, 0.17, 0.055), 0.4 * season * season * clamp(b.g + c.a - 0.7, 0.0, 1.0));
+	grass = mix(grass, vec3(dot(grass, vec3(0.45, 0.5, 0.05))) * vec3(1.0, 0.97, 0.62), 0.4 * (1.0 - season));
+	grass = mix(grass, mix(vec3(0.115, 0.098, 0.042), vec3(0.3, 0.245, 0.125), g.r) * 1.25, (1.0 - season) * clamp(0.5 + (b.g + c.a - 0.9) * 0.9, 0.25, 0.85));
+	grass *= 0.32 + 0.95 * g.r;"""
+
+func _wintry(m: ShaderMaterial) -> void:
+	var s := Shader.new()
+	s.code = m.shader.code.replace("uniform vec2 from;", "uniform vec2 from;\nuniform float season = 1.0;").replace("\n\tgrass *= 0.32 + 0.95 * g.r;", WINTRY)
+	s.resource_path = "res://scripts/season/ground.gdshader"      # channels.gd knows the ground by this name
+	m.shader = s
+	m.set_shader_parameter("season", season)
+	_painted.append(m)
 
 func _sod(made: Array, index: PackedInt32Array, m: Material, at: Vector3, from: float, to: float) -> void:
 	var a := []
@@ -704,6 +722,45 @@ func set_levels(p: float, l: float, i := 0) -> void:
 	if i < _sheets.size():
 		_sheets[i][0].position.y = _tops[i] + p
 		_sheets[i][1].position.y = l
+
+# ---- the season ----
+
+## The whole valley moves on at once, by a number on a few materials: nothing is sown or built again.
+func ripen(to: float, day: int) -> void:
+	season = to
+	for m in _painted:
+		m.set_shader_parameter("season", season)
+	if _grass:
+		_grass.set_shader_parameter("mown", _mown(day))
+
+const Days := preload("res://logic/days.gd")
+const CUT := [0.35, 0.7, 1.0, 1.0]      # as cottage.gd lays its swathes
+
+## How far south the dry meadow is mown on this day. The scythes start at its north end.
+func _mown(day: int) -> float:
+	if beyond or not Days.hay(day):
+		return 1e6 if day > Days.HAY_LAST and not beyond else -1e6
+	for a: Dictionary in layout.areas:
+		if a.kind == "dry":
+			var ring := _ring(a.points)
+			var rows := []
+			var all := 0
+			var box := Rect2(ring[0], Vector2.ZERO)
+			for p in ring:
+				box = box.expand(p)
+			for z in range(int(box.position.y), int(box.end.y)):
+				var n := 0
+				for x in range(int(box.position.x), int(box.end.x)):
+					n += int(x < cx(z) - 10.0 and Geometry2D.is_point_in_polygon(Vector2(x, z), ring))
+				rows.append([z, n])
+				all += n
+			var left: float = all * CUT[day - Days.HAY_FIRST]
+			for q: Array in rows:
+				left -= q[1]
+				if left <= 0.0:
+					return q[0] + 1.0
+			return box.end.y + 15.0      # its edge wanders
+	return -1e6
 
 # ---- the meadows by the first jam come back ----
 
@@ -1061,7 +1118,7 @@ func _blade(v: PackedVector3Array, c: PackedColorArray, foot: Vector3, lean: Vec
 		var w := side * (1.0 - t * 0.96)
 		for q in ([last - last_w, last + last_w, p + w, last - last_w, p + w, p - w] if k < parts - 1 else [last - last_w, last + last_w, p]):
 			v.append(q)
-			c.append(tint_ * lerpf(0.62, 1.0, clampf(q.y / tall, 0.0, 1.0)))
+			c.append(Color(tint_ * lerpf(0.62, 1.0, clampf(q.y / tall, 0.0, 1.0)), 1.0))      # its alpha is kept for SORT
 		last = p
 		last_w = w
 
@@ -1146,8 +1203,20 @@ const LEAFY := """void fragment() {
 	float leaf = 1.3 * along * (1.0 - along) - abs(back - which - 0.5);
 	float end = 0.9 * UV.x * (1.3 - UV.x) - across;
 	if (which > 4.0) leaf = -1.0;
-	if (max(max(leaf, end), 0.04 - across) < -px * 0.5) discard;
+	float shut = max(bud, 0.0);
+	leaf -= shut * 0.2;
 	float vein = 1.0 - 0.22 * smoothstep(0.0, 0.05, across) * (1.0 - smoothstep(0.0, 0.6, across));
+	if (bud < -0.5) {        // open flowers, sitting where they like along the twig
+		float side = UV.y > 0.0 ? 1.0 : 0.0;
+		float k = floor(UV.x + side * 0.5);
+		float luck = fract(sin(k * 12.9 + side * 78.2 + floor(COLOR.a * 255.0 + 0.5) * 3.7) * 437.5);
+		vec2 q = vec2(fract(UV.x + side * 0.5) - 0.35 - luck * 0.3, across - 0.3 - luck * 0.25);
+		leaf = luck < 0.25 ? -1.0 : 0.21 + luck * 0.08 + 0.07 * cos(atan(q.y, q.x) * 5.0 + luck * 6.0) - length(q);
+		end = -1.0;
+		px *= 0.3;
+		vein = across < 0.05 ? 0.35 : 1.0 - 0.3 * smoothstep(0.14, 0.04, length(q));
+	}
+	if (max(max(leaf, end - shut), 0.04 - across) < -px * 0.5 * (1.0 - 0.8 * shut)) discard;
 """
 
 func _leafy() -> ShaderMaterial:
@@ -1168,6 +1237,19 @@ static func _cut(v: PackedVector3Array, n: PackedVector3Array, c: PackedColorArr
 	var m := ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
 	return m
+
+## How far on each kind is, in the alpha of its colours: LEAF, from the first spray out to the last. What is not here
+## is green all the year.
+const LEAF := {
+	oak = [0.7, 0.95], great = [0.7, 0.95], elm = [0.58, 0.85], ash = [0.76, 0.95], alder = [0.55, 0.85], thorn = [0.5, 0.65], apple = [0.55, 0.75],
+	pollard = [0.5, 0.68], withy = [0.5, 0.68], willow = [0.5, 0.68], poplar = [0.55, 0.8], hedge = [0.5, 0.84],
+}
+const BLOOM := {thorn = 0.05, hedge = 0.05, apple = 0.28}      # blossom, the same: these and 0.17 more
+
+static func _due(kind: String, blossom: bool, c: Color, luck: float) -> Color:
+	if LEAF.has(kind):
+		c.a = BLOOM[kind] + luck * 0.17 if blossom else lerpf(LEAF[kind][0], LEAF[kind][1], luck)
+	return c
 
 ## tall, girth of trunk, how far the boughs reach, bark, two leaf colours, leaf size, sprays on a twig.
 const KINDS := {
@@ -1290,7 +1372,8 @@ func _tree(kind: String, seed_: int) -> Array:
 			for s in each:
 				var at: Vector3 = tips[i] + Vector3(r.randf_range(-1, 1), r.randf_range(-0.8, 0.8), r.randf_range(-1, 1)) * [0.62, 0.5, 0.35, 0.6][look] * (0.25 if k.has("weep") else 1.0)
 				var tone: Color = k.leaf[0].lerp(k.leaf[1], r.randf() if kind not in ["thorn", "apple"] else float(r.randf() < 0.45))
-				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.2), 1.6, 3.9, 1.25][look], r, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), k.get("slim", 1.0), uv if look != 2 else null)
+				var white := kind in ["thorn", "apple"] and tone.b > 0.7
+				_leaf(v, n, c, at, at - mid + Vector3(0, 0.5, 0), k.size * [r.randf_range(0.8, 1.2), 1.6, 3.9, 1.25][look], r, _due(kind, white, tone.darkened(clampf((mid.y - at.y) * 0.05, 0.0, 0.25) + r.randf() * 0.1), fposmod(at.x * 7.31 + at.z * 3.17 + at.y * 5.3, 1.0)), k.get("slim", 1.0), uv if look != 2 else null)
 		made.append([v, n, c, uv])
 	return made
 
@@ -1304,6 +1387,7 @@ func _hedge_mesh() -> Array:
 		var c := PackedColorArray()
 		var uv := PackedVector2Array()
 		var core := [Color(0.22, 0.29, 0.12), Color(0.26, 0.35, 0.14), Color(0.33, 0.45, 0.17)][look] as Color
+		core.a = 0.485
 		var ring := [Vector2(-0.38, 0), Vector2(-0.5, 0.7), Vector2(-0.3, 1.35), Vector2(0.3, 1.4), Vector2(0.5, 0.7), Vector2(0.38, 0)]
 		for i in ring.size() - 1:
 			var a: Vector2 = ring[i]
@@ -1319,7 +1403,7 @@ func _hedge_mesh() -> Array:
 				n.append(Vector3(signf(x), 0.8, 0).normalized())
 				c.append(core)
 			for i in [34, 9, 0][look]:
-				_leaf(v, n, c, Vector3(x * 1.04, r.randf_range(0.1, 1.35), r.randf_range(-0.45, 0.45)), Vector3(x, 0.4, 0), [0.17, 0.24, 0.4][look], r, Color(0.36, 0.5, 0.18).darkened(r.randf() * 0.2), 1.0, uv if look != 2 else null)
+				_leaf(v, n, c, Vector3(x * 1.04, r.randf_range(0.1, 1.35), r.randf_range(-0.45, 0.45)), Vector3(x, 0.4, 0), [0.17, 0.24, 0.4][look], r, _due("hedge", false, Color(0.36, 0.5, 0.18).darkened(r.randf() * 0.2), i / 34.0), 1.0, uv if look != 2 else null)
 		for i in [120, 52, 5][look]:
 			var a := r.randf_range(-0.2, PI + 0.2)
 			var out := Vector3(0, sin(a), cos(a))
@@ -1327,9 +1411,9 @@ func _hedge_mesh() -> Array:
 			if r.randf() < 0.3:
 				at.y *= r.randf()
 			var tone := Color(0.4, 0.55, 0.19).lerp(Color(0.29, 0.42, 0.15), r.randf())
-			if r.randf() < 0.1:
+			if r.randf() < 0.16:
 				tone = Color(0.92, 0.91, 0.83)
-			_leaf(v, n, c, at, out + Vector3(0, 0.3, 0), [r.randf_range(0.1, 0.19), 0.24, 0.45][look] * (0.55 if tone.b > 0.8 else 1.0), r, tone, 1.0, uv if look != 2 else null)
+			_leaf(v, n, c, at, out + Vector3(0, 0.3, 0), [r.randf_range(0.1, 0.19), 0.24, 0.45][look] * (0.55 if tone.b > 0.8 else 1.0), r, _due("hedge", tone.b > 0.8, tone, fmod(i * 0.618, 1.0)), 1.0, uv if look != 2 else null)
 		made.append(_cut(v, n, c, uv))
 	made.append(made[2])          # the shadow is that of the solid middle
 	return made
@@ -1406,6 +1490,8 @@ func _by_distance(looks: Array, xf: Array, cols: Array, m: Material, plain: Mate
 func _paint(shader: String) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://scripts/%s.gdshader" % shader)
+	m.set_shader_parameter("season", season)
+	_painted.append(m)
 	return m
 
 func _growth() -> void:
@@ -1465,9 +1551,9 @@ func _great_jam(m: Material) -> void:
 ## blades, joints, breadth, spread, heads, what sort of head; and blades in the plain version.
 const SOWN := [
 	[22, 1, 0.0105, 0.36, 0, 0, 7],     # 0 turf
-	[13, 2, 0.011, 0.3, 2, 1, 7],     # 1 hay
+	[13, 2, 0.015, 0.4, 2, 1, 7],      # 1 hay
 	[12, 3, 0.012, 0.17, 2, 1, 6],    # 2 reed and rush
-	[8, 2, 0.011, 0.1, 0, 0, 4],      # 3 young corn
+	[8, 2, 0.016, 0.17, 0, 0, 4],      # 3 young corn
 	[3, 2, 0.011, 0.16, 5, 2, 1],     # 4 flowers
 	[15, 2, 0.02, 0.24, 0, 0, 6],     # 5 dock, nettle and fern
 ]
@@ -1555,6 +1641,7 @@ func _plant(key: Vector2i, e: Dictionary) -> void:
 		add_child(mi)
 		e.nodes.append(mi)
 
+const SORT := [1.0, 0.8, 0.4, 0.6, 0.3, 1.0]      # what grass.gdshader is told of each of SOWN, in the alpha of its colour
 const RUST := Color(0.62, 0.42, 0.23)
 const STRAW := Color(0.8, 0.71, 0.44)
 const OLIVE := Color(0.5, 0.55, 0.23)
@@ -1594,6 +1681,7 @@ func _sow(key: Vector2i, level: int, box: Array, parched: float, drowned: float)
 		under = under.lerp(Color(mend[c * 4] / 255.0, mend[c * 4 + 1] / 255.0, mend[c * 4 + 2] / 255.0), back)
 		var g := under * (1.2 + hue * 0.3)
 		var kind := 0
+		var opens := 0.0
 		var size := 0.09 + tall * 0.15
 		var wet: bool = d < 15.0 + extra and y - fall(z) < 0.12 - 0.02 * (d - extra)
 		if d < 5.5 + extra or (d < 9.0 + extra and y - fall(z) < -0.72) or (land_ in [MEADOW, DRY] and y - fall(z) < -0.4):
@@ -1612,13 +1700,13 @@ func _sow(key: Vector2i, level: int, box: Array, parched: float, drowned: float)
 						kind = 5 if n > 0.2 else (4 if luck > 0.95 else 1)
 						size = {4: 0.17, 5: 0.3 + tall * 0.25, 1: 0.35}[kind]
 				MEADOW:
-					kind = 4 if luck > 0.9 else 1
-					size = 0.3 + tall * 0.3
+					kind = 4 if luck > 0.86 else 1
+					size = 0.42 + tall * 0.36
 				DRY:
 					if luck < 0.45 * (1.0 - back):
 						continue
 					kind = 4 if luck > 1.0 - back * 0.08 else (1 if luck > 0.8 - back * 0.7 else 0)
-					size = lerpf(0.1, 0.26, back) + tall * lerpf(0.18, 0.28, back)
+					size = lerpf(0.1, 0.38, back) + tall * lerpf(0.18, 0.34, back)
 				BOG:
 					if hue < back:
 						kind = 1
@@ -1628,7 +1716,7 @@ func _sow(key: Vector2i, level: int, box: Array, parched: float, drowned: float)
 					z = roundf(z / ring) * ring + (hue - 0.5) * 0.12
 					oz = z - key.y * PATCH
 					kind = 3
-					size = (0.2 if land_ == BARLEY else 0.38) + tall * 0.1
+					size = (0.4 if land_ == BARLEY else 0.55) + tall * 0.14
 					g *= 1.08
 				FALLOW:
 					if luck < 0.86:
@@ -1642,13 +1730,17 @@ func _sow(key: Vector2i, level: int, box: Array, parched: float, drowned: float)
 			g = Color(0.42, 0.57, 0.22).lerp(Color(0.54, 0.66, 0.28), hue)
 		elif kind == 4:            # bluebells in the woods, cowslips and daisies in the grass
 			g = Color(0.5, 0.5, 0.86) if land_ == WOOD else [Color(0.98, 0.84, 0.25), Color(0.97, 0.95, 0.88)][int(hue * 2.0) % 2]
+			opens = 0.1 + tall * (0.12 if land_ == WOOD else 0.2)
+			if opens > 0.2 and land_ == MEADOW:      # with the hay come sorrel, knapweed and ragged robin
+				g = [Color(0.72, 0.36, 0.24), Color(0.98, 0.84, 0.25), Color(0.7, 0.42, 0.66), Color(0.97, 0.95, 0.88)][int(hue * 4.0) % 4]
 			if level == 1:
 				kind = 0
 				g = g.lerp(under, 0.45)
 		var broad := 0.95 if kind != 2 else size * 0.75
+		var sort: float = opens if kind == 4 else (0.7 if land_ == DRY and z > _site else SORT[kind])
 		var u := cos(turn) * broad
 		var v := sin(turn) * broad
-		made[kind].append_array([u, 0.0, v, ox, 0.0, size, 0.0, y - 0.03, -v, 0.0, u, oz, g.r, g.g, g.b, 1.0])
+		made[kind].append_array([u, 0.0, v, ox, 0.0, size, 0.0, y - 0.03, -v, 0.0, u, oz, g.r, g.g, g.b, sort])
 		lo = minf(lo, y)
 		hi = maxf(hi, y)
 	box.append_array(made)
