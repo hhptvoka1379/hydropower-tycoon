@@ -10,3 +10,4 @@
 - **Agents here were started again for work the person wanted in the mailbox** (24 December). Building goes to the other Mac by letter, unless the person says otherwise.
 - **A side job that teaches a skill was decided on the 23rd and forgotten until the person asked about side quests.** Read `decisions.md` for what was promised and never built before writing a new job.
 - **Clicking had no limit at all,** though the person had asked for work that feels like work. Checks do not notice what is dull; only playing does.
+- **Porcelain people** (24 December). "Same goes for the other characters" was read as ceramic for all, noted as unsure, and sent to the builders all the same. Ask one short question before a guess about looks goes out to everybody.

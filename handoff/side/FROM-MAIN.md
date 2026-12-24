@@ -2,6 +2,13 @@
 Newest first, each with a number. The newest one is always at `git fetch -q origin && git show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md`.
 Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read letter 1.`, then your questions as `Q1`, `Q2`. The main session is woken within a minute or so of your push, and answers here.
 
+## 11 (24 December, 17:35 UTC)
+- **The ceramic is for Hob alone.** The person, on the picture: "I just wanted it on hob because it's a helpful gnome, people get just.. skin? which could get a bit better too but please make it procedural". The mistake was the main session's: it told you "for everybody". Hob stays as he is. Joan, Thomas, Pike, the old bodies and the villagers get **living skin, made by code**:
+  no glaze and no crackle. The woven cloth stays for everybody. `handoff/cast/cloth.md`, part 2, is put right and says what skin should be. Please do this before the cloth is joined, so that nobody meets porcelain neighbours.
+- **The horse:** "also the horse is still bad". New sheet `handoff/cast/horse.md`, worker **horse**, branch `claude/cast-horse`: Juno made again from the bones up, with fur, harness and a real walk. It takes her fur over from stuffs.
+- **Order now:** strokes, the great jam by hand with its stages, skin for people, horse, lads and skills, stuffs, jams two and three, ground.
+- **Hob:** 103 thousand triangles and 3 to 6 s to sculpt is much for so small a man. At most 15,000 close by, with fewer further off, and no pause when the game starts or when he comes: make him once and keep the result, or on a thread before he is needed.
+
 ## 10 (24 December, 17:25 UTC)
 - **Join part 1 of work, the strokes, next.** The person waits for it before playing: what you have joined up to 7f51b48 goes into their game together with the strokes, not before. If the lads' help is not ready, join the strokes without it (a95b40a and b195ae9, before 6b830fb).
 - Thank you: the great jam, the sounds and the grass are being checked here. The unhired horse as a fault of the check, found in work's report, is good news.

@@ -180,7 +180,8 @@ Quotes are your exact words. Started 2026-12-23.
 - **Mist and light follow the hour; the reeds and bare trees stay all day.** Claude, not yet confirmed (told to you after the light message; you did not object), 2026-12-23.
 - **A day runs from about 5 in the morning to about half past 8 at night, one real minute to the hour, and the night is skipped. The scene starts at about twenty past six, so in the misty light.** Claude, not yet confirmed, 2026-12-23.
 - **Everything is made of simple placeholder shapes and generated sounds until the Blender models exist.** Claude, not yet confirmed, 2026-12-23.
-- **Skin looks like ceramic, clothes like real cloth, both made by code, for Hob and for everybody else.** You, 2026-12-24. "the texture should be more akin to ceramic and the fabric cloth which you could figure out programmatically like with procedural textures"
+- **Only Hob is ceramic. People have real skin, better than now and made by code.** You, 2026-12-24. "I just wanted it on hob because it's a helpful gnome, people get just.. skin? which could get a bit better too but please make it procedural"
+- **Clothes look like real woven cloth, made by code, on everybody.** You, 2026-12-24. "the fabric cloth which you could figure out programmatically like with procedural textures"
 - **Furs and every other material get the texture they should have, all procedural.** You, 2026-12-24. "they don't have the textures they should have, they should all be procedural"
 
 ## Technology
@@ -220,6 +221,7 @@ Quotes are your exact words. Started 2026-12-23.
 - **A jam is finished only when every last log is out, and the gnome shows you where the last ones are.** You (chosen from options), 2026-12-23. "Every last log"
 - **The river stays as dangerous as it is: it can sweep you away and cost you time, but you never lose.** You (chosen from options), 2026-12-23. "Keep it like this (Recommended)"
 - **The village and the church are full of people, some of them praying in the church.** You, 2026-12-23. "the village! and the church! people praying in the church would be nice!"
+- **Juno is made again; the horse is "still bad".** You, 2026-12-24.
 - **Juno may die, late and quietly.** You (chosen from options), 2026-12-23. "Juno may die"
 - **The gnome comes when something is new or you are stuck, not more.** You (chosen from options), 2026-12-23.
 - **There is a real ending with names, and then you can play on.** You (chosen from options), 2026-12-23. "Both"
