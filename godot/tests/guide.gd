@@ -63,6 +63,17 @@ func _words() -> void:
 	check("numbers are held to their range", Commands.number(Commands.find("time"), "14") == 14 and Commands.number(Commands.find("time"), "99") is String and Commands.number(Commands.find("time"), "noon") is String)
 	check("everything how can explain is written", Commands.HOW.values().all(func(s: String) -> bool: return s.length() > 30 and s.length() < 260))
 
+func _skipping() -> void:
+	var manor := m.get_node("Manor")
+	await wait(3.0)                   # they have begun
+	check("the gathering is on, and the work not yours yet", manor.stage in ["gather", "offer", "seek"] and not m.tale.has("work"))
+	var words := said("\\skip")
+	await wait(0.5)
+	check("skip ends it and the work is yours: " + words, manor.stage == "work" and m.tale.has("work") and manor.lines.is_empty() and manor.folk.values().all(func(f: Node3D) -> bool: return f.talk <= 0.0))
+	check("they go home", manor.ways.has("edgar") or manor.folk.edgar.moving() or manor._at("edgar").distance_to(manor.home.edgar) < 1.0)
+	check("next is the first jam", Jobs.next(m.tale, m.hour).id == "jam0" or "jam" in Jobs.next(m.tale, m.hour).id)
+	check("skip again does no harm", said("\\skip") == "Nobody’s telling you anything.")
+
 func _typing() -> void:
 	var from: Vector3 = m.pos
 	press(KEY_BACKSLASH, 92)
@@ -146,7 +157,7 @@ func _doing() -> void:
 	said("\\next")
 	await wait(0.3)
 	check("next puts you by it", Vector2(m.pos.x, m.pos.z).distance_to(m.land.spot("crossing")) < 7.0)
-	m.get_node("Manor")._yes()
+	await _skipping()
 	for i in 4:
 		said("\\go jam %d" % (i + 1))
 		await wait(0.3)
