@@ -4,7 +4,7 @@ For the main session, after a break or a compaction. Read this first, then `deci
 ## Who is doing what (24 December, 12:10 UTC)
 | Where | Who | Job | Branch |
 |---|---|---|---|
-| here | agent **guide** | Hob, jobs and pole are in the game; now the follower test, then the straw, villagers, church | `claude/cast-guide` |
+| here | nobody | guide and kit are done and in the game; both can be woken by name | |
 | other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, real sounds and a proper bell (`handoff/cast/sound.md`), then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
 
 Agents here are woken by name with SendMessage; they keep their memory. Their copies are in `.claude/worktrees/`.
@@ -12,7 +12,7 @@ Agents here are woken by name with SendMessage; they keep their memory. Their co
 **Talking to the side session:** write a new numbered letter at the top of `handoff/side/FROM-MAIN.md` and push. It answers in its `PROGRESS.md` under "For the main session"; a background watch here wakes this session when that changes, or when it joins game work.
 
 ## Next, in this order
-1. Guide hands in the follower test, villagers or church: join, every check, push.
+1. Listen to what the person says after playing.
 2. **After the person has played,** the other characters, one Opus agent each at medium effort, five at most at once: Perry, Edgar, Bram, Will, Dick, Ann, ferryman, foreman, Juno, merry village women, your own hands (a woman's).
    They start from `tools/people/README.md` and `handoff/cast/COMMON.md`. Joan, Thomas and Pike are in the game. Agent kit made them and can be woken.
 3. Side session has joined something: read it, make the changes listed there under "For the main session", merge `claude/side-joined`, every check, push.
@@ -20,7 +20,7 @@ Agents here are woken by name with SendMessage; they keep their memory. Their co
 
 ## How to join
 `git fetch`, read the diff, look for anything that must not go public, `git merge --no-ff`, `godot --headless --path godot --import`, then in the background
-`bash godot/tests/run.sh hob jobs ending season guide figures days tour body manor talk jam kept thicket sites channels crew far valley paper haul look_people` (add new ones). Nothing may fail; `haul` (by hand, and the mill) fails now and then until timber is joined: run those two parts again. Update `log.md` only if the game changed. Push to
+`bash godot/tests/run.sh villagers hob jobs ending season guide figures days tour body manor talk jam kept thicket sites channels crew far valley paper haul look_people` (add new ones). Nothing may fail; `haul` (by hand, and the mill) fails now and then until timber is joined: run those two parts again. Update `log.md` only if the game changed. Push to
 `claude/practical-pascal-udkcgt`. Never change files in the main copy while its checks run.
 
 ## Rules that are easy to forget

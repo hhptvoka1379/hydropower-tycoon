@@ -22,9 +22,9 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 
 **Missing or broken**
 - The great jam over the hill is only scenery. The last gathering, Juno's last days and the ending are made, but you cannot reach them until it can be cleared.
-- Few people in the village. Faces go dark under hat brims at midday; coats can kink when walking.
+- Faces go dark under hat brims at midday; coats can kink when walking.
 - Joan, Thomas and Pike have new heads and bodies; jaws are a little broad and fingers stiff. Everyone else has the old body.
-- You are a woman in what people say; the key sheet still says "a Man".
+- You are a woman in what people say.
 - You chose "every last log"; a jam still counts as done with logs wedged in it.
 - Jams two to four have trial layouts.
 - Juno walks through the withies (willow beds). A log on the rope can snag a tree, and Bram lets it go.
@@ -34,6 +34,8 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 - Smaller: the third bog never drains; digging a channel from the wrong end barely matters; the map lacks the new hedge.
 
 **Nobody has tried** (as far as the files show)
+- The village and the church, and how fast they run on a Mac.
+- Crossing the hill crashed twice on an overloaded machine here; not understood.
 - The talking, Bram's way, the channels, the roof to its end, hay time, the valley over the hill.
 - Whether it lasts two hours. Only a scripted player has been timed.
 
@@ -47,6 +49,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 | 16 min | stream running after 9½ min; not finished | binding, jobs, waypoints, few people, too much walking, straw on your shoulder unexplained | too much walking: yes. The rest: only through `\how` and `\jobs` |
 
 ## What changed (newest first)
+- The village has people: six women, four men, three children, a cow, a cart. Walk into the church, where people pray (more on Sundays, days 1 and 8). Hob takes you from the straw to a whole roof. `\help` stands on its own paper.
 - Hob; your jobs numbered on the map; the pole with a red rag. New Joan, Thomas and Pike. People say plainly what they want done and where. Juno's last days and the ending are in, waiting for the great jam.
 - `\skip`: past the opening gathering with the work already yours, or past whatever anybody is saying.
 - **Since you last played:** the year opens in a raw early spring, with bare trees, thick mist and short corn, and warms into hay time by day 6. Type `\day 6` to see the difference.

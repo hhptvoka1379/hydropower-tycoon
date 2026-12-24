@@ -122,7 +122,7 @@ func look(from: Vector3) -> void:
 			_lump.material_override = land.plain()
 			_lump.visibility_range_end = 230.0
 			add_child(_lump)
-		_lump.mesh = land.heap(jam, i)
+		_lump.mesh = land.heap(jam, i) if jam.logs else null
 		_lumped = jam.logs.size()
 	if _lump:
 		_lump.visible = lump
