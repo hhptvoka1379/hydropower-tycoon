@@ -28,6 +28,7 @@ func key(k: Key, held := 0.0) -> void:
 
 ## `glance`: if the click empties your hands, look straight up before anything else can be under them.
 var clicks := 0
+var stirred := false         # what a stroke was aimed at moved, and stayed where it was
 
 ## A click, and if it began a stroke, the whole of the stroke.
 func click(glance := false) -> void:
@@ -43,8 +44,11 @@ func click(glance := false) -> void:
 			m.pitch = 1.2
 			m.cam.rotation.x = 1.2
 		await wait(0.06)
+	var thing: Node3D = m.target
+	var was := thing.position if thing else Vector3.ZERO
 	while m.stroke.on():
 		await get_tree().process_frame
+		stirred = stirred or (m.target_kind == "log" and m.target == thing and thing.position != was and m.place.jam.logs.size() == had)
 		if glance and m.place.jam.logs.size() < had:
 			m.pitch = 1.2
 			m.cam.rotation.x = 1.2
@@ -224,7 +228,7 @@ func by_hand() -> void:
 	check("prodding opens a leak", jam.leak > 0.005)
 	await wait(60.0)
 	check("the pool bleeds down with no flood (%.2f)" % jam.level, jam.level < -0.5 and jam.floods == 0)
-	var stirred := false
+	stirred = false
 	var clicked := false
 	for turn in 420:
 		if jam.open():
@@ -248,7 +252,6 @@ func by_hand() -> void:
 			for i in 12:
 				if m.target_kind != "log":
 					break
-				var was: Vector3 = m.target.position
 				var held: int = jam.logs.size()
 				await click(true)
 				if jam.logs.size() < held and not clicked:      # looking up as it came free: nothing there to touch
@@ -256,7 +259,6 @@ func by_hand() -> void:
 					check("your hands are empty once a log is free (%s)" % m.target_kind, m.target == null and m.target_kind == "")
 					await click()
 					break
-				stirred = stirred or (is_instance_valid(m.target) and m.target and m.target.position != was)
 				await wait(0.2)
 			await wait(1.0)
 		if light().size() >= 6:

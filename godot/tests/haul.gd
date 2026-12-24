@@ -4,6 +4,7 @@ extends SceneTree
 
 const Haul := preload("res://logic/haul.gd")
 const Worker := preload("res://tests/worker.gd")
+const Tale := preload("res://logic/tale.gd")
 var bad := 0
 
 func check(what: String, ok: bool) -> void:
@@ -58,6 +59,7 @@ func _run() -> void:
 	for part: String in ["small", "bunch", "leave", "second", "people", "mill", "beside", "upper", "last1", "last2", "last3", "last4", "hand", "horse"]:
 		if only.is_empty() or part in only:
 			print("-- ", part)
+			Tale.now = null       # every part starts on the first morning: by the last it was hay time, the horse dear and the lads mowing
 			var g: Node3D = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 			root.add_child(g)
 			var w := Worker.new()

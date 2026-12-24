@@ -11,12 +11,12 @@ command -v "$G" >/dev/null || { echo "There is no Godot here. Set GODOT=/path/to
 HERE=$(cd "$(dirname "$0")/.." && pwd); OUT=$(mktemp -d); LOCKS=${TMPDIR:-/tmp}/hydropower-slots; mkdir -p "$LOCKS"
 [ $# = 0 ] && set -- jam body tour valley
 slot() {
-	local i
+	local i p
 	while :; do for i in $(seq "$SLOTS"); do
 		if command -v flock >/dev/null; then
 			exec 9>"$LOCKS/$i"; flock -n 9 && return
 		else                       # a Mac has no flock: a folder with the number of whoever holds it
-			[ -d "$LOCKS/$i.d" ] && ! kill -0 "$(cat "$LOCKS/$i.d/pid" 2>/dev/null || echo $$)" 2>/dev/null && rm -rf "$LOCKS/$i.d"
+			p=$(cat "$LOCKS/$i.d/pid" 2>/dev/null); [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null && rm -rf "$LOCKS/$i.d"
 			mkdir "$LOCKS/$i.d" 2>/dev/null && { sh -c 'echo $PPID' > "$LOCKS/$i.d/pid"; MINE="$LOCKS/$i.d"; return; }
 		fi
 	done; sleep 1; done

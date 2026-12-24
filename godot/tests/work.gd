@@ -88,6 +88,8 @@ func _strokes() -> void:
 		if m.target_kind != "log" and jam.logs.size() == logs:
 			await _before(func(q: Dictionary) -> bool: return q.id == p.id)
 	check("a log is out in %d strokes" % n, n <= 4 and jam.logs.size() < logs)
+	for b: RigidBody3D in m.drift.loose.duplicate():      # what just came out lies before the foot of it
+		m.drift.drop(b)
 	await _hold("rod")
 	var foot := Vector3(jam.x0 + 0.6, -0.9, -1.0)
 	m.pos = Vector3(jam.x0 + 0.6, m.land.height(jam.x0 + 0.6, 1.6) + 0.05, 1.6)
@@ -98,7 +100,7 @@ func _strokes() -> void:
 	jam.leak = 0.0
 	for i in 3:
 		await _click()
-	check("three strokes of the rod open all the leak there is (%.4f)" % jam.leak, is_equal_approx(jam.leak, jam.leak_most))
+	check("three strokes of the rod open all the leak there is (%.4f, on %s at %s)" % [jam.leak, m.target_kind, m.hit_at], is_equal_approx(jam.leak, jam.leak_most))
 	# At a jam higher up the valley the bed lies higher too.
 	guide.go("jam 3")
 	m.crew.set_process(false)
