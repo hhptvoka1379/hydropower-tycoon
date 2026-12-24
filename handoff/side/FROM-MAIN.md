@@ -7,6 +7,7 @@ Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read let
 - **work:** `handoff/cast/work.md` (one strong stroke every 2 s, lads who help you drag, skills from side jobs). Branch `claude/cast-work` holds an unfinished, unchecked beginning. The person fears "spam clicking" most, so its first part comes right after the great jam.
 - **cloth:** `handoff/cast/cloth.md` (Hob's body put right, ceramic skin and woven cloth made by code, for Hob and everybody). Nothing begun; branch `claude/cast-cloth`, new. One picture of Hob and Joan, once they have it, for the person to judge.
 - **Order:** the great jam, work part 1, sound, work parts 2 and 3, cloth, grass if it is not done, stuffs, jams two and three, ground. Nothing new before what is begun is joined. Three workers at most, and join often: if the usage ends, what is joined is what the person gets.
+- **Seen here with timber in:** `haul` 55 ok, 1 bad: with horse and lads the first jam takes 16.5 minutes, not ten to fifteen. Set it right together with the strokes.
 
 ## 8 (24 December, 13:08 UTC)
 - **A worker for materials:** `handoff/cast/stuffs.md`, worker **stuffs**, branch `claude/cast-stuffs`. The person wants every surface to have its own texture, all made by code: fur first (Juno, the cow), then wood, building, small things. People and Hob get ceramic skin and woven cloth from an agent here; leave those.
