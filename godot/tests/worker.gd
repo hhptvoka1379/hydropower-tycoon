@@ -43,6 +43,12 @@ func flat(p: Vector3) -> Vector2:
 
 ## Walk there on your own feet, going round whatever stops you. False if you gave up.
 func go(x: float, z: float, near := 0.5, run := false) -> bool:
+	var s: Node3D = place.site_near(m.player.position)
+	var here := flat(m.player.position)
+	if not s.opened and (here.y - s.at.y) * (z - s.at.y) < 0.0 and absf(z - s.at.y) > 2.0 and minf(absf(x - s.at.x), absf(here.x - s.at.x)) < 8.0:
+		var bank: float = s.at.x + (9.2 if x > s.at.x else -9.2)      # the jam stands between: round its end by the bank, as anyone would
+		await go(bank, here.y, 0.7)
+		await go(bank, z, 0.7)
 	var to := Vector2(x, z)
 	var from := flat(m.player.position).distance_to(to)
 	var limit := from * 1.4 + 12.0
@@ -63,6 +69,10 @@ func go(x: float, z: float, near := 0.5, run := false) -> bool:
 			since = t
 		elif t - since > 2.0:
 			var side := KEY_A if randf() < 0.5 else KEY_D
+			press(KEY_W, false)      # back out first: sideways alone does not get you out of a corner
+			await key(KEY_S, 0.4)
+			press(KEY_W, true)
+			t += 0.4
 			press(side, true)
 			await wait(0.8)
 			press(side, false)
@@ -175,6 +185,7 @@ func drag(body: RigidBody3D, to: Vector2, via: Array[Vector2] = []) -> bool:
 func pry(body: RigidBody3D) -> bool:
 	var from: float = m.played
 	var heaves := 0
+	var missed := 0
 	var over := 0                # a few more once it is clear, so that the next does not knock it back
 	while is_instance_valid(body) and drift.in_stream(body, m.RUNNING) and heaves < 150:
 		var p := body.global_position
@@ -203,6 +214,9 @@ func pry(body: RigidBody3D) -> bool:
 		if heaves == last:
 			await go(p.x - side * 1.0, p.z + randf_range(-1.5, 1.5), 0.5)
 			heaves += 3
+			missed += 1
+			if missed > 5:       # out of sight or out of reach: leave it for now
+				break
 	spend("levering", from)
 	return is_instance_valid(body) and not drift.in_stream(body, m.RUNNING)
 
@@ -256,6 +270,35 @@ func by_horse(body: RigidBody3D) -> bool:
 	spend("with the horse", from)
 	return not is_instance_valid(body)
 
+## Bring it straight up the nearer bank, but not the one the mill stands on.
+func tow(body: RigidBody3D) -> bool:
+	var p := body.global_position
+	var c: float = m.land.cx(p.z)
+	var side := -1.0 if p.x < c and absf(p.z - float(m.land.layout.mill[1])) > 25.0 else 1.0
+	var z := minf(p.z, 29.0) if side < 0.0 and p.z > 0.0 and p.z < 60.0 else p.z
+	var off: float = 7.5 + 1.5 * float(body.get_meta("half"))      # far enough up that its tail is out as well
+	while off < 18.0 and m.land.height(m.land.cx(z) + off * side, z) - m.land.fall(z) < m.RUNNING + 0.3:
+		off += 1.0               # not into a hollow or a ditch
+	return await drag(body, Vector2(m.land.cx(z) + off * side, z), [Vector2(m.land.cx(z) + 7.0 * side, z)])
+
+## Get whatever is loose in the stream out on to the bank, until this jam is done with.
+func clear(s: Node3D, most: float) -> void:
+	var from: float = m.played
+	var turn := 0
+	while m.played - from < most and not s.done:
+		var out := loose_in_stream()
+		if out.is_empty():
+			await wait(1.0)
+			continue
+		out.sort_custom(func(b: RigidBody3D, c: RigidBody3D) -> bool: return b.global_position.distance_to(m.pos) < c.global_position.distance_to(m.pos))
+		var b: RigidBody3D = out[turn % out.size()]
+		if Haul.pace(drift.kg(b), drift.afloat(b)) > 0.0:
+			await tow(b)
+		else:
+			await pry(b)
+		turn = turn + 1 if is_instance_valid(b) and drift.in_stream(b, m.RUNNING) else 0      # leave it for now and see to another
+		tell("%d still in the stream" % loose_in_stream().size())
+
 ## See to one loose log the way a sensible person would.
 func deal(body: RigidBody3D) -> void:
 	if Haul.pace(drift.kg(body)) > 0.0:
@@ -264,10 +307,7 @@ func deal(body: RigidBody3D) -> void:
 	elif m.crew.rented:
 		await by_horse(body)
 	elif Haul.pace(drift.kg(body), drift.afloat(body)) > 0.0:      # tow it to the nearer bank while it floats
-		var p := body.global_position
-		var c: float = m.land.cx(p.z)
-		var z := minf(p.z, 29.0) if p.x < c else p.z
-		await drag(body, Vector2(m.land.cx(z) + (9.6 if p.x > c else -9.6), z))
+		await tow(body)
 	else:
 		await pry(body)
 	tell("dealt with one: %d on the pile, %d in the jam, loose in the stream %s" % [place.pile.pile.size(), place.jam.logs.size(), loose_in_stream().map(func(b: RigidBody3D) -> String: return "%.0f kg %s afloat %.1f" % [drift.kg(b), b.global_position.snappedf(0.1), drift.afloat(b)])])
@@ -310,8 +350,6 @@ func whole(hire: bool) -> void:
 	while m.played < 2400.0 and not m.when.has("finished"):
 		var out := loose_in_stream()
 		balked = balked.filter(func(b: Variant) -> bool: return is_instance_valid(b))
-		if out.all(func(b: RigidBody3D) -> bool: return b in balked):
-			balked.clear()
 		out = out.filter(func(b: RigidBody3D) -> bool: return b not in balked)
 		out.sort_custom(func(b: RigidBody3D, c: RigidBody3D) -> bool: return b.global_position.distance_to(m.pos) < c.global_position.distance_to(m.pos))
 		if not out.is_empty():
@@ -320,6 +358,7 @@ func whole(hire: bool) -> void:
 				balked.append(out[0])        # leave it for now and see to another
 			continue
 		if m.opened:
+			balked.clear()
 			await wait(1.0)
 			continue
 		var can: Array = place.jam.logs.filter(func(p: Dictionary) -> bool: return place.jam.effort(p) <= 28.0)
@@ -332,4 +371,5 @@ func whole(hire: bool) -> void:
 			got = await work_free(p)
 			if got or m.opened:
 				break
+		balked.clear()           # what would not come may lie under the jam: with one more off it, try again
 		tell("freed %s, water %.2f" % ["%.0f kg" % drift.kg(got) if is_instance_valid(got) else "nothing", place.jam.level])
