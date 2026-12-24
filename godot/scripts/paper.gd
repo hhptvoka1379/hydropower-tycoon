@@ -3,6 +3,7 @@ extends Node3D
 
 const Land := preload("res://scripts/land.gd")
 const Tale := preload("res://logic/tale.gd")
+const Page := preload("res://scripts/page.gd")
 const WIDE := 0.84           # the map fits within this, held
 const HIGH := 0.66
 const CELL := 7.5            # metres of ground to a point of what you have seen
@@ -24,6 +25,7 @@ var last := Vector2i(-1, -1)
 var high := false
 var pen: Image
 var pen_tex: ImageTexture
+var page: SubViewport        # your jobs, written over it
 var kept := {}               # outlives the walk over the hill: what was seen and what was inked
 
 func setup(layout_: Dictionary, valley_ := "") -> void:
@@ -53,6 +55,9 @@ func setup(layout_: Dictionary, valley_ := "") -> void:
 	chart.material_override.set_shader_parameter("seen", seen_tex)
 	chart.material_override.set_shader_parameter("pen", pen_tex)
 	chart.material_override.set_shader_parameter("is_map", true)
+	page = Page.new(size, kept.get_or_add("jobs", {}))
+	add_child(page)
+	chart.material_override.set_shader_parameter("jobs", page.get_texture())
 	if Tale.now:
 		Tale.now.told.connect(_told)
 		for e: Array in Tale.now.events:
@@ -84,6 +89,18 @@ func _page(w: float, h: float, art: String) -> MeshInstance3D:
 ## How far out from the middle of the map each hand goes.
 func grip() -> float:
 	return size.x * 0.5 - 0.006
+
+## Your jobs, each with `at`, where it is in the valley. Numbers that would lie on one another stand side by side.
+func jobs(all: Array) -> void:
+	var taken: Array[Vector2] = []
+	for j: Dictionary in all:
+		var u: Vector2 = uv(Vector3(j.at.x, 0, j.at.y)).clamp(Vector2(0.045, 0.045), Vector2(0.955, 0.955))
+		u = (u * 250.0).round() / 250.0
+		while taken.any(func(v: Vector2) -> bool: return ((v - u) * size).length() < size.y * 0.048):
+			u.x += 0.05
+		taken.append(u)
+		j.uv = u
+	page.show_jobs(all)
 
 func uv(p: Vector3) -> Vector2:
 	return Vector2((p.x - layout.map.x0) / layout.map.w, (p.z - layout.map.z0) / layout.map.h)
@@ -224,3 +241,4 @@ func step(dt: float, which: String) -> void:
 		page.material_override.set_shader_parameter("open", t)
 	if up.map >= 1.0:
 		_ink(dt)
+		page.write(dt)
