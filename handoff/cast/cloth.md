@@ -1,5 +1,5 @@
 # Hob put right; ceramic and cloth, by code
-Agent **kit**, branch `claude/cast-cloth`, new, from `claude/practical-pascal-udkcgt`. Yours: `hob_body.gd`, `body.gd` (its material), materials in `figure.gd`, `villager.gd` only for its materials, `tools/people/`, new shaders. Not `hob.gd` (agent guide is in it), not `land.gd`.
+Worker **cloth** on the other Mac, branch `claude/cast-cloth`, new, from `claude/practical-pascal-udkcgt`. Yours: `hob_body.gd`, `body.gd` (its material), materials in `figure.gd`, `villager.gd` only for its materials, `tools/people/`, new shaders. Not `hob.gd` (agent guide is in it), not `land.gd`.
 
 **What the person said,** looking at Hob from all sides (`tests/look_guide.gd -- <folder> hob`): "you see yourself how that has issues already lol. also the texture should be more akin to ceramic and the fabric cloth which you could figure out programmatically like with procedural textures, can that be done? same goes for the other characters"
 
