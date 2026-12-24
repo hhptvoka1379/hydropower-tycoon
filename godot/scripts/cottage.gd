@@ -980,6 +980,7 @@ func _hay(dt: float) -> void:
 	elif not mowing.is_empty():
 		for f: Node3D in mowing:
 			var w: Dictionary = mowing[f]
+			f.let_go()
 			w.scythe.queue_free()
 			f.speed = w.speed
 			f.wade = w.wade
@@ -993,6 +994,7 @@ func _mow(f: Node3D, i: int, dt: float) -> void:
 	if not mowing.has(f):
 		var scythe := _scythe()
 		f.add_child(scythe)
+		f.hold(scythe, [Vector3(0.27, 1.07, 0.0), Vector3(-0.06, -0.48, -0.4)], [Vector3(0.31, 0.845, -0.19), Vector3(0.12, 0.04, 0.02)])
 		mowing[f] = {home = f.position, speed = f.speed, wade = f.wade, at = Vector2([-17.0, -22.0, -26.0][i], [9.0, 13.5, 8.0][i]), scythe = scythe, turn = 1.0}
 		if f.rod:
 			f.rod.visible = false
