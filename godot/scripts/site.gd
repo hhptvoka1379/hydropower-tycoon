@@ -237,6 +237,7 @@ func take(id: String, hauled := false) -> Dictionary:
 			_settle(timber[p.id], was[p.id], p)
 	for gone: String in out.swept:
 		var b := _wash(gone, was[gone])
+		b.set_meta("wrench", 3.0)      # the water takes it right out of the face, whatever still stands there
 		b.linear_velocity = Vector3(randf_range(-0.6, 0.6), 0.4, 1.5)
 		b.angular_velocity = Vector3(randf_range(-0.5, 0.5), randf_range(-0.8, 0.8), 0)
 	for k: String in brush:         # clumps go with their logs

@@ -204,13 +204,16 @@ func _firm(body: RigidBody3D, dt: float) -> void:
 	if body.freeze:
 		return
 	var wrench: float = maxf(0.0, body.get_meta("wrench", 0.0) - dt)
-	var clear: bool = not (body.has_meta("shove") and body.get_meta("mild") > 0.0)      # just freed, it rolls right out of the face
+	var clear: bool = body.get_meta("mild") <= 0.0      # just freed, it goes right out of the face
 	for g in grips:
 		if g.body == body:
 			clear = clear and g.to.get_object() == get_parent()
 			var off: Vector3 = g.to.call() - body.to_global(g.at)
 			g.stuck = g.get("stuck", 0.0) + dt if clear and Vector2(off.x, off.z).length() > 0.5 and body.linear_velocity.length() < 0.25 else 0.0
 			g.out = g.get("out", false) or g.stuck > 0.8
+			g.lift = move_toward(g.get("lift", 0.0), 1.2 if g.stuck > 0.8 else 0.0, dt)
+			if g.stuck > 0.8:
+				wake(body)             # timber at rest against it is not nailed down either
 			clear = clear and not g.out
 	body.set_meta("wrench", wrench)
 	clear = clear and wrench == 0.0
@@ -322,7 +325,7 @@ func _shoved(body: RigidBody3D, dt: float) -> void:
 func _drag(g: Dictionary) -> void:
 	var body: RigidBody3D = g.body
 	var arm: Vector3 = body.global_basis * g.at
-	var d: Vector3 = g.to.call() - body.global_position - arm
+	var d: Vector3 = g.to.call() - body.global_position - arm + Vector3(0, g.get("lift", 0.0), 0)      # up and over what it has met
 	var v := body.linear_velocity + body.angular_velocity.cross(arm)
 	var pull: Vector3
 	if g.reach > 0.0:
