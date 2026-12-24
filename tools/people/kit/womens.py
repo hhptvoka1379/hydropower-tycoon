@@ -13,8 +13,8 @@ def neckline(phi):
 def garment_shift(dye='linen',sleeves_='rolled',ease=0.010,low=0.0,to=None,ruffle=0.0,roll=0.013):
     """the linen next to the skin: seen at the breast and as sleeves. low: metres its neck is cut down in front, baring the throat."""
     def fn(S,T):
-        phi=-math.pi+S*2*math.pi; bot=neckline(phi)-0.012 if 'bodice' in W else 0.97; top=1.362-low*np.exp(-(np.degrees(phi)/42)**2); return torso(bot+(top-bot)*T,phi,-0.0005 if 'bodice' in W else 0.004)
-    grid('chest','shift',fn,lin(17),lin(4) if 'bodice' in W else [0,0.2,0.4,0.6,0.8,0.92,1],torso_weights,px=(128,64) if 'bodice' in W else (256,160),closed=True,lod=((7,2),(6,2)),paint=Paint(dye,hems(lambda S,T:[(1-T)*0.1-0.008]),weave=0.00022,wool=False,bake=0,ao_min=0.9,seed=6))
+        phi=-math.pi+S*2*math.pi; bot=neckline(phi)-0.012 if 'bodice' in W else 0.97; top=1.362-low*np.exp(-(np.degrees(phi)/42)**2); P=torso(bot+(top-bot)*T,phi,-0.0005 if 'bodice' in W else 0.004); k=smoothstep(0.80,1.0,T)[...,None]*(low<0.02); return P*(1-k)+neck_ring(phi,-138.0+0*phi,1.6)*k
+    grid('chest','shift',fn,lin(25),[0,0.35,0.65,0.82,0.92,1.0] if 'bodice' in W else [0,0.2,0.4,0.6,0.8,0.92,1],torso_weights,px=(128,64) if 'bodice' in W else (256,160),closed=True,lod=((7,2),(6,2)),paint=Paint(dye,hems(lambda S,T:[(1-T)*0.1-0.008]),weave=0.00022,wool=False,bake=0,ao_min=0.9,seed=6))
     if low>0.02: breast(1.362,low)
     bare_arms(sleeves('sh',to or sleeves_,ease,dye,ruffle=ruffle,roll=roll))
 
@@ -149,7 +149,7 @@ def drape_weights(arm):
         t=torso_weights(V,st); x,z=V[:,0]-cx(V[:,2]),V[:,2]; k=smoothstep(body.SH*0.62,body.SH*1.20,np.abs(x))*smoothstep(1.352,1.29,z)*arm*0.72; o={b:v*(1-k) for b,v in t.items()}
         o['upperarm_L']=k*(x>0); o['upperarm_R']=k*(x<0); lo=o.pop('hips'); o['spine']=o['spine']+lo; return o
     return w
-def garment_kerchief(dye='unbleached',long=1.235,point=0.075,cross=1.125,mends=(),ease=0.0130):
+def garment_kerchief(dye='unbleached',long=1.262,point=0.085,cross=1.125,mends=(),ease=0.0130):
     """over the shoulders, a point behind, the ends crossed on the breast and tucked in. long: its edge at the sides. cross: height where the ends meet."""
     R=over_all(); edge=lambda z: np.interp(z,[cross,cross+0.05,1.28,1.352],[-7,4,21,34])
     def fn(S,T):
@@ -157,12 +157,12 @@ def garment_kerchief(dye='unbleached',long=1.235,point=0.075,cross=1.125,mends=(
         z=low+(top-low)*t; g=edge(z); ph=np.radians(g+s*(360-2*g)); a=np.degrees(np.minimum(ph,2*math.pi-ph)); sd=np.where(s<0.5,1.0,-1.0); p=pdiff(ph,0)
         fo=np.sin(a*0.20+(1.36-z)*58+sd)*smoothstep(1.0,0.8,t)*(0.35+0.65*smoothstep(80,20,a))+0.7*np.sin(a*0.13-(1.36-z)*40)*smoothstep(70,130,a)*(1-t)        # gathered toward the crossing, slack behind
         e=np.clip((0.02-S)/0.02,0,1)+np.clip((S-0.98)/0.02,0,1)+np.clip((0.05-T)/0.05,0,1); r=R(z,p)+ease+0.0034*fo+0.0055*(sd>0)*smoothstep(34,12,a)+0.0045*smoothstep(75,45,a)*smoothstep(0.75,0.45,t)-0.0050*np.clip(e,0,1)-0.0165*smoothstep(0.86,1.0,t)+0.005*np.exp(-((t-0.84)/0.09)**2)+0.0095*np.exp(-((a-85)/30)**2)
-        return np.stack([cx(z)+np.sin(p)*r,cy(z)-np.cos(p)*r,z],-1)
+        P=np.stack([cx(z)+np.sin(p)*r,cy(z)-np.cos(p)*r,z],-1); k=smoothstep(0.74,1.0,t)[...,None]*0.93; return P*(1-k)+neck_ring(p,-139.0+0*p,9.0-8.0*smoothstep(0.90,1,t))*k
     def dec(part,S,T,P,col,h,rg):
         d=np.minimum(np.minimum(S,1-S)*0.95,T*0.15); col=mix(col,col*0.70,stitch(d-0.012,S*0.9+T*0.2,0.0012,0.007)*0.7); h=h+0.0009*np.exp(-((d-0.005)/0.004)**2); a=np.minimum(S,1-S)
         w=np.sin(a*95+T*9+3*fbm(P,18,88)); k=smoothstep(0.24,0.08,a); col*=(1+0.10*w*k)[...,None]; return mix(col,col*0.85,smoothstep(0.5,0.8,fbm(P,14,89))*0.4),h+0.0014*w*k,rg
-    q=np.array([0,0.02,0.05,0.09,0.14,0.20,0.265,0.33,0.40,0.45,0.5]); ss=np.r_[q,(1-q[:-1])[::-1]]
-    grid('kerch','kerchief',fn,ss,[0,0.05,0.24,0.46,0.68,0.86,1.0],drape_weights(1.0),px=(512,96),lod=((13,4),(9,3)),paint=Paint(dye,decos(dec,worn(mends)),weave=0.00026,wool=False,bake=0.6,ao_min=0.6,seed=8))
+    q=np.array([0,0.02,0.05,0.08,0.115,0.15,0.18,0.21,0.24,0.27,0.30,0.34,0.38,0.42,0.46,0.5]); ss=np.r_[q,(1-q[:-1])[::-1]]
+    grid('kerch','kerchief',fn,ss,[0,0.05,0.18,0.32,0.46,0.60,0.74,0.87,1.0],drape_weights(1.0),px=(512,96),lod=((13,4),(9,3)),paint=Paint(dye,decos(dec,worn(mends)),weave=0.00026,wool=False,bake=0.6,ao_min=0.6,seed=8))
 
 def garment_shawl(dye='fleece',long=1.02,point=0.12,ease=0.011,border=None,fringe=True,pin='weld',px=(512,256)):
     """Comes off in warm weather. Laid over whatever is there, sleeves and all: shoulders, upper arms, a point behind, the ends crossed

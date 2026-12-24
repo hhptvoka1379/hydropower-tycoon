@@ -153,7 +153,7 @@ def build(spacing=1.0):
                     w=smoothstep(8.0,13.8,abs(d))
                     y=ys*(1-w)+(yc-[0.3,1.3,1.0,0.3][k])*w
                     if k>=2:      # the lid runs out into the face: whichever stands further forward, rounded over
-                        b=ys if rr*rr-lx*lx-lz*lz>12 else yc+3.0; m_=min(b,yc); y=m_-1.0*math.exp(-abs(b-yc)/1.6)*(k==2); y=y*[0,0,0.80,0.45][k]+(yc-0.3)*[0,0,0.20,0.55][k]
+                        b=ys if rr*rr-lx*lx-lz*lz>12 else yc+3.0; m_=min(b,yc); y=m_-1.0*math.exp(-abs(b-yc)/1.6)*(k==2); y=y*[0,0,0.70,0.18][k]+(yc-0.25)*[0,0,0.30,0.82][k]
                     # never sink into the eyeball
                     r2=12.45**2-lx*lx-lz*lz
                     if r2>0: y=min(y,c[1]-math.sqrt(r2))
@@ -218,11 +218,11 @@ def build(spacing=1.0):
     from scipy.spatial import cKDTree
     def sp_at(u,v):
         th=abs(u/UR)
-        if th>math.radians(105): s=27.0
+        if th>math.radians(105): s=19.0
         elif th>math.radians(62): s=18.0
         else: s=11.0
         if v>45: s=max(s,19)
-        if v<-112: s=max(s,14.0) if th<1.9 else 20
+        if v<-112: s=13.0
         if -112<=v<=-95 and th<1.2: s=8.5
         if th<0.62 and -92<v<22: s=9.0
         return s*spacing
@@ -324,7 +324,7 @@ def ear_fn(s):
     def f(S,T):
         t=S*2*math.pi; c,sn=np.cos(t),np.sin(t)
         a=np.where(c>0,15.5+3.0*np.maximum(sn,0),10.0)*np.sign(c)*np.abs(c)**0.92; h=np.where(sn>0,29.0,30.0)*sn
-        a=a*(1-0.30*smoothstep(-0.35,-0.95,sn))+3.0*np.maximum(sn,0)+1.0*smoothstep(-0.3,-1.0,sn)
+        a=np.where(sn<-0.5,np.sign(a)*np.maximum(np.abs(a),7.5*np.sqrt(np.clip(1-sn**2,0,1))*1.25),a)*(1-0.22*smoothstep(-0.35,-0.95,sn))+3.0*np.maximum(sn,0)+1.0*smoothstep(-0.3,-1.0,sn)
         rear=smoothstep(-0.55,0.35,c+0.35*np.maximum(sn,0)); lobe=smoothstep(-0.55,-0.9,sn)
         sc=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.05,0.30,0.48,0.64,0.88,1.0,0.95,0.60])
         o_b=np.interp(T,[0,0.16,0.32,0.48,0.62,0.76,0.88,1],[0.5,1.0,7.5,6.0,9.5,10.5,5.0,-7.0])

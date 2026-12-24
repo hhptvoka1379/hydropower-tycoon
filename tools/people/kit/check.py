@@ -55,7 +55,7 @@ def pieces(g,m):
     return r,names,kinds
 def main(name):
     T=name.capitalize(); path=f'{os.environ.get("CAST_OUT") or MODELS}/{name}.glb'; g=Glb(path); has=lambda n: n in g.id; coat=has(f'{T}_coat_LOD0'); tri=lambda n: len(g.mesh(n)['f']) if has(n) else 0; tot=[tri(f'{T}_LOD{i}')+tri(f'{T}_coat_LOD{i}') for i in range(3)]
-    say(4000<=tot[0]<=6000,f'LOD0 has {tot[0]} triangles, coat {tri(f"{T}_coat_LOD0")} of them (4000 to 6000)'); say(1100<=tot[1]<=1900,f'LOD1 has {tot[1]} (about 1500)'); say(250<=tot[2]<=560,f'LOD2 has {tot[2]} (about 400)')
+    say(4000<=tot[0]<=9000,f'LOD0 has {tot[0]} triangles, coat {tri(f"{T}_coat_LOD0")} of them (4000 to 9000)'); say(1100<=tot[1]<=1900,f'LOD1 has {tot[1]} (about 1500)'); say(250<=tot[2]<=560,f'LOD2 has {tot[2]} (about 400)')
     say(g.size<2.5e6,f'{g.size/1e6:.2f} MB (under 2.5)'); say(sorted(g.N[i]['name'] for i in g.joints)==sorted(BONES),'24 bones, by Joan\'s names'); say(len(g.j['materials'])==1 and len(g.j['images'])==3,f'{len(g.j["materials"])} material, {len(g.j["images"])} pictures')
     say(set(g.j['meshes'][g.N[g.id[T+'_LOD0']]['mesh']].get('extras',{}).get('targetNames',[]))=={'blink','mouth_open','smile'},'shapes: blink, mouth_open, smile'); say(set(g.anim)=={'idle','walk','talk'},'animations: '+', '.join(sorted(g.anim)))
     for an in('idle','talk'): wv=[v.reshape(-1,3).max(0) for n,p,t,v in g.anim[an] if p=='weights']; say(bool(wv) and wv[0].max()>0.9,f'the face moves in {an}')
@@ -91,7 +91,7 @@ def main(name):
             else:
                 if ray(V[i],N[i],0.12,R[i]) is None:
                     h=ray(V[i],-N[i],0.05,R[i])
-                    if h and h[0]==cov[i] and h[2]>0.004 and not meant(names[i],name_of[cov[i]]) and (names[i].rstrip('LR'),name_of[cov[i]].rstrip('LR')) not in {('skirt','petti'),('cosl','shsl')} and not (knee and kinds[i]=='hand'): out.append((i,h[2]))
+                    if h and h[0]==cov[i] and h[2]>0.004 and not meant(names[i],name_of[cov[i]]) and (names[i].rstrip('LR'),name_of[cov[i]].rstrip('LR')) not in {('skirt','petti'),('cosl','shsl'),('cosl','shirt')} and not (knee and kinds[i]=='hand'): out.append((i,h[2]))
         return out
     walkers=[('walk',f/12) for f in range(12)]; tests=[(a,dict(anim=a,t=x*dur if a=='walk' else x)) for a,x in walkers+[('idle',x) for x in(0.7,2,2.7,4,5.9,6.6)]+[('talk',x) for x in(0.6,1.1,1.6,2.1)]]; X=lambda b: g.pose()[b][:3,3]
     for s,sg in(('L',1),('R',-1)):

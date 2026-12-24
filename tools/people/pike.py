@@ -4,7 +4,7 @@ face=dict(long=0.99,nose_long=0.98,wide=0.96,jaw=0.98,cheek=0.8,hollow=0.35,chin
  nose=dict(out=0.88,wide=0.98,tip=0.8,crook=0.3),eyes=dict(size=1.05,open=(0.98,0.90),iris='brown'),mouth=dict(wide=0.97,up=0.92,low=0.95,corners=(1.6,0.5),smile=0.25),
  brow_up=(2.2,0.6),folds=0.35,ears=dict(size=0.95,out=0.9),apple=2.6,cords=1.0)
 skin=dict(tone='pale',red=0.45,sun=0.08,freckles=0.1,veins=0.0,stubble=0.10,stubble_colour='dark',mole=(29,-49),lips=0.5,brows='dark',brow_thick=1.2)
-hair=dict(style='curled',colour='brown',grey=0.0,length=-128,volume=11,curl=0.85,line=60,part=6,locks=8)
+hair=dict(style='curled',colour='brown',grey=0.0,length=-112,volume=11,curl=0.85,line=60,part=6,locks=5)
 body=dict(head=0.97,neck=0.98,shoulders=0.96,chest=0.94,waist=0.93,arms=0.93,legs=0.98,hands=1.03,muscle=0.6)
 stance=dict(weight='L',sway=0.026,hip_tilt=10,shoulder_tilt=6,lean=0.010,twist=5,head=(-7,-3,4),foot_L=(0.070,0.030,14),foot_R=(-0.110,-0.125,34),
  arm_L=dict(hand=(0.272,0.010,0.960),elbow=(0.85,0.55,0),fingers=(-0.10,-0.85,-0.50),back=(1,-0.15,0.1),curl=0.8,thumb=0.3),

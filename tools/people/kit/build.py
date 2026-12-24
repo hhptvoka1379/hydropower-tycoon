@@ -86,7 +86,12 @@ def build_head():
     for s,sd in ((1,'L'),(-1,'R')):
         V,Fe,UVe=head.eyeball(s,look,nseg=10)
         ep=part('eye'+sd,'eye',head_world(V,np.ones(len(V))),Fe,[[UVe[i] for i in f] for f in Fe],'eye',(64,64),{'eye_'+sd:np.ones(len(V))},paint=lambda cv,p: paint.paint_eye(cv,'eye'))
-    if 'coif' not in me.wear and me.hair['style'] not in('long','curled'): ears((13,[0,0.16,0.34,0.62,0.77,1.0]))
+    for s,sd in ((1,'L'),(-1,'R')):
+        r0=mouth['eyes'][s][0]; c=head.EYE_C[s]; O=X0[r0]+np.array([0,0.5,0]); d=(X0[r0]-c)*np.array([0.62,0,0.80]); In=c+d; In[:,1]=c[1]-np.sqrt(np.maximum(head.EYE_R**2-d[:,0]**2-d[:,2]**2,9))+0.9
+        W=head.warp_eye(s,np.vstack([O,In])); W[:12]=head.warp(O); n=12; F_=[[j,(j+1)%n,n+(j+1)%n,n+j] for j in range(n)]; q=np.vstack([O,In])-c; ang=np.arctan2(q[:,2],q[:,0]*s); far=np.r_[np.full(12,0.40),np.full(12,0.33)]; uvw=np.stack([0.5+far*np.cos(ang),0.5+far*np.sin(ang)*0.95],1)
+        V=head_world(W,np.ones(24)); f0=F_[0]; a=np.cross(V[f0[1]]-V[f0[0]],V[f0[3]]-V[f0[0]])@HEAD_R[:,1]; F_=F_ if a<0 else [f[::-1] for f in F_]
+        cp=part('rim'+sd,'eye',V,F_,[[tuple(uvw[i]) for i in f] for f in F_],'eye',(64,64),{'head':np.ones(24)}); cp.blink=np.vstack([dbl[r0],0*dbl[r0]])
+    if 'coif' not in me.wear and me.hair['style'] not in('long','curled'): ears((16,[0,0.16,0.34,0.62,0.77,1.0]))
 def ears(res):
     for s,sd in ((1,'L'),(-1,'R')):
         fn=head.ear_fn(s); g=lambda S,T,fn=fn: head_world(fn(S,T),np.ones(np.shape(S)))

@@ -37,8 +37,8 @@ def bone(p):
     jawd=join(jawd,cap(p,(0,-71+cy,-91.5),(7+F['chin_wide']+2*m,-71+cy,-92.5),11.8+0.6*m),7)
     return join(d,jawd,9)
 def neck(p):
-    n=me.body['neck']; c=F['cords']; d=cap(p,(0,18,-60),(0,25,-200),41.5*n,43*n,1.0)
-    d=join(d,cap(p,(17,56,-34),(43*n,57,-198),17,19*n),20)                                               # the back of the neck, spreading to the shoulders
+    n=me.body['neck']; c=F['cords']; m=1.0 if MAN else 0.0; d=cap(p,(0,18-3*(1-m),-60),(0,25-4*(1-m),-200),41.5*n,43*n,1.0)
+    d=join(d,cap(p,(17,56-4*(1-m),-34),(43*n,57-5*(1-m),-198),17-3*(1-m),19*n-2*(1-m)),20-4*(1-m))                                               # the back of the neck, spreading to the shoulders
     d=join(d,cap(p,(0,-16-F['apple']*0.2,-112),(0,-8,-172),13.0,11),14)                                  # the windpipe
     d=join(d,cap(p,(48,24,-44),(30*n,-3,-120),9.0,7.0+c*0.7),17-c*2); d=join(d,cap(p,(30*n,-3,-120),(10,-23,-182),7.0+c*0.7,5.5+c*0.5),17-c*2)     # the cord from behind the ear to the pit of the throat
     if F['apple']: d=join(d,ell(p,(0,-22-F['apple']*0.5,-132),(10,11,14)),12)

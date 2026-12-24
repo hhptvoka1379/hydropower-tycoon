@@ -123,6 +123,7 @@ def grid(name,kind,fn,ss,ts,weights,px=(64,64),key=None,closed=False,out=None,wr
     if out is None:
         if closed: ref=G-G.mean(1,keepdims=True)
         else: ref=G-np.stack([cx(G[...,2]),cy(G[...,2]),G[...,2]],-1)
+    elif callable(out): ref=out(G,S[:,:ncol],T[:,:ncol])
     else: ref=np.broadcast_to(np.asarray(out,float),G.shape)
     V=V.reshape(-1,3).copy(); ref=ref.reshape(-1,3); F=[]; UV=[]; way=0.0
     u0,u1,w0,w1=wrap_uv
@@ -143,14 +144,14 @@ def _spline(P):
     P=np.array(P,float); t=np.r_[0,np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=1))]; t/=t[-1]
     if len(P)==2: P=np.array([P[0],(P[0]+P[1])/2,P[1]]); t=np.array([0,0.5,1])
     return CubicSpline(t,P,bc_type='natural')
-def ribbon(path,width,normal,name,kind,weights,n=8,taper=None,uvw=(0,1,0,1),cup=0.0,px=(64,64),key=None,lod=None,paint=None):
+def ribbon(path,width,normal,name,kind,weights,n=8,cols=3,taper=None,uvw=(0,1,0,1),cup=0.0,px=(64,64),key=None,lod=None,paint=None):
     """a flat or slightly cupped strip along a line of points; normal: which way it faces"""
     sp=_spline(path); nn=norm(np.array(normal,float))
     def f(S,T):
         c=sp(T); d=norm(sp(T,1)); side=norm(np.cross(d,np.broadcast_to(nn,d.shape))); nrm=norm(np.cross(side,d))
         w=width*(taper(T) if taper else 1.0+0*T); u=(S-0.5)*2
         return c+side*(u*w*0.5)[...,None]+nrm*(cup*(1-u*u)*w)[...,None]
-    return grid(name,kind,f,lin(3) if cup else lin(2),lin(n),weights,px=px,key=key,out=nn,wrap_uv=uvw,lod=lod,paint=paint)
+    return grid(name,kind,f,lin(cols) if cup else lin(2),lin(n),weights,px=px,key=key,out=nn,wrap_uv=uvw,lod=lod,paint=paint)
 def tube(name,kind,path,r,weights,ns=8,nt=10,up=(0,0,1),ts=None,uvw=(0,1,0,1),ripple=None,px=(64,64),key=None,lod=None,paint=None):
     """a round thing along a line of points; r(t) gives one radius or a pair"""
     sp=_spline(path); up=np.array(up,float)
@@ -185,15 +186,15 @@ def hang_weights(follow=0.95,top=0.88,low=0.56,knee=0.7):
     return f
 
 # ------------------------------------------------------------------ torso
-TZ=[0.80,0.88,0.96,1.01,1.05,1.10,1.15,1.19,1.23,1.27,1.30,1.325,1.345,1.37]
+TZ=[0.80,0.88,0.96,1.01,1.05,1.10,1.15,1.19,1.23,1.27,1.30,1.325,1.345,1.37,1.385]
 if MAN:
-    _a =[.166,.164,.150,.141,.139,.146,.156,.164,.170,.174,.173,.156,.114,.062]
-    _bf=[.112,.114,.112,.106,.105,.112,.123,.130,.128,.115,.095,.075,.060,.050]
-    _bb=[.122,.130,.112,.100,.099,.108,.119,.126,.127,.121,.111,.096,.079,.060]
+    _a =[.166,.164,.150,.141,.139,.146,.156,.164,.170,.175,.176,.164,.124,.066,.058]
+    _bf=[.112,.114,.112,.106,.105,.112,.123,.130,.128,.115,.095,.075,.060,.050,.047]
+    _bb=[.122,.130,.112,.100,.099,.108,.119,.126,.127,.121,.111,.096,.079,.062,.058]
 else:
-    _a =[.176,.166,.138,.130,.128,.134,.143,.150,.153,.160,.162,.138,.096,.054]
-    _bf=[.130,.128,.110,.102,.100,.108,.120,.126,.112,.092,.076,.062,.052,.048]
-    _bb=[.150,.140,.098,.090,.090,.098,.108,.114,.115,.110,.102,.090,.074,.058]
+    _a =[.176,.166,.138,.130,.128,.134,.143,.150,.153,.160,.163,.149,.106,.056,.052]
+    _bf=[.130,.128,.110,.102,.100,.108,.120,.126,.112,.092,.076,.062,.052,.048,.046]
+    _bb=[.150,.140,.098,.090,.090,.098,.108,.114,.115,.110,.102,.090,.074,.058,.055]
 _z=np.array(TZ); _c=smoothstep(1.08,1.19,_z)*smoothstep(1.36,1.30,_z); _w=np.exp(-((_z-1.03)/0.06)**2); _h=smoothstep(0.98,0.90,_z)
 _wide=1+(BO['shoulders']-1)*smoothstep(1.15,1.28,_z)*smoothstep(1.37,1.33,_z)
 _ta =pc(TZ,np.array(_a)*_wide*(1+(BO['chest']-1)*_c*0.6)*(1+(BO['waist']-1)*_w)*(1+(BO['hips']-1)*_h)+0.35*BO['belly']*np.exp(-((_z-1.02)/0.07)**2))
@@ -303,10 +304,10 @@ def build_arm(sd,frm=None,mirror=None):
     a=ARM[sd]; end=UPPER+FORE+0.012; frm=UPPER-0.03 if frm is None else frm
     def ff(S,T): u=frm+(end-frm)*T; q=S*360; return a.at(q,u,arm_r(sd,q,u))
     m=(UPPER-0.03-frm)/(end-frm)
-    ts=[0,0.14,0.30,0.52,0.78,1.0] if frm<UPPER+0.10 else [0,0.5,1.0]
+    ts=[0,0.12,0.24,0.38,0.54,0.72,0.86,0.94,1.0] if frm<UPPER+0.10 else [0,0.4,0.75,1.0]
     if m>0.02: ts=list(np.linspace(0,m,3 if m<0.3 else 4))[:-1]+[m+(1-m)*t for t in ts]
     from paint import paint_arm
-    p=grid('arm'+sd,'arm',ff,lin(10),ts,arm_weights(sd),px=(128,192),closed=True,lod=((6,4),(5,3)),paint=paint_arm(sd,frm,end))
+    p=grid('arm'+sd,'arm',ff,lin(15),ts,arm_weights(sd),px=(128,192),closed=True,lod=((6,4),(5,3)),paint=paint_arm(sd,frm,end))
     return p
 def build_hand(sd):
     W=J['hand_'+sd]; a,b,_=HAND_AXIS[sd]; th=thumb_side(sd); k=BO['hands']; arm=ST['arm_'+sd]; sp=arm['spread']
@@ -324,7 +325,7 @@ def build_hand(sd):
         P=P+b*(0.0035*np.exp(-((al-0.085)/0.009)**2)*np.maximum(sn,0)*(0.5+0.5*np.cos(x*2*math.pi/0.0205)))[...,None]   # knuckles
         return W+P*k
     from paint import paint_hand
-    grid('palm'+sd,'hand',palm,lin(9),[0,0.22,0.5,0.8,0.93,1.0],hw,px=(256,256),key='hand',closed=True,wrap_uv=(0,0.5,0,0.62),
+    grid('palm'+sd,'hand',palm,lin(13),[0,0.12,0.25,0.42,0.60,0.76,0.86,0.94,1.0],hw,px=(256,256),key='hand',closed=True,wrap_uv=(0,0.5,0,0.62),
          lod=((6,4),(4,3)),paint=paint_hand)
     fing=[(0.0295,0.088,0.069,0.0103),(0.0095,0.092,0.077,0.0106),(-0.0108,0.089,0.072,0.0100),(-0.0292,0.082,0.056,0.0088)]
     c=arm['curl']; curls=c if isinstance(c,(list,tuple)) else [c*m for m in (0.6,0.87,1.2,1.53)]
@@ -336,9 +337,9 @@ def build_hand(sd):
         def rd(t,r=r):
             v=np.interp(t,[0,0.19,0.34,0.50,0.60,0.70,0.79,0.90,0.965,1],[1.06,1.14,0.93,1.03,0.86,0.91,0.84,0.82,0.55,0.12])
             return (r*v*k,r*v*0.92*k)
-        tube('f%d%s'%(i,sd),'hand',pts,rd,fw,ns=4,up=tuple(b),ts=[0,0.22,0.52,0.80,0.94,1.0],key='hand',uvw=(0.5+0.125*i,0.5+0.125*(i+1),0,0.62),lod=((4,3),None))
+        tube('f%d%s'%(i,sd),'hand',pts,rd,fw,ns=7,up=tuple(b),ts=[0,0.20,0.42,0.60,0.80,0.93,1.0],key='hand',uvw=(0.5+0.125*i,0.5+0.125*(i+1),0,0.62),lod=((4,3),None))
     q=arm['thumb']      # 0 beside the hand, 1 folded across the palm
     pts=[L(0.012,0.016,-0.004),L(0.036,0.038-0.010*q,-0.010-0.008*q),L(0.060,0.052-0.024*q,-0.012-0.018*q),L(0.082,0.054-0.036*q,-0.014-0.026*q),L(0.100,0.051-0.046*q,-0.017-0.030*q)]
     tx=[0,0.25,0.5,0.65,0.76,0.9,0.965,1]
     tube('th'+sd,'hand',pts,lambda t:(np.interp(t,tx,[0.016,0.0175,0.0125,0.0128,0.0108,0.0106,0.007,0.0015])*k,np.interp(t,tx,[0.013,0.0140,0.0112,0.0114,0.0092,0.0088,0.006,0.0012])*k),
-        hw,ns=5,up=tuple(b),ts=[0,0.24,0.62,0.84,0.95,1.0],key='hand',uvw=(0.0,0.5,0.64,1.0),lod=((4,3),None))
+        hw,ns=8,up=tuple(b),ts=[0,0.18,0.36,0.54,0.66,0.80,0.92,0.97,1.0],key='hand',uvw=(0.0,0.5,0.64,1.0),lod=((4,3),None))

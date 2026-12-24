@@ -262,7 +262,7 @@ def paint_head(cv,part):
         fx=[(17,-46.5),(22.5,-53),(28,-62),(31,-71),(30.5,-77)]
         line=np.maximum(line,stroke(x*s,z,fx,1.0+0.3*old)*half*(0.70 if s>0 else 0.62)*max(a1,0.15)*min(1.3,me.face['folds']))
         line=np.maximum(line,stroke(x*s,z,[(27,-76),(29,-83),(28,-89)],0.8)*half*0.45*a1)
-        line=np.maximum(line,stroke(x*s,z,[(18,ez-8),(28,ez-12),(39,ez-9)],0.8)*half*0.5*a1)
+        line=np.maximum(line,stroke(x*s,z,[(19,ez-10.5),(29,ez-14),(40,ez-11)],1.1)*half*0.22*a1)
         if old>0:
             line=np.maximum(line,stroke(x*s,z,[(20,ez-13),(30,ez-17),(41,ez-13)],0.7)*half*0.5*old)
             line=np.maximum(line,stroke(x*s,z,[(47,-34),(45.5,-48),(42,-62),(38,-76),(35,-86)],1.3)*half*(0.75 if s<0 else 0.6)*old)   # the long crease down the cheek
