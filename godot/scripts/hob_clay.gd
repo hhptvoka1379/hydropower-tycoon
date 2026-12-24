@@ -32,7 +32,7 @@ static func sculpt() -> Dictionary:
 	var clay := Body.Clay.new()
 	for d in done:
 		clay.join(d)
-	return {body = clay.mesh(true, true), eye = _eye(), lid = _lid()}
+	return {body = clay.mesh(true, true, true), eye = _eye(), lid = _lid()}
 
 # ---- helpers ----
 
@@ -183,7 +183,7 @@ static func _skirt(clay: Body.Clay) -> void:
 		for k in WIDE:
 			var u := k / (WIDE - 1.0)
 			var p: Vector3 = skin.call(u, t, 0.0032 if inside else 0.0)
-			var c := COAT.darkened(0.45 if inside else 0.0)
+			var c := COAT.darkened(0.28 if inside else 0.0)
 			c = c.lerp(Color(0.27, 0.205, 0.125), smoothstep(0.72, 1.0, t + 0.10 * sin(u * 61.0) * sin(u * 23.0)) * 0.55)
 			_give(clay, clay.point(p, c), _panel(p, u))
 			if j > 0 and k > 0:

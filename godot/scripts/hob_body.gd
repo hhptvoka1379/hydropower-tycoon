@@ -151,5 +151,5 @@ func _skirts(dt: float, i: int, pitch: float, pelvis: Transform3D) -> void:
 		var want := maxf(pitch, 0.0) * 0.95 if back == 0 else minf(pitch, 0.0) * 0.8 - 0.22 * run
 		want += 0.06 * run * sin(stride * 2.0 + k)
 		swing[k] = want if dt == 0.0 or absf(want) > absf(swing[k]) else lerpf(swing[k], want, 1.0 - exp(-dt * 11.0))
-		var hip := Vector3(s * 0.02, 0.168, 0.0)
+		var hip := Vector3(s * 0.02, 0.170, -0.062 if back == 0 else 0.056)       # it hangs from the belt: turned about his middle, it would rise over the buckle
 		bones.set_bone_pose(Made.SKIRT + k, pelvis * Body.about(hip, Basis(Vector3.RIGHT, swing[k]) * Basis(Vector3.BACK, s * (0.10 * run + 0.12 * crouch))))

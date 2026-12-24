@@ -280,7 +280,8 @@ class Clay:
 		for t in range(ix0, ix.size(), 3):
 			tri(ix[t] + shift, ix[t + 2] + shift, ix[t + 1] + shift)
 
-	func mesh(bones := false, stuffs := false) -> ArrayMesh:
+	## `coarser`: with fewer triangles from further off, which takes a while to work out.
+	func mesh(bones := false, stuffs := false, coarser := false) -> ArrayMesh:
 		var sum := PackedVector3Array()
 		sum.resize(v.size())
 		for t in range(0, ix.size(), 3):
@@ -307,6 +308,11 @@ class Clay:
 		if stuffs:
 			_custom(a)
 			flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
+		if coarser:
+			var lods := ImporterMesh.new()
+			lods.add_surface(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, null, "", flags)
+			lods.generate_lods(25.0, 60.0, [])
+			return lods.get_mesh()
 		var m := ArrayMesh.new()
 		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 		return m

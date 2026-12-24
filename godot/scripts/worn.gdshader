@@ -40,6 +40,7 @@ void fragment() {
 		}
 		c = glazed(c, (1.0 - o.r) * 0.5);
 		c *= 1.0 - 0.10 * here * (1.0 - w.b);
+		n = normalize(n + NORMAL * 2.0 * max(0.0, 0.35 - dot(n, VIEW)));         // painted relief turned from the eye would mirror the sky, as under a chin
 	} else {
 		flesh = 0.0;
 		dull = 1.0;
