@@ -7,15 +7,6 @@ the game. **NC** in the last column marks what must be replaced if the game is e
 | anvil1.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
 | anvil2.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
 | anvil3.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil1.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil2.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil3.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil1.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil2.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil3.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil1.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil2.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
-| anvil3.wav | 100 CC0 metal and wood SFX | rubberduck | https://opengameart.org/content/100-cc0-metal-and-wood-sfx | CC0 |  |
 | bell.ogg | Bettel, church, bell (one o’clock) | Frank Schulte | https://archive.org/details/aporee_14385_16739 | Public Domain Mark 1.0 |  |
 | bite1.wav | Chopping wood in the shed, Sněžné | martinpufin | https://archive.org/details/aporee_47547_54025 | Public Domain Mark 1.0 |  |
 | bite2.wav | Chopping wood in the shed, Sněžné | martinpufin | https://archive.org/details/aporee_47547_54025 | Public Domain Mark 1.0 |  |
