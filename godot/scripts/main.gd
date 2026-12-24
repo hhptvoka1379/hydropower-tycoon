@@ -22,7 +22,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 ##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
 ##   shout(words) -> bool                 true if nobody else should answer
 ##   tone(how, kind, thing) -> bool       1, 2 or 3 was pressed: "kind", "dry" or "rude", to whatever is before you
-const PARTS := ["stroke", "manor", "thicket", "channels", "cottage", "far", "hob", "talker", "bunch", "guide", "line", "villagers"]
+const PARTS := ["stroke", "lend", "manor", "thicket", "channels", "cottage", "far", "hob", "talker", "bunch", "guide", "line", "villagers"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
@@ -433,7 +433,7 @@ func _loose(body: RigidBody3D) -> void:
 		sounds.at("bite", hit_at)
 		sounds.at("creak", hit_at)
 		drift.shove(body, _across(body) * Haul.pry(drift.kg(body), drift.afloat(body)) * stroke.FAR, 1.3)
-	elif heavy:                # it rocks and settles back
+	elif heavy and not get_node("Lend").willing(body):      # it rocks and settles back
 		sounds.at("creak", hit_at, 0.8)
 		drift.wake(body)
 		body.apply_central_impulse(Vector3(0, 0.5, 0) * body.mass)
@@ -459,7 +459,7 @@ func _carry() -> void:
 	var body: RigidBody3D = held.body
 	var tip: Vector3 = cam.to_local(body.to_global(held.at + Vector3(0, signf(held.at.y) * 0.1, 0)))
 	var at := tip.limit_length(1.0) if tip.z < -0.25 else Vector3(0.24, -0.5, -0.8)
-	hands.carry(at, float(body.get_meta("r")), Haul.pace(drift.kg(body), drift.afloat(body)) < 0.6, cam.global_basis.inverse() * body.global_basis.y * -signf(held.at.y))
+	hands.carry(at, float(body.get_meta("r")), Haul.pace(drift.share(body), drift.afloat(body)) < 0.6, cam.global_basis.inverse() * body.global_basis.y * -signf(held.at.y))
 	if played >= wash and drift.afloat(body) > 0.05 and body.linear_velocity.length() > 0.4:
 		wash = played + 2.2        # as long as the sound is
 		sounds.at("drag", body.global_position)
@@ -783,8 +783,8 @@ func _walk(dt: float) -> void:
 	if held:
 		var body: RigidBody3D = held.body
 		var at: Vector3 = body.to_global(held.at)
-		wish = wish.limit_length(2.5) * maxf(Haul.pace(drift.kg(body), drift.afloat(body)), 0.3)
-		player.tug = flow(at) * Haul.tug(drift.kg(body), drift.afloat(body))
+		wish = wish.limit_length(2.5) * maxf(Haul.pace(drift.share(body), drift.afloat(body)), 0.3)
+		player.tug = flow(at) * Haul.tug(drift.share(body), drift.afloat(body))
 		var off := _hand_at() - at
 		off.y = 0.0
 		if off.length() > 0.6 and wish.dot(off) > 0.0:      # it holds you back until it comes

@@ -48,7 +48,7 @@ func _play(_w: Node) -> void:
 		heard[said] = heard.get(said, 0) + 1
 		_tell("he said %s: %s" % [said, hob.words])
 		var on: RigidBody3D = hob.log_ if is_instance_valid(hob.log_) else null
-		if on == null and said in ["loose", "three", "tie", "heavy", "pry", "tow", "great", "far", "few", "swims", "wet"]:      # he only points at it
+		if on == null and said in ["loose", "three", "tie", "heavy", "hands", "pry", "tow", "great", "far", "few", "swims", "wet"]:      # he only points at it
 			for b: RigidBody3D in m.drift.loose:
 				if on == null or b.global_position.distance_to(hob.see) < on.global_position.distance_to(hob.see):
 					on = b
@@ -131,6 +131,10 @@ func _do(said: String, on: RigidBody3D, see: Vector3) -> void:
 					await w.wait(1.5)
 				elif said == "heavy":
 					await w.pry(on)
+		"hands":                      # with the lads' help it comes to the bank as any other does
+			if on and is_instance_valid(on):
+				await w.have("rod")
+				await w.drag(on, Vector2(m.land.cx(on.global_position.z) + 9.8, on.global_position.z), [Vector2(m.land.cx(on.global_position.z) + 7.4, on.global_position.z)] as Array[Vector2])
 		"pry":
 			if on and is_instance_valid(on):
 				await w.pry(on)

@@ -28,7 +28,7 @@ func wants(kind: String, thing: Node3D, tool: String) -> bool:
 		"bough": return tool in ["lever", "billhook"]
 		"loose":
 			var b := thing as RigidBody3D
-			return tool == "rope" or (not m.drift.gripped(b) and m.Haul.pace(m.drift.kg(b), m.drift.afloat(b)) <= 0.0)
+			return tool == "rope" or (not m.drift.gripped(b) and m.Haul.pace(m.drift.kg(b), m.drift.afloat(b)) <= 0.0 and (tool == "lever" or not m.get_node("Lend").willing(b)))
 	return false
 
 func begin(kind: String, thing: Node3D, tool: String, at: Vector3) -> void:

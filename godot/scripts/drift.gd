@@ -96,6 +96,10 @@ func logs_in(body: RigidBody3D) -> Array:
 func kg(body: RigidBody3D) -> float:
 	return body.get_meta("kg")
 
+## What each of you has of it, when others have hold of it too.
+func share(body: RigidBody3D) -> float:
+	return kg(body) / (1 + grips.filter(func(g: Dictionary) -> bool: return g.body == body and g.has("help")).size())
+
 func afloat(body: RigidBody3D) -> float:
 	return body.get_meta("afloat")
 
@@ -121,7 +125,7 @@ func hold(body: RigidBody3D, by: Vector3, to: Callable, reach := 0.0) -> Diction
 
 func let_go(body: RigidBody3D) -> void:
 	for g in grips:
-		if g.body == body:
+		if g.body == body and not g.has("help"):
 			body.set_meta("led", 0.9 * signf(g.at.y))      # the end it was brought by
 	grips = grips.filter(func(g: Dictionary) -> bool: return g.body != body)
 
@@ -207,7 +211,7 @@ func _firm(body: RigidBody3D, dt: float) -> void:
 	var wrench: float = maxf(0.0, body.get_meta("wrench", 0.0) - dt)
 	var clear: bool = body.get_meta("mild") <= 0.0      # just freed, it goes right out of the face
 	for g in grips:
-		if g.body == body:
+		if g.body == body and not g.has("help"):
 			clear = clear and g.to.get_object() == get_parent()
 			var off: Vector3 = g.to.call() - body.to_global(g.at)
 			g.stuck = g.get("stuck", 0.0) + dt if clear and Vector2(off.x, off.z).length() > 0.5 and body.linear_velocity.length() < 0.25 else 0.0
@@ -251,7 +255,7 @@ func _people(dt: float) -> void:
 			f.go(a[1].x, a[1].y)
 	var busy: Array = [m.place.bram, m.place.horse] if m.crew.tied or m.crew._led() else []
 	for c: Dictionary in m.crew.lads:
-		if c.job == "home":             # he is drawing one himself
+		if c.job in ["home", "lend"]:   # he is drawing one himself
 			busy.append(c.who)
 	var folk: Array = land.get_children().filter(func(f: Node) -> bool: return f.get_script() == Folk and f.visible and f not in busy)
 	for body in loose:
@@ -335,7 +339,7 @@ func _drag(g: Dictionary) -> void:
 		var way := d.normalized()
 		pull = way * maxf(0.0, minf((d.length() - g.reach) * 6.0, 2.0) - v.dot(way)) * 14.0
 	else:
-		if not Haul.comes(kg(body), afloat(body)):
+		if not Haul.comes(share(body), afloat(body)):
 			return
 		pull = ((d * 6.0).limit_length(2.6) - v) * 10.0
 	body.apply_force(pull.limit_length(18.0) * body.mass, arm)

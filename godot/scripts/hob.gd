@@ -310,22 +310,27 @@ func _timber(on: Callable) -> Array:
 	if near and (s.opened or out.size() >= 2 or not hints.kept.told.has("loose")):
 		if m.drift.kg(near) <= Haul.MOST:
 			return on.call("loose", near)
-		var afloat: bool = Haul.pace(m.drift.kg(near), m.drift.afloat(near)) > 0.0
 		if m.place.site_near(near.global_position).at.distance_to(_flat(near.global_position)) > 45.0:       # she will not come down there for it
-			return on.call("tow" if afloat else "pry", near)
+			return on.call(_alone(near), near)
 		if m.crew.rented:
 			return on.call("heavy", near)
 		if m.pockets.pence >= _price():
 			return on.call("horse", null, m.place.bram.position + Vector3(0, 1.3, 0))
 		if _owing() + m.pockets.pence >= _price():
 			return on.call("wage")
-		return on.call("tow" if afloat else "pry", near)
+		return on.call(_alone(near), near)
 	if s.opened or s.jam.logs.is_empty() or s.at.distance_to(_me()) > 30.0:
 		return []
 	if s.jam.leak < s.jam.leak_most * 0.55 and s.jam.level > s.up + s.jam.leak_to + 0.1:
 		return on.call("bleed", null, Vector3(s.at.x + 0.6, land.height(s.at.x + 0.6, s.at.y + 0.8) + 0.2, s.at.y + 0.8))
 	var got := _next_log(s)
 	return on.call(got[0], null, got[1]) if got else []
+
+## A great log and no horse for it: the lads, or else what you can do by yourself.
+func _alone(b: RigidBody3D) -> String:
+	if m.get_node("Lend").willing(b):
+		return "hands"
+	return "tow" if Haul.pace(m.drift.kg(b), m.drift.afloat(b)) > 0.0 else "pry"
 
 var pointed := {}            # log id -> how often he has sent you to it, until something comes out
 var had := -1
@@ -398,7 +403,12 @@ func _say(what: String, on: RigidBody3D, at: Vector3, with: Variant) -> void:
 		var got := _next_log(m.place.site)
 		if got:
 			pointed[got[2]] = pointed.get(got[2], 0) + 1
-	words = hints.say(what, m.played, with)
+	var called: bool = what in ["loose", "hands"] and on and is_instance_valid(on) and m.get_node("Lend").send(on)      # he whistles, and they come
+	if called and what == "loose" and not hints.kept.told.has("whistle"):
+		words = hints.say("whistle", m.played)
+		hints.kept.told.loose = hints.kept.told.whistle.duplicate()      # it says that too
+	else:
+		words = hints.say(what, m.played, with)
 	long = 1.4 + words.length() * 0.047
 	_write(words)
 	visits += 1
