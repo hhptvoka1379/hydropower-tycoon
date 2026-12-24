@@ -4,7 +4,7 @@ For the main session, after a break or a compaction. Read this first, then `deci
 ## Who is doing what (24 December, 12:10 UTC)
 | Where | Who | Job | Branch |
 |---|---|---|---|
-| here | nobody | guide and kit are done and in the game; both can be woken by name | |
+| here | agent **guide** | `handoff/cast/work.md`: one strong stroke every 2 s, lads who help you drag, skills from side jobs | `claude/cast-work` |
 | other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, real sounds and a proper bell (`handoff/cast/sound.md`), cheap grass (`handoff/cast/grass.md`), then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
 
 Agents here are woken by name with SendMessage; they keep their memory. Their copies are in `.claude/worktrees/`.
@@ -20,7 +20,7 @@ Agents here are woken by name with SendMessage; they keep their memory. Their co
 
 ## How to join
 `git fetch`, read the diff, look for anything that must not go public, `git merge --no-ff`, `godot --headless --path godot --import`, then in the background
-`bash godot/tests/run.sh sounds villagers hob jobs ending season guide figures days tour body manor talk jam kept thicket sites channels crew far valley paper haul look_people` (add new ones). Nothing may fail; `haul` (by hand, and the mill) fails now and then until timber is joined: run those two parts again. Update `log.md` only if the game changed. Push to
+`bash godot/tests/run.sh follow sounds villagers hob jobs ending season guide figures days tour body manor talk jam kept thicket sites channels crew far valley paper haul look_people` (add new ones). Nothing may fail; `haul` (by hand, and the mill) fails now and then until timber is joined: run those two parts again. Update `log.md` only if the game changed. Push to
 `claude/practical-pascal-udkcgt`. Never change files in the main copy while its checks run.
 
 ## Rules that are easy to forget

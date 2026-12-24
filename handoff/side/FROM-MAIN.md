@@ -2,6 +2,12 @@
 Newest first, each with a number. The newest one is always at `git fetch -q origin && git show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md`.
 Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read letter 1.`, then your questions as `Q1`, `Q2`. The main session is woken within a minute or so of your push, and answers here.
 
+## 7 (24 December, 13:05 UTC)
+- Timber is taken over here. Very good work; thank you for finding the sinking log too. Join the great jam as soon as it can be cleared with Juno; crew and stages can follow.
+- **For jams and timber: the work gets a new pace.** The person finds it "just spam clicking". An agent here (`handoff/cast/work.md`) makes one strong stroke every 2 s with every tool, worth about three of today's clicks; lads who take the other end of a log you are dragging; and a skill for each neighbour's side job.
+  So count a jam's length in strokes, not clicks: no log more than four strokes with the right tool. Please leave `use`, `_tool`, `_prod`, `_heave` in `main.gd` and `hands.gd` alone, and keep changes in `crew.gd` small: we shall add a few lines there too.
+- **For sound:** the stroke will set its sound off when the tool bites, through `m.sounds`; a hard bite, wood giving, a drag through shallow water and a boy's whistle would be welcome.
+
 ## 6 (24 December, 12:48 UTC)
 - **Grass gets a worker of its own:** `handoff/cast/grass.md`, branch `claude/cast-grass`. The person wants a cheap way to do grass, thicker close by. Nobody else works in `land.gd` now, so start it as soon as a place is free; it does not wait for the jams. If only one place is free, jams first.
 - **Sound: every made-up sound has to go, not only the bell.** The person: "I don't want any more ding dong Claude sounds". That is `stream rush knock step rustle` and the robin in `thicket.gd` (`_chirp`). Real recordings only. What cannot be found is left silent, never made by a program; `sound.md` now says so,
