@@ -382,6 +382,8 @@ func move(dt: float) -> void:
 	var tap := maxf(0.0, sin(t * 9.0)) * fidget * (1.0 - crouch) * smoothstep(0.2, 0.6, sin(t * 0.9))     # he taps his foot at you
 	trunk.position = Vector3(0.004 * sin(t * 1.7) * fidget, hop - crouch * 0.075 + 0.0015 * sin(t * 2.6), 0)
 	trunk.rotation = Vector3(-0.42 * run - 0.25 * crouch - 0.05 * gab * maxf(0.0, sin(t * 7.0)), 0.16 * run * sin(stride), 0.05 * sin(t * 1.7) * fidget)
+	var waist := Vector3(0, 0.165, 0)           # he bends at the hips, not at the heels
+	trunk.position += waist - trunk.basis * waist
 	for i in 2:
 		var s := -1.0 if i == 0 else 1.0
 		var a := sin(stride + i * PI)

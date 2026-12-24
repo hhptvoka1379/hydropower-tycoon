@@ -189,6 +189,8 @@ func _aside() -> bool:
 			may.append(["talk", null, Vector3.INF])
 		if walked > 420.0 and not tale.kept.get("said", []).any(func(s: String) -> bool: return s.begins_with("\\go")):
 			may.append(["go", null, Vector3.INF])
+		if not tale.beyond and tale.day > 1 and tale.kept.has("days") and not tale.kept.days.whole() and _me().distance_to(land.spot("cottage")) < 14.0:
+			may.append(["thatch", null, Vector3.INF])
 		var i := m.place.lads.find(m.place.lads.reduce(func(a: Node3D, b: Node3D) -> Node3D: return b if _flat(b.position).distance_to(_me()) < _flat(a.position).distance_to(_me()) else a)) as int
 		var lad: Node3D = m.place.lads[i]
 		if not tale.beyond and lad.visible and not m.crew.lads[i].paid and not m.crew.lads[i].gone and m.pockets.pence >= 6 and m.crew.rented and not Days.hay(tale.day) and _flat(lad.position).distance_to(_me()) < 9.0:
@@ -220,7 +222,7 @@ func advice() -> Array:
 		if manor.stage in ["offer", "seek"]:
 			return on.call("edgar", null, at, null, _since("offer", true) > 9.0)
 		return on.call("listen", null, at, null, false)
-	var job := Jobs.next(tale, m.hour)
+	var job: Dictionary = m.get_node("Guide").chosen()
 	if job.is_empty():
 		return on.call("idle", null, Vector3.INF, null, false)
 	var days: RefCounted = tale.kept.get("days")
@@ -246,7 +248,7 @@ func advice() -> Array:
 		var clump: Node3D = thicket.next(m.pos)
 		if clump:
 			return on.call("way", null, clump.global_position)
-	if days and not tale.beyond and _me().distance_to(land.spot("cottage")) < 16.0 and not days.whole():
+	if days and job.id == "roof" and _me().distance_to(land.spot("cottage")) < 16.0:
 		return _roof(on, days)
 	if days and days.owing(tale.day, m.hour) > 0 and not tale.beyond:
 		return on.call("wage", null, Vector3.INF, null, tale.times("paid", {why = "wage"}) == 0)
@@ -481,6 +483,13 @@ func _on_ground(p: Vector2) -> Vector3:
 
 func _act(dt: float) -> void:
 	t += dt
+	if body.position.distance_to(m.pos) > 20.0:        # you have gone off and left him talking
+		state = ""
+		body.visible = false
+		voice.visible = false
+		body.rotation = Vector3.ZERO
+		log_ = null
+		return
 	voice.visible = state in ["rise", "talk"] or (state == "run" and t < 1.3)
 	match state:
 		"rise":

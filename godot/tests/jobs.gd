@@ -38,7 +38,7 @@ func _reach(id: String) -> void:
 	await wait(0.9)
 	var off: float = guide.at(_job(id)).distance_to(Vector2(m.pos.x, m.pos.z))
 	check("   its number puts you there, dry (%.0f m), and %.0f minutes go by" % [off, (m.hour - was) * 60.0], off < 16.0 and _dry() and m.mode == "" and m.hour - was > 0.05 and m.hour - was < 1.1)
-	var foot: Vector3 = guide.pole.position
+	var foot: Vector3 = guide.foot
 	check("   and the pole is there", guide.pole.visible and Vector2(foot.x, foot.z).distance_to(guide.at(_job(id))) < 2.0)
 
 func _struck(id: String) -> void:

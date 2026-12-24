@@ -7,7 +7,9 @@ const SLANT := preload("res://fonts/fell-italic.woff2")
 const TALL := 1180           # points down the page
 const HAND := 34.0           # letters a second
 const EDGE := 26.0
-const COLUMN := 0.265        # of the page's width, for the words
+const BIG := 38
+const SMALL := 30
+const COLUMN := 0.3        # of the page's width, for the words
 const INK := Color(1, 1, 0, 1)
 const RED := Color(0, 1, 1, 1)
 const CLEAR := Color(0, 1, 0, 1)
@@ -81,29 +83,29 @@ func _draw_all() -> void:
 		var k: Dictionary = kept.get(j.id, {letters = 0.0, struck = 0.0})
 		if k.letters <= 0.0:
 			continue
-		var what := _wrap(ROMAN, j.what, 31, wide - 46.0)
-		var how := _wrap(SLANT, j.how, 24, wide - 40.0) if j.mine and k.letters >= j.what.length() else PackedStringArray()
-		var tall := what.size() * 33.0 + how.size() * 26.0 + 16.0
+		var what := _wrap(ROMAN, j.what, BIG, wide - 52.0)
+		var how := _wrap(SLANT, j.how, SMALL, wide - 40.0) if j.mine and k.letters >= j.what.length() else PackedStringArray()
+		var tall := what.size() * BIG * 1.03 + how.size() * SMALL * 1.06 + 17.0
 		if y + tall > sheet.size.y - EDGE and side == 0:      # over to the other side of the page
 			side = 1
 			x = sheet.size.x - wide - EDGE
 			y = EDGE + 34.0
 		sheet.draw_rect(Rect2(x - 14.0, y - 32.0, wide + 18.0, tall + 2.0), CLEAR)
 		var ink := RED if j.mine else INK
-		_number(j.n, Vector2(x + 14.0, y - 9.0), 40, ink)
+		_number(j.n, Vector2(x + 14.0, y - 11.0), 48, ink)
 		var left := int(k.letters)
 		var at := y
 		for row in what:
 			var part := row.left(left)
 			left = maxi(0, left - row.length() - 1)
-			sheet.draw_string(ROMAN, Vector2(x + 38.0, at), part, HORIZONTAL_ALIGNMENT_LEFT, -1, 31, INK)
+			sheet.draw_string(ROMAN, Vector2(x + 44.0, at), part, HORIZONTAL_ALIGNMENT_LEFT, -1, BIG, INK)
 			if k.struck > 0.0:
-				var long := ROMAN.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, 31).x
-				_stroke(Vector2(x + 32.0, at - 8.0), Vector2(x + 32.0 + (long + 10.0) * k.struck, at - 11.0), 3.2, INK)
-			at += 33.0
+				var long := ROMAN.get_string_size(row, HORIZONTAL_ALIGNMENT_LEFT, -1, BIG).x
+				_stroke(Vector2(x + 38.0, at - 10.0), Vector2(x + 38.0 + (long + 10.0) * k.struck, at - 13.0), 3.6, INK)
+			at += BIG * 1.03
 		for row in how:
-			sheet.draw_string(SLANT, Vector2(x + 34.0, at - 4.0), row, HORIZONTAL_ALIGNMENT_LEFT, -1, 24, INK)
-			at += 26.0
+			sheet.draw_string(SLANT, Vector2(x + 34.0, at - 4.0), row, HORIZONTAL_ALIGNMENT_LEFT, -1, SMALL, INK)
+			at += SMALL * 1.06
 		y += tall
 		var p: Vector2 = j.uv * sheet.size
 		sheet.draw_circle(p, 27.0, CLEAR)

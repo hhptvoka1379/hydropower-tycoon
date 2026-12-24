@@ -17,6 +17,7 @@ var stick: MeshInstance3D
 var rag: MeshInstance3D
 var tall := 7.0
 var foot := Vector3.INF      # where it stands
+var stood := Vector3.INF
 var look := 0.0
 
 func _ready() -> void:
@@ -115,7 +116,7 @@ func go(said: String) -> String:
 	if name_.is_valid_int():                    # a number by itself is the job's
 		for j in Jobs.numbered(tale, m.hour):
 			if j.n == name_.to_int():
-				tale.kept.chosen = j.id
+				_choose(j)
 				return to_job(j, false)
 	name_ = name_.trim_prefix("to ").trim_prefix("the ")
 	var all := known() + ["sill", "hazel", "start"]
@@ -291,12 +292,16 @@ func jobs() -> Array[Dictionary]:
 func chosen() -> Dictionary:
 	var next_ := Jobs.next(tale, m.hour)
 	var want: String = tale.kept.get("chosen", "")
-	var first: bool = next_.get("id", "") in ["work", "meet", "bed"] or (tale.kept.has("days") and tale.kept.days.straw > 0)
+	var first: bool = next_.get("id", "") in ["work", "meet"] or (next_.get("id", "") == "bed" and tale.kept.get("chose", 0.0) < tale.day + 0.75) or (tale.kept.has("days") and tale.kept.days.straw > 0)
 	if want != "" and not first:
 		for j in Jobs.all(tale, m.hour):
 			if j.id == want and not j.done:
 				return _fit_to_now(j)
 	return _fit_to_now(next_) if not next_.is_empty() else next_
+
+func _choose(j: Dictionary) -> void:
+	tale.kept.chosen = j.id
+	tale.kept.chose = tale.day + m.hour / 24.0      # dusk calls you home from anything you took up before it
 
 const LEFT := ["One log", "Two logs", "Three logs", "Four logs"]
 
@@ -342,7 +347,7 @@ func at(j: Dictionary) -> Vector2:
 func press(n: int) -> void:
 	for j in jobs():
 		if j.n == n and not j.done:
-			tale.kept.chosen = j.id
+			_choose(j)
 			m.swap("")
 			to_job(j)
 			return
@@ -350,7 +355,8 @@ func press(n: int) -> void:
 
 # ---- the pole ----
 
-const REACH := 34.0          # the tallest it ever stands
+const SIGHT := 330.0
+const REACH := 52.0          # the tallest it ever stands
 
 func _make_pole() -> void:
 	pole = Node3D.new()
@@ -365,7 +371,7 @@ func _make_pole() -> void:
 	c.rings = 6
 	stick.mesh = c
 	var bark := StandardMaterial3D.new()
-	bark.albedo_color = Color(0.62, 0.55, 0.43)
+	bark.albedo_color = Color(0.46, 0.38, 0.28)
 	bark.roughness = 1.0
 	stick.material_override = bark
 	pole.add_child(stick)
@@ -411,7 +417,7 @@ func _clear_of(p: Vector3) -> float:
 		var u := i / 12.0
 		var x := eye.x + d.x * u
 		var z := eye.z + d.y * u
-		var over: float = land.height(x, z) + clampf(far * u * 0.12, 0.0, 6.0)
+		var over: float = land.height(x, z) + clampf(far * u * 0.25, 0.0, 15.0)
 		need = maxf(need, eye.y + (over - eye.y) / u - p.y)
 	return clampf(need, 6.0, REACH)
 
@@ -430,19 +436,21 @@ func _process(dt: float) -> void:
 	pole.visible = foot != Vector3.INF
 	if not pole.visible:
 		return
-	var from := pole.position
-	pole.position = foot
-	var far: float = m.cam.global_position.distance_to(foot)
-	var want := maxf(_clear_of(foot), 6.0 + far * 0.03)
-	tall = want if from.distance_to(foot) > 30.0 else lerpf(tall, want, 1.0 - exp(-dt * 1.2))
-	var fat := maxf(0.045, far * 0.0011)
+	var eye: Vector3 = m.cam.global_position
+	var far := eye.distance_to(foot)
+	var want := maxf(_clear_of(foot), 6.0 + far * 0.05)
+	tall = want if stood.distance_to(foot) > 30.0 else lerpf(tall, want, 1.0 - exp(-dt * 1.2))
+	stood = foot
+	var k := minf(1.0, SIGHT / maxf(far, 1.0))      # beyond what the eye is given to see it stands nearer and as much smaller
+	pole.position = eye + (foot - eye) * k
+	pole.scale = Vector3.ONE * k
+	var fat := maxf(0.026, far * 0.0012)
 	stick.scale = Vector3(fat, tall, fat)
 	stick.position.y = tall * 0.5
-	var big := clampf(far * 0.032, 1.1, 14.0)
+	var big := clampf(far * 0.05, 1.1, 34.0)
 	rag.scale = Vector3.ONE * big
 	rag.position.y = tall - big * 0.36
-	var wind: Vector4 = ProjectSettings.get_setting("shader_globals/wind").value
-	rag.rotation.y = atan2(-wind.y, wind.x)
+	rag.rotation.y = atan2(eye.x - foot.x, eye.z - foot.z) + 0.35 * sin(m.played * 0.4)      # it always flies across your view
 
 func list() -> String:
 	var out := PackedStringArray()

@@ -47,7 +47,14 @@ func _play(_w: Node) -> void:
 			continue
 		heard[said] = heard.get(said, 0) + 1
 		_tell("he said %s: %s" % [said, hob.words])
-		await _do(said, hob.log_, hob.see)
+		var on: RigidBody3D = hob.log_ if is_instance_valid(hob.log_) else null
+		if on == null and said in ["loose", "three", "tie", "heavy", "great", "far", "few", "swims", "wet"]:      # he only points at it
+			for b: RigidBody3D in m.drift.loose:
+				if on == null or b.global_position.distance_to(hob.see) < on.global_position.distance_to(hob.see):
+					on = b
+		await _do(said, on, hob.see)
+		if hob.state != "":
+			await w.wait(3.0)
 
 ## Waits for him; calls him after a while. Gives what he said.
 func _listen() -> String:
@@ -80,7 +87,7 @@ func _do(said: String, on: RigidBody3D, see: Vector3) -> void:
 				await w.wait(6.0)
 			else:
 				await w.wait(8.0)
-		"map", "next", "wage", "bed", "go":
+		"map", "next", "wage", "bed", "go", "thatch":
 			await w.key(KEY_P)
 			await w.wait(2.0)
 			var j: Array = m.get_node("Guide").jobs().filter(func(q: Dictionary) -> bool: return q.mine)

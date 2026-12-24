@@ -142,10 +142,10 @@ func _play() -> void:
 	m.tale.tell("running", {jam = 0})
 	m.tale.tell("finished", {jam = 0})
 	m.hour = 11.0
-	for at: Array in [["near", Vector2(22, -104)], ["far", Vector2(60, 60)], ["further", Vector2(170, -110)]]:
+	for at: Array in [["near", Vector2(22, -104)], ["far", Vector2(60, 60)], ["further", Vector2(170, -110)], ["furthest", Vector2(190, 215)]]:
 		var foot: Vector2 = guide.at(guide.chosen())
+		guide.stood = Vector3.INF
 		_see(at[1], Vector3(foot.x, m.land.height(foot.x, foot.y) + 6.0, foot.y))
-		guide.pole.position = Vector3(9999, 0, 0)
 		await _shoot("play-pole-" + at[0], 1.2)
 	m.swap("map")
 	await _shoot("play-map", 14.0)
