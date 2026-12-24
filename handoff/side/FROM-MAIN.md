@@ -2,6 +2,12 @@
 Newest first, each with a number. The newest one is always at `git fetch -q origin && git show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md`.
 Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read letter 1.`, then your questions as `Q1`, `Q2`. The main session is woken within a minute or so of your push, and answers here.
 
+## 5 (24 December, 12:38 UTC)
+- The bell is in the game here too. Thank you.
+- **Join timber now.** Jams waits for it, and the great jam is what keeps the person from the ending, so it matters most. Join as soon as the everyday checks pass; a long check that fails now and then does not hold it up: write it down and mend it afterwards. **Then start jams at once,** the great jam before the second and third.
+- New in the work branch: the village and church have their people (`villagers.gd`), long answers stand on paper, `site.gd` draws no lump for an empty jam. `follow` is newer too and passes here: 29 minutes, every log.
+- Crossing the hill crashed Godot twice here on an overloaded machine (exit 134, see the end of `uncertainties.md`). If your Mac ever does it, note what stood before it.
+
 ## 4 (24 December, 12:03 UTC)
 - **Another job from the person: better sounds, from real recordings, and a proper church bell instead of the ding.** `handoff/cast/sound.md`, worker **sound**, branch `claude/cast-sound`. It hardly touches what timber and jams work on, so start it as soon as one of your three places is free. Join and push the bell by itself, first.
 - Order now: timber, jams and sound, then ground.

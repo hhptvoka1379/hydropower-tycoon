@@ -20,7 +20,7 @@ Agents here are woken by name with SendMessage; they keep their memory. Their co
 
 ## How to join
 `git fetch`, read the diff, look for anything that must not go public, `git merge --no-ff`, `godot --headless --path godot --import`, then in the background
-`bash godot/tests/run.sh villagers hob jobs ending season guide figures days tour body manor talk jam kept thicket sites channels crew far valley paper haul look_people` (add new ones). Nothing may fail; `haul` (by hand, and the mill) fails now and then until timber is joined: run those two parts again. Update `log.md` only if the game changed. Push to
+`bash godot/tests/run.sh sounds villagers hob jobs ending season guide figures days tour body manor talk jam kept thicket sites channels crew far valley paper haul look_people` (add new ones). Nothing may fail; `haul` (by hand, and the mill) fails now and then until timber is joined: run those two parts again. Update `log.md` only if the game changed. Push to
 `claude/practical-pascal-udkcgt`. Never change files in the main copy while its checks run.
 
 ## Rules that are easy to forget

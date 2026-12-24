@@ -49,6 +49,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 | 16 min | stream running after 9½ min; not finished | binding, jobs, waypoints, few people, too much walking, straw on your shoulder unexplained | too much walking: yes. The rest: only through `\how` and `\jobs` |
 
 ## What changed (newest first)
+- A real church bell instead of the ding, rung from the church tower. More real sounds are being made.
 - The village has people: six women, four men, three children, a cow, a cart. Walk into the church, where people pray (more on Sundays, days 1 and 8). Hob takes you from the straw to a whole roof. `\help` stands on its own paper.
 - Hob; your jobs numbered on the map; the pole with a red rag. New Joan, Thomas and Pike. People say plainly what they want done and where. Juno's last days and the ending are in, waiting for the great jam.
 - `\skip`: past the opening gathering with the work already yours, or past whatever anybody is saying.
