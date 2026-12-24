@@ -11,7 +11,7 @@ For the main session, after a break or a compaction. Read this first, then `deci
 
 ## The mailbox
 Letters go at the top of `handoff/side/FROM-MAIN.md`, numbered; the last is **12**. Push them to the work branch. It answers in `handoff/side/PROGRESS.md` on `claude/side-joined`; it had read 1 to 6 at 13:10. A letter gets answered in seconds to half an hour.
-To be woken: `bash handoff/side/watch.sh` in the background (ends at a letter, joined game work, or 75 minutes of silence; start it again each time). Besides that an hourly scheduled task looks in at minute 7.
+**No hourly task and no watch.** The person had both taken away on 24 December: every wake-up reads the whole conversation again and costs real money. Look at the other Mac's work only when the person writes.
 
 ## What the other Mac does, in this order (letter 9)
 | Job | Sheet in `handoff/cast/` | State at 19:15 |
@@ -28,7 +28,6 @@ To be woken: `bash handoff/side/watch.sh` in the background (ends at a letter, j
 ## After that
 1. The other characters: Perry, Edgar, Bram, Will, Dick, Ann, ferryman, foreman, village women, your own hands (a woman's), with proper walks, from `tools/people/README.md` and `COMMON.md`. After cloth is in and the person has seen the first three.
 2. Whatever the person says after playing.
-3. When everything is in, delete the hourly scheduled task.
 
 ## How to join
 Work in a worktree of your own (`git worktree add --detach <folder> origin/claude/practical-pascal-udkcgt`), never in the main copy, and push with `git push origin HEAD:refs/heads/claude/practical-pascal-udkcgt`. Add new `.uid` files.
