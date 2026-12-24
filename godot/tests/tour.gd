@@ -27,7 +27,13 @@ func key(k: Key, held := 0.0) -> void:
 		await wait(held if down and held > 0.0 else 0.06)
 
 ## `glance`: if the click empties your hands, look straight up before anything else can be under them.
+var clicks := 0
+var stirred := false         # what a stroke was aimed at moved, and stayed where it was
+
+## A click, and if it began a stroke, the whole of the stroke.
 func click(glance := false) -> void:
+	clicks += 1
+	var had: int = m.place.jam.logs.size()
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
@@ -38,6 +44,14 @@ func click(glance := false) -> void:
 			m.pitch = 1.2
 			m.cam.rotation.x = 1.2
 		await wait(0.06)
+	var thing: Node3D = m.target
+	var was := thing.position if thing else Vector3.ZERO
+	while m.stroke.on():
+		await get_tree().process_frame
+		stirred = stirred or (m.target_kind == "log" and m.target == thing and thing.position != was and m.place.jam.logs.size() == had)
+		if glance and m.place.jam.logs.size() < had:
+			m.pitch = 1.2
+			m.cam.rotation.x = 1.2
 
 func slide(d: Vector2) -> void:
 	var e := InputEventMouseMotion.new()
@@ -214,7 +228,7 @@ func by_hand() -> void:
 	check("prodding opens a leak", jam.leak > 0.005)
 	await wait(60.0)
 	check("the pool bleeds down with no flood (%.2f)" % jam.level, jam.level < -0.5 and jam.floods == 0)
-	var stirred := false
+	stirred = false
 	var clicked := false
 	for turn in 420:
 		if jam.open():
@@ -238,7 +252,6 @@ func by_hand() -> void:
 			for i in 12:
 				if m.target_kind != "log":
 					break
-				var was: Vector3 = m.target.position
 				var held: int = jam.logs.size()
 				await click(true)
 				if jam.logs.size() < held and not clicked:      # looking up as it came free: nothing there to touch
@@ -246,7 +259,6 @@ func by_hand() -> void:
 					check("your hands are empty once a log is free (%s)" % m.target_kind, m.target == null and m.target_kind == "")
 					await click()
 					break
-				stirred = stirred or (is_instance_valid(m.target) and m.target and m.target.position != was)
 				await wait(0.2)
 			await wait(1.0)
 		if light().size() >= 6:
@@ -267,6 +279,7 @@ func haul_and_bundle() -> void:
 	var w: Node = load("res://tests/worker.gd").new()
 	w.job = func(_w: Node) -> void: pass
 	m.add_child(w)
+	m.hour = 12.0                     # with a stroke every two seconds the rest ran into the night, and the horse is hired by the day
 	var got := light()
 	await w.drag(got[0], Vector2(m.place.pile_at.x - 1.8, m.place.pile_at.z - 2.4))
 	await wait(2.5)

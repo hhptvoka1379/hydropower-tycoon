@@ -23,6 +23,19 @@ const DIG := [[0.0, Vector3(0.36, -0.32, -0.52), Vector3(-0.8, 0.06, -0.6), Vect
 # The lever: how far through, where your arms have got to, and how they are turned. In under, then your weight on it.
 const PRY := [[0.0, Vector3.ZERO, Vector3.ZERO], [0.3, Vector3(-0.02, -0.02, -0.17), Vector3(-7, 0, 0)],
 	[0.62, Vector3(0.0, -0.13, -0.1), Vector3(13, 0, 0)], [0.74, Vector3(0.0, -0.14, -0.1), Vector3(14, 0, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]]
+# One stroke with your weight in it, for each tool: how far through, where your arms have got to, how they are turned.
+# Drawn back, set, thrown in (it bites at 0.46, as in stroke.gd), leaned on, and back.
+const BLOW := {
+	"lever": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.2, Vector3(0.03, 0.1, 0.2), Vector3(9, -6, 0)], [0.32, Vector3(0.0, 0.03, 0.12), Vector3(-3, -3, 0)], [0.41, Vector3(-0.01, -0.03, -0.24), Vector3(-9, 0, 0)],
+		[0.47, Vector3(0.0, -0.17, -0.2), Vector3(17, 0, 0)], [0.62, Vector3(0.0, -0.2, -0.17), Vector3(20, 0, 2)], [0.8, Vector3(0.01, -0.09, -0.03), Vector3(6, 0, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+	"rod": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.05, 0.07, 0.3), Vector3(5, -4, 0)], [0.34, Vector3(0.04, 0.05, 0.34), Vector3(2, -3, 0)], [0.46, Vector3(-0.02, -0.07, -0.42), Vector3(-4, 1, 0)],
+		[0.6, Vector3(-0.02, -0.1, -0.46), Vector3(-2, 3, 0)], [0.68, Vector3(0.0, -0.08, -0.4), Vector3(-3, -3, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+	"billhook": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.06, 0.04, 0.08), Vector3(20, -10, -8)], [0.34, Vector3(0.07, 0.05, 0.1), Vector3(24, -12, -10)], [0.46, Vector3(-0.1, 0.06, -0.24), Vector3(-19, 12, 14)],
+		[0.56, Vector3(-0.13, 0.04, -0.22), Vector3(-23, 16, 18)], [0.75, Vector3(-0.04, -0.02, -0.04), Vector3(-10, 5, 6)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+	"rope": [[0.0, Vector3.ZERO, Vector3.ZERO], [0.22, Vector3(0.1, 0.12, 0.16), Vector3(16, -24, 0)], [0.34, Vector3(0.12, 0.13, 0.18), Vector3(18, -28, 0)], [0.46, Vector3(-0.1, 0.02, -0.28), Vector3(-8, 12, 0)],
+		[0.58, Vector3(-0.05, -0.03, -0.24), Vector3(-11, 4, 6)], [0.76, Vector3(0.04, -0.03, 0.12), Vector3(8, -6, 0)], [1.0, Vector3.ZERO, Vector3.ZERO]],
+}
+const ABOUT := {"lever": Vector3(0.13, -0.09, -0.82), "rod": Vector3(0.1, -0.1, -0.8), "billhook": Vector3(0.45, -0.45, 0.05), "rope": Vector3(0.3, -0.45, 0.0)}      # what they turn about
 const PACE := {"spade": 1.05, "lever": 1.5}      # strokes in a second; the rest are quicker
 
 # The right hand, palm down, fingers away from you, wrist crease at nought. The left is its mirror.
@@ -60,6 +73,7 @@ var elbows := {"l": ELBOW, "r": ELBOW}
 var tools := {}
 var tool := 0
 var swing := 0.0
+var stroke := -1.0          # how far through a stroke, from stroke.gd; below nought there is none
 var bob := 0.0
 var drop := 1.0
 var hidden_tool := false
@@ -627,7 +641,9 @@ func step(dt: float, walk: float) -> void:
 	rotation = Vector3.ZERO
 	if strain:
 		position += Vector3(sin(bob * 2.3) * 0.003, -0.012 + sin(Time.get_ticks_msec() * 0.031) * 0.0022, 0)
-	if not hidden_tool:
+	if not hidden_tool and stroke >= 0.0 and BLOW.has(current()):
+		_throw(stroke)
+	elif not hidden_tool:
 		match current():
 			"billhook": rotation.x = -push * 0.75
 			"lever": _pry(1.0 - swing)
@@ -640,6 +656,13 @@ static func _moment(line: Array, u: float) -> Array:
 	while i < line.size() - 2 and u > line[i + 1][0]:
 		i += 1
 	return [line[i], line[i + 1], smoothstep(line[i][0], line[i + 1][0], u)]
+
+## Arms and tool as one through a stroke.
+func _throw(u: float) -> void:
+	var q := _moment(BLOW[current()], u)
+	var turn := Basis.from_euler((q[0][2] as Vector3).lerp(q[1][2], q[2]) * PI / 180.0)
+	var about: Vector3 = ABOUT[current()]
+	transform = Transform3D(turn, about - turn * about + (q[0][1] as Vector3).lerp(q[1][1], q[2]) + position)
 
 ## Your arms and the lever moving as one, about the forward hand.
 func _pry(u: float) -> void:

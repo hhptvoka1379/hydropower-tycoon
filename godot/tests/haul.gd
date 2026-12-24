@@ -1,9 +1,10 @@
 extends SceneTree
 ## Checks loose timber: the rules by themselves, then with real bodies and real keys, then two whole jams.
-## Run: godot --headless --path godot --fixed-fps 60 -s res://tests/haul.gd -- --bare        (add "only <part>" for one, "seed <n>" for other timing)
+## Run: godot --headless --path godot --fixed-fps 60 -s res://tests/haul.gd -- --bare        (add "only <part>" for one, or several with commas, "seed <n>" for other timing)
 
 const Haul := preload("res://logic/haul.gd")
 const Worker := preload("res://tests/worker.gd")
+const Tale := preload("res://logic/tale.gd")
 var bad := 0
 
 func check(what: String, ok: bool) -> void:
@@ -52,12 +53,13 @@ func _init() -> void:
 func _run() -> void:
 	var a := OS.get_cmdline_user_args()
 	seed(int(a[a.find("seed") + 1]) if "seed" in a else 7)
-	var only := a[a.find("only") + 1] if "only" in a else ""
-	if only in ["", "rules"]:
+	var only := a[a.find("only") + 1].split(",") if "only" in a else PackedStringArray()
+	if only.is_empty() or "rules" in only:
 		_rules()
 	for part: String in ["small", "bunch", "leave", "second", "people", "mill", "beside", "upper", "last1", "last2", "last3", "last4", "hand", "horse"]:
-		if only in ["", part]:
+		if only.is_empty() or part in only:
 			print("-- ", part)
+			Tale.now = null       # every part starts on the first morning: by the last it was hay time, the horse dear and the lads mowing
 			var g: Node3D = load(ProjectSettings.get_setting("application/run/main_scene")).instantiate()
 			root.add_child(g)
 			var w := Worker.new()
@@ -362,7 +364,7 @@ func _all(w: Node, hire: bool) -> void:
 	await w.wait(4.0)
 	check("and the wheel turns", m.turning > 0.5)
 	var mins: float = m.when.get("finished", INF) / 60.0
-	print("pace: %.1f minutes at a person's speed: " % mins, w.note)
+	print("pace: %.1f minutes at a person's speed, %d clicks: " % [mins, w.clicks], w.note)
 	if hire:
 		check("which takes ten to fifteen minutes", mins > 10.0 and mins < 15.0)
 	else:
