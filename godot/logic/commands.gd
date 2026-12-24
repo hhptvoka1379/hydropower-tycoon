@@ -16,6 +16,7 @@ const ALL := [
 	{name = "fast", plain = "run like a hare; again to stop"},
 	{name = "clear", plain = "the jam you are at is done"},
 	{name = "where", plain = "where you are"},
+	{name = "credits", plain = "who recorded what you hear"},
 ]
 
 static func names() -> Array:
@@ -117,6 +118,17 @@ static func help(but := []) -> String:
 			continue
 		out.append("\\%s%s   %s" % [c.name, " " + c.after if c.has("after") else "", c.plain])
 	return "\n".join(out) + "\nTab finishes a word. Up brings back the last. Escape leaves."
+
+## Those whose recordings may be used if they are named. audio/CREDITS.md has every sound, its page and its licence.
+const CREDITS := """Sounds under CC BY 3.0, cut and changed for this game (creativecommons.org/licenses/by/3.0):
+Super Foley Pack, by dklon
+Green Lane, Malton, robin song, by david m
+Stream Sounds, by kurt
+Water splashes, by Michel Baradari
+Water Step Splashes (Yo Frankie!), by the Blender Foundation
+Footsteps on different surfaces, by EminYILDIRIM and swuing
+Knife sharpening slice 2, by the Berklee College of Music
+The others gave theirs freely. All are listed in audio/CREDITS.md."""
 
 # ---- how things are done ----
 

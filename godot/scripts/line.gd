@@ -232,6 +232,7 @@ func run(said: String) -> String:
 	var guide: Node3D = m.get_node("Guide")
 	match c.name:
 		"help": return Commands.help(["hob"] if not m.has_node("Hob") else [])
+		"credits": return Commands.CREDITS
 		"go": return guide.go(rest)
 		"jobs": return guide.list()
 		"next": return guide.next()

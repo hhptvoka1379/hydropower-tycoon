@@ -92,6 +92,7 @@ func _typing() -> void:
 	check("Tab finishes it", line.text == "\\help")
 	press(KEY_ENTER, 13)
 	check("help lists every one", Commands.names().all(func(n: String) -> bool: return n == "hob" or ("\\" + n) in line.reply.text))
+	check("credits names all who must be named", _named(said("\\credits")))
 	type("\\h")
 	press(KEY_TAB, 9)
 	press(KEY_TAB, 9)
@@ -112,6 +113,23 @@ func _typing() -> void:
 	press(KEY_ESCAPE)
 	await wait(0.2)
 	check("and you have not moved", m.pos.distance_to(from) < 0.1)
+
+## Every title in audio/CREDITS.md that stands under a licence asking for the name. A file made of two has both in one line.
+func _named(text: String) -> bool:
+	var n := 0
+	for l in FileAccess.get_file_as_string("res://audio/CREDITS.md").split("\n"):
+		var c := l.split("|")
+		if c.size() < 6 or not "CC BY" in c[5]:
+			continue
+		var who := c[3].split(" + ")
+		var under := c[5].split(" + ")
+		for i in who.size():
+			if "CC BY" in under[mini(i, under.size() - 1)]:
+				n += 1
+				if not who[i].strip_edges().get_slice(" (", 0).trim_prefix("The ") in text:
+					print("not named: ", who[i])
+					return false
+	return n > 10
 
 func _dry() -> bool:
 	return m.land.water_depth(m.pos.x, m.pos.z) < 0.02 and absf(m.pos.y - m.land.height(m.pos.x, m.pos.z)) < 0.45
