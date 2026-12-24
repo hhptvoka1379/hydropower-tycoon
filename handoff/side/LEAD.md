@@ -17,6 +17,7 @@ Each starts from its branch if it has one, works in a worktree of its own and pu
 | **timber** | `handoff/swarm/timber.md`; also `place.gd` and `site.gd` as in its patch | `claude/cast-timber` | nearly done: ten runs of the "by hand" check, the report `handoff/reports/swarm-timber.md` |
 | **story** | `handoff/cast/talk2.md`: Juno, the ending, lines for villagers and church | `claude/cast-talk2` | "you are a woman" and plain jobs are done; Juno and the ending are begun |
 | **jams** | `handoff/cast/jams.md`: the second, the third and the great jam | `claude/cast-jams`, new | not begun. It starts once timber is joined, because both work on `site.gd` |
+| **ground** | `handoff/cast/ground.md`: the ground up close | `claude/cast-ground`, new | not begun. It starts once timber and jams are joined |
 | **eyes** | the game seen on a real graphics card, see below | `claude/cast-eyes`, new | **skip for now**, see letter 2 |
 
 Give each worker this, filled in:

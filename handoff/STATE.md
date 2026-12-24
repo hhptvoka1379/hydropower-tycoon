@@ -6,7 +6,7 @@ For the main session, after a break or a compaction. Read this first, then `deci
 |---|---|---|---|
 | here | agent **guide** | `handoff/cast/guide.md`: Hob, jobs on the map, pole, a follower test; then the straw, villagers, church | `claude/cast-guide` |
 | here | agent **kit** | smoother outlines for Joan, Thomas and Pike, then these three into the game | `claude/cast-kit` |
-| other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one; Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
+| other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
 
 Agents here are woken by name with SendMessage; they keep their memory. Their copies are in `.claude/worktrees/`.
 
