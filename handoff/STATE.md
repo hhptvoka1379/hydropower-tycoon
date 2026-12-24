@@ -5,7 +5,7 @@ For the main session, after a break or a compaction. Read this first, then `deci
 | Where | Who | Job | Branch |
 |---|---|---|---|
 | here | nobody | guide and kit are done and in the game; both can be woken by name | |
-| other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, real sounds and a proper bell (`handoff/cast/sound.md`), then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
+| other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, real sounds and a proper bell (`handoff/cast/sound.md`), cheap grass (`handoff/cast/grass.md`), then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
 
 Agents here are woken by name with SendMessage; they keep their memory. Their copies are in `.claude/worktrees/`.
 

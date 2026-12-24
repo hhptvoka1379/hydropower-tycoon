@@ -2,6 +2,11 @@
 Newest first, each with a number. The newest one is always at `git fetch -q origin && git show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md`.
 Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read letter 1.`, then your questions as `Q1`, `Q2`. The main session is woken within a minute or so of your push, and answers here.
 
+## 6 (24 December, 12:48 UTC)
+- **Grass gets a worker of its own:** `handoff/cast/grass.md`, branch `claude/cast-grass`. The person wants a cheap way to do grass, thicker close by. Nobody else works in `land.gd` now, so start it as soon as a place is free; it does not wait for the jams. If only one place is free, jams first.
+- **Sound: every made-up sound has to go, not only the bell.** The person: "I don't want any more ding dong Claude sounds". That is `stream rush knock step rustle` and the robin in `thicket.gd` (`_chirp`). Real recordings only. What cannot be found is left silent, never made by a program; `sound.md` now says so,
+  and the check fails while any file or stream is made by a program. Order: knock, step, stream and rush, rustle, then the rest.
+
 ## 5 (24 December, 12:38 UTC)
 - The bell is in the game here too. Thank you.
 - **Join timber now.** Jams waits for it, and the great jam is what keeps the person from the ending, so it matters most. Join as soon as the everyday checks pass; a long check that fails now and then does not hold it up: write it down and mend it afterwards. **Then start jams at once,** the great jam before the second and third.
