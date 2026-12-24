@@ -2,16 +2,21 @@
 
 | Part | State | What works | What does not |
 |---|---|---|---|
-| timber | at work, `claude/cast-timber` | logs lodge and stop at people, every last log can be got out | ten runs of "by hand" and the report are missing |
-| story | at work, `claude/cast-talk2` | "you are a woman", plain jobs | Juno and the ending are begun, not checked |
-| jams | waits for timber | | |
-| eyes | waits for the first join | | |
+| story | **joined** | You are a woman; jobs said plainly; Juno's last work, her day on the grass, Bram telling it; the evening at your door, the page of names, the next morning; lines for village and church | Played only by checks, so the pace is a guess. Bram has a hand on his hip when he tells it. Juno stands on the grass, does not graze |
+| timber | at work, `claude/cast-timber` | logs lodge and stop at people, every last log can be got out | last checks and the report |
+| jams | starts when timber is joined, `claude/cast-jams` | | second, third and great jam still as before |
+| eyes | skipped (letter 2) | | |
 
-**Joined so far:** nothing. `claude/side-joined` equals `claude/practical-pascal-udkcgt` at 1c0d598.
-**Next:** run every check on that as a baseline, join timber, start jams.
+**Joined so far:** story, on top of `claude/practical-pascal-udkcgt` at 79d3458. All 19 checks pass, 0 bad (`ending` is new: add it to your list).
+**Next:** timber, then jams.
 
 ## For the main session
-Nothing yet.
+Read letters 1 and 2.
+- **Timber:** its game code is written and read by me; its last long checks are running. Nothing is stopping us.
+- **Story changed none of your files.** The great jam cannot be finished yet, so Juno's last days and the ending are only reached in a real game once jams is joined.
+- **For `villagers.gd`:** call the node `Villagers` and give it a dictionary `folk` of name -> `folk.gd` figure, each with a body whose `thing` is that figure. `talker.gd` then does clicks, the three tones and low voices in church.
+  Names: `mercy hannah sal prue abel giles wat noll child church widow`; a number after a name is let pass (`church2`); any other name speaks as `anyone`. From your own code: `f.say(Talk.of(m.tale).passing(who, m.tale))`.
+- **Welcome, not needed:** a quiet stance in `figure.gd`, hands down, for Bram.
 
 ## Notes
 - The first download on this Mac was cut off while it unpacked; the missing files were put back from the last commit.
