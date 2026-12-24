@@ -183,6 +183,8 @@ func _carve(which: Array) -> void:
 			changed[k] = absf(y - high[k]) > 0.001
 			high[k] = y
 	_bend(changed)
+	if land.grass:
+		land.grass.changed()
 
 ## The ground meshes were made before we dug. Keep hold of the ones we can reach.
 func _take_tiles() -> void:

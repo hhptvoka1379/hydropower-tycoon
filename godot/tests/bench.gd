@@ -5,11 +5,14 @@ extends SceneTree
 ## --slow lists the ten slowest frames and where they fell; --size 1920x1200 draws at another size;
 ## --things does what a player does one at a time (sheet, map, pouch, shout, picture...) and prints the worst frame of each.
 ## --off shade,water,plants,smooth leaves those out, to see what each costs (for the mist, compare --hour 6 with --hour 12); --scale 1 forces the drawing scale.
+## --off grass leaves out only the grass; --day 7 fixes the day (1 raw spring, 7 hay time).
+## --meadow runs (7 m/s at 60 a second) through tall hay and corn instead, the dearest place for grass.
 ## --wait 5 stands still that many seconds first, so what is left over from starting up is not counted.
 ## The route is stepped by frame, not by the clock, so every run draws the same pictures.
 
 const ROUTE := [Vector2(9.6, 8.5), Vector2(10.5, -4), Vector2(9.0, -20), Vector2(14, -6), Vector2(20, 11), Vector2(9.5, 14),
 	Vector2(6.0, 9.0), Vector2(0.8, 4.2), Vector2(0.5, 14), Vector2(4.4, 21), Vector2(11, 30), Vector2(26, 4), Vector2(24, -12)]
+const MEADOW := [Vector2(-20, 100), Vector2(-50, 112), Vector2(-80, 100), Vector2(-150, 75), Vector2(-110, 60), Vector2(-60, 92), Vector2(-14, 120), Vector2(-30, 160)]      # tall hay, corn, a wet bank
 const LOOK := [Vector2(0, -3), Vector2(0, -24), Vector2(4, -40), Vector2(18, 13), Vector2(47, -33), Vector2(0, -3),
 	Vector2(0, -2), Vector2(0, -2), Vector2(-9, 35), Vector2(-9, 35), Vector2(0, 0), Vector2(30, -15), Vector2(0, 0)]
 
@@ -31,6 +34,8 @@ func _go() -> void:
 	var m: Node3D = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	m.mode = ""
+	if "--day" in a:
+		m.tale.day = int(_arg("--day", 1))
 	m.set_physics_process(false)
 	_leave_out(m, (a[a.find("--off") + 1] if "--off" in a else "").split(",", false))
 	if "--scale" in a:
@@ -57,21 +62,28 @@ func _go() -> void:
 	var fixed := _arg("--hour", -1.0)
 	var ms := PackedFloat32Array()
 	var gpu := PackedFloat32Array()
+	var sower: Node = m.land.get("grass") if m.land.get("grass") else m.land      # whose _process tends the grass
+	sower.set_process(false)
+	var tended := PackedFloat32Array()
 	var tris := 0.0
 	var calls := 0.0
 	var most_tris := 0.0
 	var most_calls := 0.0
 	var last := Time.get_ticks_usec()
 	for f in frames:
-		var s := float(f) / frames * (ROUTE.size() - 1)
+		var route: Array = MEADOW if "--meadow" in a else ROUTE
+		var s := float(f) / frames * (route.size() - 1)
 		var i := int(s)
 		var t := s - i
-		var p: Vector2 = ROUTE[i].lerp(ROUTE[i + 1], t)
-		var l: Vector2 = LOOK[i].lerp(LOOK[i + 1], smoothstep(0.0, 1.0, t))
+		var p: Vector2 = route[i].lerp(route[i + 1], t)
+		var l: Vector2 = p + (route[i + 1] - route[i]).lerp(route[mini(i + 2, route.size() - 1)] - route[mini(i + 1, route.size() - 2)], t) if "--meadow" in a else LOOK[i].lerp(LOOK[i + 1], smoothstep(0.0, 1.0, t))
 		m.pos = Vector3(p.x, m.land.height(p.x, p.y), p.y)
 		m.yaw = atan2(p.x - l.x, p.y - l.y)
 		m.pitch = -0.08
 		m.hour = fixed if fixed >= 0.0 else 5.0 + 15.0 * f / frames
+		var t2 := Time.get_ticks_usec()
+		sower._process(1.0 / 60.0)
+		tended.append((Time.get_ticks_usec() - t2) / 1000.0)
 		await process_frame
 		var now := Time.get_ticks_usec()
 		ms.append((now - last) / 1000.0)
@@ -96,6 +108,7 @@ func _go() -> void:
 	print("%s, %s, %d by %d, scale %.2f" % [RenderingServer.get_current_rendering_method(), RenderingServer.get_video_adapter_name(), size.x, size.y, root.scaling_3d_scale])
 	print("average %.2f ms (%.0f a second), middle %.2f ms, slowest 1%% %.2f ms, worst %.1f ms" % [sum.call(ms) / frames, frames * 1000.0 / sum.call(ms), order[frames / 2], tail.reduce(func(a: float, b: float) -> float: return a + b) / tail.size(), order[-1]])
 	print("graphics card average %.2f ms, middle %.2f ms, slowest 1%% from %.2f ms" % [sum.call(gpu) / frames, g[frames / 2], g[int(frames * 0.99)]])
+	print("tending the grass, on the processor: average %.3f ms, worst %.2f ms" % [sum.call(tended) / frames, Array(tended).max()])
 	print("triangles %d thousand (most %d), draw calls %d (most %d)" % [tris / frames / 1000.0, most_tris / 1000.0, calls / frames, most_calls])
 	if "--slow" in OS.get_cmdline_user_args():
 		var ix := range(frames)
@@ -114,6 +127,11 @@ func _leave_out(m: Node3D, what: PackedStringArray) -> void:
 			"plants":
 				for n in m.land.find_children("*", "MultiMeshInstance3D", true, false):
 					n.visible = false
+			"grass":
+				if m.land.get("grass"):
+					m.land.grass.visible = false
+				else:
+					m.land.tufts = []
 			"smooth": root.msaa_3d = Viewport.MSAA_DISABLED
 
 ## One at a time, the things that show something for the first time, and what the worst frame of each cost.

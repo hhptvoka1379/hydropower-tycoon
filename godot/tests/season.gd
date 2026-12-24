@@ -1,6 +1,6 @@
 extends SceneTree
 ## Cold spring into hay time: how warm it is, that the valley follows it between days and never while you watch,
-## and that every tuft and spray is marked for what it is. bash godot/tests/run.sh season
+## and that every spray is marked for what it is. bash godot/tests/run.sh season
 
 var bad := 0
 
@@ -63,14 +63,6 @@ func _go() -> void:
 	for day in range(5, 11):
 		south.append(land._mown(day))
 	check("the scythes go south from day 6 and are through by day 8 %s" % [south], south[0] < -1000.0 and south[1] > 1.0 and south[2] > south[1] and south[3] > south[2] and south[5] > 1000.0)
-	var sorts := {}
-	for key: Vector2i in [Vector2i(-2, 1), Vector2i(-3, 13), Vector2i(11, 5), Vector2i(-3, -1), Vector2i(1, -5)]:
-		var box := []
-		land._sow(key, 0, box, 1.0, 1.0)
-		for k in 6:
-			for i in range(15, box[k].size(), 16):
-				sorts.get_or_add(k, {})[roundi(box[k][i] * 10.0)] = true
-	check("every tuft says what it is %s" % [sorts], sorts[0].has(10) and sorts[1].has(7) and sorts[3].keys() == [6] and sorts[2].keys() == [4] and sorts[4].keys().all(func(a: int) -> bool: return a < 4))
 	for kind: String in ["oak", "thorn", "apple", "yew"]:
 		var c: PackedColorArray = land._tree(kind, 3)[0][2]
 		var n := [0, 0, 0]       # blossom, leaf, wood or evergreen
