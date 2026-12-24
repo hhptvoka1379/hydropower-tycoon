@@ -13,9 +13,9 @@ void vertex() {
 	o.y += sin(TIME * 0.6 + at.z) * 0.15;      // the whole swarm rises and sinks
 	vec4 v = VIEW_MATRIX * vec4(at + o, 1.0);
 	float far = -v.z;
-	v.xy += VERTEX.xy * step(far, 16.0) * (0.6 + c.w * 0.6);
+	v.xy += VERTEX.xy * step(far, 18.0) * (0.6 + c.w * 0.6) * (0.7 + far * 0.13);      // never so small that it is lost
 	POSITION = PROJECTION_MATRIX * v;
 }
 void fragment() {
-	ALBEDO = mix(vec3(0.09, 0.075, 0.06), sun_light.rgb * 0.8, 0.35);
+	ALBEDO = mix(vec3(0.09, 0.075, 0.06), sun_light.rgb, 0.55 * sun_light.a);
 }

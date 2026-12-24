@@ -262,7 +262,7 @@ func _light() -> void:
 
 const SHOWN := 9             # how many can be seen breathing at once
 const SWARMS := 3
-const EACH := 34             # midges
+const EACH := 60             # midges
 
 func _specks(shader: String, count: int, size: float) -> MultiMeshInstance3D:
 	var quad := QuadMesh.new()
@@ -288,7 +288,7 @@ func _breath() -> void:
 		breath.multimesh.set_instance_custom_data(i, Color(fmod(i * 0.618, 1.0), 0, 0, 0))
 
 func _midges() -> void:
-	midges = _specks("midges", SWARMS * EACH, 0.011)
+	midges = _specks("midges", SWARMS * EACH, 0.015)
 	midges.custom_aabb = AABB(Vector3(-400, -20, -700), Vector3(800, 120, 1200))
 	var r := RandomNumberGenerator.new()
 	for i in SWARMS * EACH:
@@ -313,8 +313,9 @@ func _small(eye: Vector3, dt: float) -> void:
 		for i in folk.size():
 			var f: Node3D = folk[i]
 			if is_instance_valid(f):
-				var nose := Vector3(0, 1.62, -1.72) if f.is_horse else Vector3(0, 1.545, -0.14)
-				var b := f.global_basis.orthonormalized()
+				var head := Basis(Vector3.UP, 0.0 if f.is_horse else f.look)      # they turn it to you
+				var nose := Vector3(0, 1.62, -1.72) if f.is_horse else head * Vector3(0, 0, -0.14) + Vector3(0, 1.53, 0)
+				var b := f.global_basis.orthonormalized() * head
 				breath.multimesh.set_instance_transform(i, Transform3D(b.scaled(Vector3.ONE * (1.7 if f.is_horse else 1.0)), f.global_transform * nose))
 
 ## They keep to their own places along the bank, so the swarm you walk away from is still there when you come back.
