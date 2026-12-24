@@ -244,7 +244,7 @@ func _picture() -> void:
 	var im := get_viewport().get_texture().get_image()
 	var to := dir.path_join("yours-%02d.jpg" % pictures)
 	saving.append(WorkerThreadPool.add_task(func() -> void: im.save_jpg(to, 0.9)))      # packing it takes 80 ms
-	sound.knock.play()
+	sounds.hand("paper")
 
 func _exit_tree() -> void:
 	for t in saving:
@@ -302,7 +302,7 @@ func swap(what: String) -> void:
 	_stow()
 	mode = "" if mode == what else what
 	if mode in ["pockets", "map", "sheet"] or mode == "":
-		sound.rustle.play()
+		sounds.hand("paper" if mode in ["map", "sheet"] else "cloth")
 	wheel.show_wheel(mode == "wheel")
 	pockets.open = mode == "pockets"
 
@@ -408,12 +408,10 @@ func _loose(body: RigidBody3D) -> void:
 		return
 	elif heavy and t == "lever":
 		hands.use()
-		sound.knock.pitch_scale = 0.7
-		sound.knock.play()
+		sounds.at("creak", hit_at)
 		drift.shove(body, _across(body) * Haul.pry(drift.kg(body), drift.afloat(body)), 0.8)
 	elif heavy:                # it rocks and settles back
-		sound.knock.pitch_scale = 0.5
-		sound.knock.play()
+		sounds.at("creak", hit_at, 0.8)
 		drift.wake(body)
 		body.apply_central_impulse(Vector3(0, 0.5, 0) * body.mass)
 	else:
@@ -473,7 +471,7 @@ func _bind(body: RigidBody3D) -> void:
 	if got.size() < Haul.FEW:
 		get_node("Bunch").explain(body)
 		return
-	sound.rustle.play()
+	sounds.at("rope", body.global_position)
 	_drop_sight()
 	drift.bind(got.map(func(k: int) -> RigidBody3D: return may[k]))
 	_stow()
@@ -487,8 +485,7 @@ func bring_in(body: RigidBody3D, by: String) -> void:
 		_let_go()
 	if target == body:
 		_drop_sight()
-	sound.knock.pitch_scale = 0.8
-	sound.knock.play()
+	sounds.at("timber", body.global_position)
 	place.lay_up(body)
 
 ## What the loose timber is doing: brought to the pile, slipping its twine, stopping the mill, or gone.
@@ -544,7 +541,7 @@ func _pike() -> void:
 		_drop_sight()
 		place.satchel.visible = false
 		place.satchel.position.y = -50.0
-		sound.rustle.play()
+		sounds.hand("cloth")
 		place.pike.say("Sixpence, and she’s yours. That’ll carry more than your pouch.")
 	else:
 		place.pike.say("Sixpence for the satchel. Come back when you have it.")
@@ -604,8 +601,7 @@ func _groan(id: String) -> void:
 	var harm := _harm(c.take(id))
 	if harm < 0.12:
 		return
-	sound.knock.pitch_scale = 0.38
-	sound.knock.play()
+	sounds.at("groan", Vector3(site.at.x, site.shown, site.at.y))
 	for s: CPUParticles3D in site.spill:
 		s.initial_velocity_max = 1.2 + minf(harm, 0.6) * 7.0
 	get_tree().create_timer(1.6).timeout.connect(func() -> void:
@@ -624,7 +620,7 @@ func _follow(out: Dictionary) -> void:
 	site.surge = maxf(site.surge, clampf(_harm(out) * 2.2, 0.0, 1.0))
 	if out.fell.size() > 1:
 		for i in mini(out.fell.size(), 4):
-			get_tree().create_timer(0.15 + i * 0.13).timeout.connect(func() -> void: sound.knock.play())
+			get_tree().create_timer(0.15 + i * 0.13).timeout.connect(func() -> void: sounds.at("timber", Vector3(site.at.x, site.shown, site.at.y)))
 	if out.drop > 0.2 or not out.swept.is_empty():
 		var s: CPUParticles3D = site.spray(Vector3(site.at.x, site.shown - 0.3, site.at.y + 1.4), 150, 2.4)
 		get_tree().create_timer(3.5).timeout.connect(func() -> void: s.emitting = false)

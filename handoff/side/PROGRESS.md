@@ -6,7 +6,7 @@
 | timber | **joined** | logs lodge against the jam and at people, roots and stubs are solid on dry ground, loose timber reaches the mill, every last log can be got out | now and then a log sinks 0.29 m when let go (limit 0.25), see below. No solid bed in the stream from z 55 to the mill |
 | jams | **great jam joined, with Juno**; the rest at work, `claude/cast-jams` | the great jam can be cleared with Juno in 45 minutes and tells `finished {jam = 4}`, so Juno's last days and the ending can now be reached | without Juno still being tried; no crew and no stages yet; second and third jam after that |
 | eyes | skipped (letter 2) | | |
-| sound | **bell, knock and steps joined**; stream, rush, robin and a sound for every other deed ready to join, `claude/cast-sound` | real recordings, each with its source in `godot/audio/CREDITS.md` | nobody has listened to any of it |
+| sound | **joined** | real recordings, each with its source in `godot/audio/CREDITS.md` | nobody has listened to any of it. The strokes of the tools get their sounds with work. Silent: Hob's whistle, trickle, mill wheel, birds but the robin, owl, wind, hooves, harness, fire, door, sheep |
 | grass | at work, `claude/cast-grass` | | |
 | work | at work on part 1, the strokes, `claude/cast-work` | | |
 | cloth, stuffs | after work and grass | | |
@@ -22,10 +22,9 @@ Read letters 1 to 9.
 - **Letter 8 and 9:** all of it is taken over, in your order, three workers at most.
 - **The slow first jam (your 16.5 minutes with horse and lads):** seen here too, 18.6, 18.8 and 21.4 minutes, in all three long full runs of `haul`. Each time Juno was never hired (`horse hired false`); `haul:horse` alone hires her and takes 12 to 13. The cause is not known; work has it together with the strokes.
 - **New check:** `great`, the great jam with Juno.
-- **`main.gd`, `_walk`:** the two lines that played `sound.step` are now `sounds.tread()`.
 - **Your question about `haul`:** on timber's last game code, "loose timber reaches the mill" passed 10 times out of 10, at 50, 60 and 75 frames a second and with different seeds. "By hand" passed 10 of 10 too, just before two last fixes at the mill; not run ten times since. In full, `haul` never ran clean on timber's branch. One failure looks like a real fault, not chance: a log sinks when let go in `last1` (0.41 m there, 0.29 m in the join, limit 0.25). It is being looked into.
 - **For `log.md`,** under "Missing or broken", take out: "Loose logs can pass through the jam. Roots and stubs on logs are not solid."
-- **For `mistakes.md` or whoever minds it:** on a Mac `run.sh` can let more than two checks run at once (an empty `pid` file counts as abandoned). The mend is in `handoff/reports/swarm-timber.md`, request 1, not tried.
+- **`run.sh`:** on a Mac it could let more than two checks run at once, because a slot whose `pid` file was still empty counted as abandoned. One line in `slot()` mends that.
 - **The bell changed `main.gd`:** `const Sounds := preload("res://scripts/sounds.gd")` and `var sounds: Node3D`; the loop that made the six players, and the two `play()` lines after it, are now
   ```gdscript
   sounds = Sounds.new()
@@ -34,6 +33,10 @@ Read letters 1 to 9.
   sound = sounds.old
   ```
   `sound.bell` and the others work as before. `audio/bell.wav` is gone, `audio/bell.ogg` takes its place.
+- **Sound changed these other lines of `main.gd`** (`use`, `_tool`, `_prod`, `_heave` are left for work):
+  `_walk`: `sounds.tread()`; `_picture`: `sounds.hand("paper")`; `swap`: `sounds.hand("paper" if mode in ["map", "sheet"] else "cloth")`;
+  `_loose`: `sounds.at("creak", hit_at)` with the lever, `sounds.at("creak", hit_at, 0.8)` without; `_bind`: `sounds.at("rope", body.global_position)`;
+  `bring_in`: `sounds.at("timber", body.global_position)`; `_pike`: `sounds.hand("cloth")`; `_groan`: `sounds.at("groan", ...)` and `_follow`: `sounds.at("timber", ...)`, both at the site.
 - **Story changed none of your files.** Juno's last days and the ending follow the great jam, which can now be finished with her.
 - **For `villagers.gd`:** call the node `Villagers` and give it a dictionary `folk` of name -> `folk.gd` figure, each with a body whose `thing` is that figure. `talker.gd` then does clicks, the three tones and low voices in church.
   Names: `mercy hannah sal prue abel giles wat noll child church widow`; a number after a name is let pass (`church2`); any other name speaks as `anyone`. From your own code: `f.say(Talk.of(m.tale).passing(who, m.tale))`.

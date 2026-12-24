@@ -607,6 +607,7 @@ func tie(id: String, body: RigidBody3D) -> void:
 		tied = true
 		in_jam = id
 		cargo = body
+		m.sounds.at("rope", p)
 		bram.say("That’s a good hitch. Now mind those lads.")
 		var pile := _pile(yard)
 		var side := _side(yard)
@@ -664,6 +665,7 @@ func pull() -> void:
 		bram.say("Not with the lads down there! Call them clear.")
 	else:
 		pulling = true
+		m.sounds.at("rope", _knot(), 0.85)
 		bram.say("Walk on, Juno!")
 
 func halt() -> void:
@@ -718,7 +720,7 @@ func _horse(dt: float) -> void:
 				var was := cargo
 				_untie()
 				drift.slip(was)
-				m.sound.knock.play()
+				m.sounds.at("timber", was.global_position)
 				h.goal = Vector3.INF
 				place.bram.say("There it goes! All anyhow, that was. Lay them side by side, ends even.")
 				return
@@ -996,7 +998,7 @@ func _labour(i: int, dt: float) -> void:
 			else:
 				lad.turn_to(c.on.global_position)
 				if c.busy > 4.0:
-					m.sound.rustle.play()
+					m.sounds.at("chop", c.on.global_position)
 					site.cut(c.on)
 					c.on = null
 		"hack":
