@@ -292,7 +292,7 @@ func jobs() -> Array[Dictionary]:
 func chosen() -> Dictionary:
 	var next_ := Jobs.next(tale, m.hour)
 	var want: String = tale.kept.get("chosen", "")
-	var first: bool = next_.get("id", "") in ["work", "meet"] or (next_.get("id", "") == "bed" and tale.kept.get("chose", 0.0) < tale.day + 0.75) or (tale.kept.has("days") and tale.kept.days.straw > 0)
+	var first: bool = next_.get("id", "") in ["work", "meet"] or (next_.get("id", "") == "bed" and tale.kept.get("chose", 0.0) < tale.day + 0.75) or Jobs.roofing(tale.kept.get("days"))
 	if want != "" and not first:
 		for j in Jobs.all(tale, m.hour):
 			if j.id == want and not j.done:

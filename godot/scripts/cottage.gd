@@ -552,7 +552,7 @@ func _take_straw() -> void:
 		return
 	bundles.visible = true
 	_sound("rustle", 0.6)
-	woman.say("Shoulder what you can. Wheat straw, it’ll see you a few winters.")
+	woman.say("That’s your roof, that is. Home with it on your shoulder, then up the ladder and stop those holes.")
 	_pile()
 
 # ---- inside ----

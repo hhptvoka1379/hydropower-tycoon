@@ -41,14 +41,14 @@ func _play(_w: Node) -> void:
 	hob = m.get_node("Hob")
 	await w.wait(3.0)
 	await w.click()                         # the sheet, unread
-	while m.played < 3600.0 and not m.tale.has("finished", {jam = 0}):
+	while m.played < 5400.0 and not m.tale.has("finished", {jam = 0}):
 		var said := await _listen()
 		if said == "":
 			continue
 		heard[said] = heard.get(said, 0) + 1
 		_tell("he said %s: %s" % [said, hob.words])
 		var on: RigidBody3D = hob.log_ if is_instance_valid(hob.log_) else null
-		if on == null and said in ["loose", "three", "tie", "heavy", "pry", "great", "far", "few", "swims", "wet"]:      # he only points at it
+		if on == null and said in ["loose", "three", "tie", "heavy", "pry", "tow", "great", "far", "few", "swims", "wet"]:      # he only points at it
 			for b: RigidBody3D in m.drift.loose:
 				if on == null or b.global_position.distance_to(hob.see) < on.global_position.distance_to(hob.see):
 					on = b
@@ -117,7 +117,7 @@ func _do(said: String, on: RigidBody3D, see: Vector3) -> void:
 			await w.wait(25.0)
 		"lever", "brush":
 			await _heave_at(see, said)
-		"loose", "far", "few", "swims", "wet":
+		"loose", "tow", "far", "few", "swims", "wet":
 			if on and is_instance_valid(on):
 				await _bring(on)
 		"three", "tie", "heavy", "great":
@@ -164,6 +164,14 @@ func _do(said: String, on: RigidBody3D, see: Vector3) -> void:
 func _bring(b: RigidBody3D) -> void:
 	if m.drift.kg(b) > 330.0 and m.drift.afloat(b) < 0.3:
 		await w.pry(b)
+		return
+	if b.global_position.z > 30.0:              # it has gone down the stream: the bank there will do, clear of the mill
+		var z0: float = b.global_position.z - (14.0 if absf(b.global_position.z - m.land.layout.mill[1]) < 14.0 else 0.0)
+		var c: float = m.land.cx(z0)
+		await w.drag(b, Vector2(c + 9.8, z0), [Vector2(c + 7.6, z0)] as Array[Vector2])
+		await w.wait(2.0)
+		if is_instance_valid(b) and m.drift.in_stream(b, m.RUNNING):
+			await w.pry(b)
 		return
 	var lying: Array = m.drift.loose.filter(func(o: RigidBody3D) -> bool: return o != b and not o.get_meta("bound") and not m.drift.in_stream(o, m.RUNNING) and o.global_position.x > m.land.cx(o.global_position.z) + 6.0)
 	var z := 6.4
