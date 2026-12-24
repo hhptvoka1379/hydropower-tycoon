@@ -45,7 +45,7 @@ def sleeves(name,to='long',ease=0.010,dye_='linen',px=(128,128),cuff=None,ruffle
             if to=='long' and not coat: f=f+0.010*smoothstep(end-0.10,end-0.045,u)*smoothstep(end-0.018,end-0.035,u)-e*0.75*smoothstep(end-0.045,end-0.012,u)
             r=r+f*folds*min(1,ease/0.008+0.25)
             if coat and sd in UNDER:
-                m=np.max([UNDER[sd](q+a,u+b) for a in(-18,0,18) for b in(-0.022,0,0.022)],0)+0.0062; r=np.maximum(r,m)
+                m=np.max([UNDER[sd](q+a,u+b) for a in(-18,0,18) for b in(-0.022,0,0.022)],0)+0.0080; r=np.maximum(r,m)
             return r*smoothstep(-0.075,0.004,u)
         if not coat:
             def un(q,u,r_=r_,sd=sd):
@@ -89,7 +89,7 @@ def sleeves(name,to='long',ease=0.010,dye_='linen',px=(128,128),cuff=None,ruffle
                 q=S*360; u=end-0.012+ruffle*T; w=np.sin(np.radians(q)*9+T*2+sg); return A.at(q,u,arm_r(sd,q,0*u+end)+0.004+T*(0.017+0.006*w)+0.004*bumpq(q,270,90)*T)
             def rd(part,S,T,P,col,h,rg):
                 l=np.sin(S*2*math.pi*42)*np.sin(T*26); g=np.sin(S*2*math.pi*9+T*2); col*=(1+0.10*g+0.12*l*smoothstep(0.5,0.8,T))[...,None]; return col,h+0.0009*g,rg
-            grid(name+'rf'+sd,'sleeve',rf,lin(19),[0,0.5,1.0],arm_weights(sd),px=(128,64),key=name+'rf',closed=True,lod=((8,2),None),paint=Paint('white',rd,wool=False,bake=0.6,seed=seed+2))
+            grid(name+'rf'+sd,'sleeve',rf,lin(15),[0,0.5,1.0],arm_weights(sd),px=(128,64),key=name+'rf',closed=True,lod=((8,2),None),paint=Paint('white',rd,wool=False,bake=0.6,seed=seed+2))
     return end
 def bare_arms(end):
     """skin from where the sleeve stops; hidden wrists get none"""
@@ -98,7 +98,7 @@ def bare_arms(end):
 # ================================================================== a man's shirt
 def neck_ring(phi,zmm,off):
     """a point off the neck, by angle and height on the head's scale; it takes a third of the head's turn"""
-    phi=np.asarray(phi,float); zmm=np.asarray(zmm,float)+0*phi; r=head.radius(phi,zmm)+np.asarray(off,float)
+    phi=np.asarray(phi,float); zmm=np.asarray(zmm,float)+0*phi; r=head.radius(phi,np.minimum(zmm,-121.0))+np.asarray(off,float)
     return head_world(np.stack([r*np.sin(phi),-r*np.cos(phi),zmm],-1),0*zmm+0.18)
 def outside(P,off):
     """pushes points out of the trunk they would sink into"""
@@ -129,7 +129,7 @@ def garment_shirt(dye='linen',open=0.11,sleeves_='rolled',ease=0.010,collar_=Tru
     top=1.360; over='jerkin' in W; blouse=0.004 if over else 0.014
     def fn(S,T):
         phi=-math.pi+S*2*math.pi; t=np.clip(T/0.97,0,1); zt=vee(phi,top,open); z=0.955+(zt-0.955)*t
-        off=0.0065+blouse*np.exp(-((z-1.030)/0.032)**2)-0.004*smoothstep(0.985,0.96,z)
+        off=0.0065+blouse*np.exp(-((z-1.030)/0.032)**2)-0.0062*smoothstep(1.008,0.992,z)
         q=phi+0.12*np.sin(z*40); deep=smoothstep(1.20,1.05,z)
         off=off+(0.0036*np.sin(q*13+1)+0.0022*np.sin(q*23+z*30))*deep*(1-0.6*over)+0.0024*np.sin(np.abs(pdiff(phi,0))*7-z*48)*smoothstep(1.12,1.24,z)*smoothstep(1.33,1.27,z)
         off=np.where(T>0.97,off-(T-0.97)/0.03*0.007,off); return torso(z,phi,off)
@@ -137,12 +137,12 @@ def garment_shirt(dye='linen',open=0.11,sleeves_='rolled',ease=0.010,collar_=Tru
         x,y,z=loc(P); phi=-math.pi+S*2*math.pi; col=mix(col,col*0.82,smoothstep(0.5,0.8,fbm(P,16,93))*0.45)
         w=np.sin(phi*17+3*np.sin(z*22)+3*fbm(P,14,94)); d=smoothstep(1.24,1.04,z); col*=(1+0.07*w*d)[...,None]; h=h+0.0020*w*d+0.0011*(fbm(P,45,95)-0.5)
         zt=vee(phi,top,open); e=zt-z; fr=np.abs(np.degrees(phi))<24; col=mix(col,col*0.68,stitch(e-0.007,z,0.0012,0.007)*fr*0.7); h=h+0.0010*np.exp(-((e-0.003)/0.004)**2)
-        slit=np.exp(-(x/0.0016)**2)*(y<0)*smoothstep(1.09,1.10,z)*(z<zt); col=mix(col,col*0.42,slit*0.85); h=h-0.0012*slit
+        x=phi*0.13; slit=np.exp(-(x/0.0016)**2)*(np.abs(phi)<1)*smoothstep(1.09,1.10,z)*(z<zt); col=mix(col,col*0.42,slit*0.85); h=h-0.0012*slit
         ys=np.exp(-((np.abs(x)-0.090-0.02*(z-1.3))/0.0016)**2)*smoothstep(1.25,1.26,z); col=mix(col,col*0.72,ys*0.35)
         sweat=np.exp(-(x/0.05)**2-((z-1.27)/0.06)**2)*0.25+np.exp(-((np.abs(x)-0.16)/0.03)**2-((z-1.21)/0.04)**2)*0.5; col=mix(col,col*np.array([0.80,0.76,0.66]),np.clip(sweat,0,1)*(0.3+me.skin['dirt']))
         return col,h,rg
     deg=np.array([-180,-150,-122,-98,-80,-62,-44,-25,-12,0,12,25,44,62,80,98,122,150,180])
-    grid('shirt','shirt',fn,(deg+180)/360,[0,0.12,0.24,0.42,0.60,0.75,0.87,0.97,1.0],torso_weights,px=px,closed=True,lod=((10,5),(6,3)),paint=Paint(dye,decos(dec,worn(mends)),weave=0.00022,wool=False,seed=6))
+    grid('shirt','shirt',fn,(deg+180)/360,[0,0.14,0.32,0.52,0.70,0.85,0.97,1.0],torso_weights,px=px,closed=True,lod=((10,5),(6,3)),paint=Paint(dye,decos(dec,worn(mends)),weave=0.00022,wool=False,seed=6))
     if open>0.02: breast(top,open)
     if collar_: collar('shcol',dye,gap=24 if open>0.03 else 9,point=point)
     if cravat: neckcloth(cravat)
@@ -189,7 +189,7 @@ def garment_breeches(dye='brown',full=1.0,below=0.050,mends=(),fly=True,ribbons=
             g=g+0.0046*np.sin(u*115+1.5*np.sin(np.radians(q)))*bumpq(q,90,60)*np.exp(-((u-L1)/0.045)**2)                       # crumpled behind the knee
             r=leg_r(sd,q,u)+puff+g*min(1,full); r=np.where(T<0.03,r-(0.03-T)/0.03*0.007,r); P=A.at(q,u,r)
             z=0.840-np.minimum(u,0.10); qq=np.where(q>270,q-360,q); inner=(qq>90); phi=np.radians(np.where(inner,0,90+np.clip(qq,-90,90)))*sg
-            wz=smoothstep(0.985,0.965,z); off=0.004+0.012*full*wz*(0.7+0.5*smoothstep(0.2,-0.8,np.cos(phi)))+(0.0030*np.sin(phi*26)*np.exp(-((z-0.955)/0.022)**2)+0.0024*np.sin(np.abs(phi)*6+z*46)*smoothstep(0.97,0.85,z))*full
+            wz=smoothstep(0.985,0.965,z); off=0.0085+0.010*full*wz*(0.7+0.5*smoothstep(0.2,-0.8,np.cos(phi)))+(0.0030*np.sin(phi*26)*np.exp(-((z-0.955)/0.022)**2)+0.0024*np.sin(np.abs(phi)*6+z*46)*smoothstep(0.97,0.85,z))*full
             X=place(*upright(z,phi,off)); B=place(*upright(z,0*phi+math.pi,off)); F=place(*upright(z,0*phi,off)); k=np.clip((qq-90)/180,0,1)[...,None]
             X=np.where(inner[...,None],B*(1-k)+F*k,X); m=smoothstep(0.125,-0.035,u)[...,None]
             sag=0.012*full*np.exp(-((u-0.07)/0.05)**2)*bumpq(q,180,70); P=P-v3(sg,0,0)*(sag*0.4)[...,None]; P[...,2]-=sag
@@ -206,7 +206,7 @@ def garment_breeches(dye='brown',full=1.0,below=0.050,mends=(),fly=True,ribbons=
         bt=[A.at(np.array(sg*0+12.0),np.array(u1-0.012),leg_r(sd,np.array(12.0),np.array(u1-0.012))+0.006)] ; bt+= [torso_front(np.array(0.004),np.array(zz),0.016) for zz in (0.955,0.925,0.895)] if fly else []
         own=[m for m in mends if (m['at'][0]>cx(m['at'][2]))==(sg>0)]
         ss=np.array([0,28,56,78,90,128,180,232,270,282,304,332,360])/360
-        grid('breech'+sd,'breech',fn,ss,[0,0.03,0.085,0.15,0.27,0.43,0.58,0.72,0.86,1.0],leg_weights(sd),px=px,closed=True,lod=((7,6),(5,4)),
+        grid('breech'+sd,'breech',fn,ss,[0,0.03,0.085,0.16,0.31,0.50,0.68,0.84,1.0],leg_weights(sd),px=px,closed=True,lod=((7,6),(5,4)),
              cull=lambda v: v[2]>0.875 and abs(v[0]-cx(v[2]))<0.010,paint=Paint(dye,decos(dec,worn(own),buttons(bt,0.0058),mud(0.62,0.35*(mud_*2)) if mud_ else None),weave=0.0003,period=4,seed=15))
         if ribbons:
             c=A.at(np.array(8.0),np.array(u1-0.010),leg_r(sd,np.array(8.0),np.array(u1-0.01))+0.010)
@@ -226,7 +226,7 @@ def garment_stockings(dye='moorit',slack=0.4,garter=None,rib=True,px=(128,192),m
             if rib: r=np.sin(S*2*math.pi*34); h=h+0.0008*r+0.0003*np.sin(T*330)*np.abs(r); col*=(1+0.08*r)[...,None]
             f=leg_r(sd,q,u); from scipy.ndimage import gaussian_filter as G; k=G(f,(1,6),mode=('nearest','wrap'))-G(f,(5,22),mode=('nearest','wrap')); col*=(1+np.clip(k*70*MU,-0.16,0.10))[...,None]
             cl=np.exp(-((((q-0+180)%360-180)*0.0009)/0.0016)**2)*smoothstep(0.55,0.62,T); return mix(col,col*0.6,cl*0.6),h,rg
-        grid('stock'+sd,'stock',fn,lin(11),[0,0.16,0.33,0.52,0.70,0.85,1.0] if MAN else [0,0.25,0.5,0.8,1.0],leg_weights(sd,False),px=px,key='stock',closed=True,lod=((6,4),(4,3)) if MAN else ((5,2),(4,2)),paint=Paint(dye,decos(dec,mud(0.26,mud_)),weave=0.0002,period=3,bake=0.8,seed=13))
+        grid('stock'+sd,'stock',fn,lin(11),[0,0.18,0.38,0.60,0.80,1.0] if MAN else [0,0.25,0.5,0.8,1.0],leg_weights(sd,False),px=px,key='stock',closed=True,lod=((6,4),(4,3)) if MAN else ((5,2),(4,2)),paint=Paint(dye,decos(dec,mud(0.26,mud_)),weave=0.0002,period=3,bake=0.8,seed=13))
         if garter and MAN:
             def gf(S,T,A=A,sd=sd,L1=L1): q=S*360; u=L1+0.062+0.013*T+0.002*np.sin(np.radians(q)); return A.at(q,u,leg_r(sd,q,u)+np.interp(T,[0,0.3,0.7,1],[0.002,0.0065,0.0065,0.002]))
             grid('garter'+sd,'lace',gf,lin(9),[0,0.3,0.7,1.0],leg_weights(sd,False),px=(64,32),key='garter',closed=True,paint=Flat(globals()['dye'](garter)[0],0.8,0.12))
@@ -235,9 +235,9 @@ def foot_frame(sd):
 def shoe_shape(sd,k,square,high):
     base,f,s=foot_frame(sd)
     def fn(S,T):
-        kn=[0,0.05,0.18,0.38,0.58,0.78,0.92,1]
-        al=np.interp(T,kn,[-0.062,-0.058,-0.035,0.015,0.065,0.125,0.165+0.004*square,0.176])*k; w=np.interp(T,kn,[0.001,0.030,0.040,0.040,0.046,0.044,0.033+0.008*square,0.001+0.032*square])*(0.5+0.5*k)
-        hh=np.interp(T,kn,[0.050,0.082,0.095,0.096,0.072,0.050,0.040,0.022+0.012*square])*np.where(T<0.4,1+0.10*high,1); a=S*2*math.pi; c,n=np.cos(a),np.sin(a); x=np.sign(c)*np.abs(c)**0.8*w
+        kn=[0,0.05,0.18,0.38,0.58,0.78,0.92,0.985,1]
+        al=np.interp(T,kn,[-0.062,-0.058,-0.035,0.015,0.065,0.125,0.162+0.006*square,0.174,0.176])*k; w=np.interp(T,kn,[0.001,0.030,0.040,0.040,0.046,0.044,0.034+0.007*square,0.015+0.022*square,0.001])*(0.5+0.5*k)
+        hh=np.interp(T,kn,[0.050,0.082,0.095,0.096,0.072,0.050,0.040,0.031+0.004*square,0.022])*np.where(T<0.4,1+0.10*high,1); a=S*2*math.pi; c,n=np.cos(a),np.sin(a); x=np.sign(c)*np.abs(c)**0.8*w
         zz=np.where(n>=0,hh*0.42+np.abs(n)**0.8*hh*0.58,hh*0.42-np.abs(n)**0.35*hh*0.42); arch=0.006*np.exp(-((T-0.36)/0.07)**2)*(n<-0.4); return base+f*al[...,None]+s*x[...,None]+v3(0,0,1)*(zz+arch)[...,None]
     return fn
 def shoe_deco(wear_=0.6):
@@ -253,7 +253,7 @@ def garment_shoes(dye='hide',size=None,square=0.0,buckle=None,heel=0.0,wear=0.6,
     k=size or (1.10 if MAN else 1.0)
     for sd in SIDE:
         base,f,s=foot_frame(sd); wf=bone('foot_'+sd)
-        grid('shoe'+sd,'shoe',shoe_shape(sd,k,square,0.0),lin(9),[0,0.05,0.2,0.4,0.6,0.78,0.92,1.0],wf,px=(256,128),key='shoe',closed=True,lod=((6,5),(4,3)),paint=Paint(dye,shoe_deco(wear),weave=0.00006,rough=0.55,bake=0,seed=14))
+        grid('shoe'+sd,'shoe',shoe_shape(sd,k,square,0.0),lin(9),[0,0.05,0.22,0.42,0.62,0.80,0.92,0.985,1.0],wf,px=(256,128),key='shoe',closed=True,lod=((6,5),(4,3)),paint=Paint(dye,shoe_deco(wear),weave=0.00006,rough=0.55,bake=0,seed=14))
         fl=Flat(globals()['dye'](dye)[0]*0.92,0.55,0.2); q=lambda a,b,z:(base+f*a*k+s*b*(0.5+0.5*k)+v3(0,0,z))
         ribbon([q(0.040,-0.047,0.030),q(0.038,-0.030,0.088),q(0.038,0,0.101),q(0.038,0.030,0.088),q(0.040,0.047,0.030)],0.022,(f[0],f[1],0.0),'latch'+sd,'strap',wf,n=6,px=(64,64),key='strap',paint=fl)
         ribbon([q(0.047,0,0.092),q(0.068,0,0.093),q(0.090,0,0.076)],0.040,(0,0,1),'tongue'+sd,'strap',wf,n=4,taper=lambda t:1-0.25*t,cup=0.12,px=(64,64),key='strap',paint=fl)
@@ -286,13 +286,13 @@ def gap_phi(z,w):
     """the angle at which the front edge stands w metres from the middle"""
     a=body._ta(np.maximum(z,0.86)); return np.arcsin(np.clip(np.clip(w,0,None)/a,0,0.98)**1.25)
 def front_edge(open_): return lambda z: np.interp(z,[0.45,0.80,1.00,1.15,1.30],[open_[3],open_[2],open_[1],open_[0],open_[0]*1.1])
-def garment_jerkin(dye='leather',long=0.90,open=(0.0,0.0,0.004,0.02),neck=0.10,buttons_='hide',n=9,off=0.0125,lace=False,binding=None,mends=(),px=(256,256),wear=0.5,flare=1.0,leather=None):
+def garment_jerkin(dye='leather',long=0.90,open=(0.0,0.0,0.004,0.02),neck=0.10,buttons_='hide',n=9,off=0.0150,lace=False,binding=None,mends=(),px=(256,256),wear=0.5,flare=1.0,leather=None):
     """a sleeveless jerkin or waistcoat. long: height of its lower edge. open: half the gap at chest, waist, hip, hem (metres). neck: depth of the V."""
     g=front_edge(open); shut=max(open[:2])<0.006; leather=(dye in('leather','buff','hide')) if leather is None else leather
     top=lambda a: np.interp(a,[0,24,44,62,76,90,104,118,140,180],[1.352-neck,1.350-neck*0.35,1.352,1.345,1.300,1.262,1.300,1.345,1.358,1.360])
     def fn(S,T):
         s=np.clip((S-0.022)/0.956,0,1); t=np.clip((T-0.03)/0.94,0,1); z=long+(1.30-long)*t; p0=gap_phi(z,g(z)); phi=p0+s*(2*math.pi-2*p0); zt=top(np.abs(np.degrees(pdiff(phi,0)))); z=long+(zt-long)*t
-        o=off+0.004*np.exp(-((z-0.99)/0.03)**2)+0.012*smoothstep(1.0,0.93,z)+0.0022*np.sin(phi*9+z*26)*smoothstep(1.16,1.05,z)*(0.3 if leather else 1)
+        o=off+0.004*np.exp(-((z-0.99)/0.03)**2)+0.0135*smoothstep(1.0,0.93,z)+0.0045*smoothstep(1.24,1.30,z)+0.0022*np.sin(phi*9+z*26)*smoothstep(1.16,1.05,z)*(0.3 if leather else 1)
         e=np.clip((0.022-S)/0.022,0,1)+np.clip((S-0.978)/0.022,0,1)+np.clip((0.03-T)/0.03,0,1)+np.clip((T-0.97)/0.03,0,1); return column(z,phi,o-0.007*np.clip(e,0,1)+(0.0035*(S>0.5) if shut else 0),flare)
     def dec(part,S,T,P,col,h,rg):
         x,y,z=loc(P); phi=S*2*math.pi; sd=np.minimum(S,1-S)*0.95; e=np.minimum(np.minimum(sd-0.021,(T-0.03)*0.4),(0.97-T)*0.4); bc=dark(binding,1.0) if binding else col*0.62
@@ -304,17 +304,17 @@ def garment_jerkin(dye='leather',long=0.90,open=(0.0,0.0,0.004,0.02),neck=0.10,b
         col=mix(col,col*0.62,smoothstep(0.5,0.8,fbm(P,13,174))*0.35*wear); return col,h,rg
     bs=[]
     if buttons_: bs=[column(np.array(z),np.array(gap_phi(np.array(z),g(z)+0.010)),off+0.002,flare) for z in np.linspace(1.340-neck,max(long+0.03,0.93),n)]
-    deg=np.array([0,24,44,62,76,90,104,122,150,180]); ss=np.r_[deg,(360-deg[:-1])[::-1]]/360; ss=np.r_[0,0.022,(0.022+0.956*ss)[1:-1],0.978,1]
-    grid('jerkin','jerkin',fn,ss,[0,0.03,0.17,0.32,0.48,0.64,0.80,0.97,1.0],hang_weights(0.95,0.90,0.64),px=px,lod=((11,5),(7,3)),paint=Paint(dye,decos(dec,worn(mends),buttons(bs,0.0062,buttons_ or 'hide',(-1,0,0))),weave=0.00006 if leather else 0.0003,period=4,rough=0.9,seed=18))
+    deg=np.array([0,25,44,62,80,98,122,150,180]); ss=np.r_[deg,(360-deg[:-1])[::-1]]/360; ss=np.r_[0,0.022,(0.022+0.956*ss)[1:-1],0.978,1]
+    grid('jerkin','jerkin',fn,ss,[0,0.03,0.19,0.38,0.57,0.77,0.97,1.0],hang_weights(0.95,0.90,0.64),px=px,lod=((11,5),(7,3)),paint=Paint(dye,decos(dec,worn(mends),buttons(bs,0.0062,buttons_ or 'hide',(-1,0,0))),weave=0.00006 if leather else 0.0003,period=4,rough=0.9,seed=18))
 def garment_coat(dye='ochre',long=0.62,flare=1.0,open=(0.055,0.070,0.085,0.12),buttons_='hide',n=8,cuff=0.0,collar_=0.0,off=0.0,pockets=0.80,sleeves_='long',ease=0.019,
                  mends=(),elbows=(),faded_=0.5,mud_=0.4,trim=None,vents=True,px=(512,256),lapel=0.0):
     """Comes off in warm weather. long: height of the hem. open: half the gap at chest, waist, hip and hem. cuff: metres turned back.
     collar_: 0 none, 1 an ordinary turned one. trim: a dye for edges and buttonholes. elbows: patches on the sleeves."""
-    body.LAYER='coat'; base=0.0195+off+(0.008 if 'jerkin' in W else 0); g=front_edge(open)
+    body.LAYER='coat'; base=0.0195+off+(0.0135 if 'jerkin' in W else 0); g=front_edge(open)
     top=lambda a: np.interp(a,[0,30,50,75,100,130,180],[1.318,1.328,1.348,1.350,1.352,1.360,1.362])
     def fn(S,T):
         s=np.clip((S-0.018)/0.964,0,1); t=np.clip((T-0.025)/0.955,0,1); z=long+(1.34-long)*t; p0=gap_phi(z,g(z)); phi=p0+s*(2*math.pi-2*p0); zt=top(np.abs(np.degrees(pdiff(phi,0)))); z=long+(zt-long)*t; a=np.abs(np.degrees(pdiff(phi,0)))
-        o=base+0.0125*np.exp(-((z-1.02)/0.05)**2)+0.010*smoothstep(1.0,0.90,z); low=smoothstep(0.98,0.68,z)
+        o=base+0.0125*np.exp(-((z-1.02)/0.05)**2)+0.010*smoothstep(1.0,0.93,z); low=smoothstep(0.98,0.68,z)
         o=o+0.013*low*np.sin(phi*7+1.2*np.sin(phi*2+1)+me.seed)*(0.5+0.5*smoothstep(50,110,a))+0.0032*np.sin(phi*11+z*24)*smoothstep(1.20,1.05,z)*(1-low)
         o=o+0.0040*np.sin(a*0.11-z*62)*np.exp(-((a-92)/34)**2-((z-1.20)/0.07)**2)                                         # pulls from the armhole
         o=o+0.010*low*np.exp(-((a-16)/16)**2)                                                                               # the front skirts swing out
@@ -337,7 +337,7 @@ def garment_coat(dye='ochre',long=0.62,flare=1.0,open=(0.055,0.070,0.085,0.12),b
         for sx in (1,-1): bs+=[column(np.array(z),np.array(sx*gap_phi(np.array(z),g(z)+0.012)),base+0.004,flare) for z in np.linspace(1.285,0.93,n)]
     p0=math.degrees(float(gap_phi(np.array(1.24),g(1.24)))); deg=np.array([p0,44,62,80,98,122,150,180.0]); ss=(np.r_[deg,(360-deg[:-1])[::-1]]-p0)/(360-2*p0); ss=np.r_[0,0.018,(0.018+0.964*ss)[1:-1],0.982,1]      # the same columns as the shirt under it, so neither cuts through the other
     k=(1.02-long)/(1.34-long); ts=[0,0.025]+[0.025+0.955*a for a in (k*0.33,k*0.66,k,k+(1-k)*0.26,k+(1-k)*0.50,k+(1-k)*0.70,k+(1-k)*0.86)]+[0.98,1]
-    grid('coat','coat',fn,ss,ts,hang_weights(0.95,0.90,0.62),px=px,lod=((11,6),(7,4)),push=0.004,paint=Paint(dye,decos(dec,worn(mends),faded(faded_),mud(long+0.16,mud_) if mud_ else None,buttons(bs,0.0066,buttons_ or 'hide',(-1,0,0)) if bs else None),weave=0.0003,period=4,seed=21))
+    grid('coat','coat',fn,ss,ts,hang_weights(0.97,0.93,0.73),px=px,lod=((11,6),(7,4)),push=0.004,paint=Paint(dye,decos(dec,worn(mends),faded(faded_),mud(long+0.16,mud_) if mud_ else None,buttons(bs,0.0066,buttons_ or 'hide',(-1,0,0)) if bs else None),weave=0.0003,period=4,seed=21))
     if collar_: collar('cocol',dye,gap=40,stand=-4,big=0.2+0.8*(collar_-1),point=12,inner=17,reach=19+16*(collar_-1),over=base+0.0065,wool=True,deco=lambda part,S,T,P,col,h,rg:(col*0.93,h,rg),seed=24)
     sleeves('co',sleeves_,ease,dye,px=(128,256),cuff=cuff or None,coat=True,wool=True,mends=elbows,seed=22,deco=faded(faded_))
     body.LAYER=''

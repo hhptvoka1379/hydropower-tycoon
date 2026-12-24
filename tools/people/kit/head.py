@@ -51,7 +51,7 @@ def nose_height(x,z):
         wing=9.4*np.exp(-np.abs(np.hypot((x-s*10.6*nw)/(6.6*nw),(z+44.6-0.10*(np.abs(x)-11))/np.where(z>-44.6,8.4,5.2)))**2.3); h=_smax(h,wing,2.2)
     for s in (1,-1):
         u=(x-s*6.6*nw)*s; v=z+47.7; a=0.45; h=h-(1.6 if mesh else 4.6)*np.exp(-np.abs(np.hypot((u*math.cos(a)+v*math.sin(a))/(3.2*nw),(-u*math.sin(a)+v*math.cos(a))/1.9))**2.4)
-        h=h-0.8*np.exp(-((x-s*17.6*nw)/2.4)**2-((z+44)/6.5)**2)                                                 # the crease round the wing
+        h=h-0.55*np.exp(-((x-s*17.6*nw)/2.4)**2-((z+44)/6.5)**2)                                                 # the crease round the wing
     return h
 def base_dy(x,z):
     """everything that is not skull, along +y (back); negative = forward"""
@@ -219,10 +219,10 @@ def build(spacing=1.0):
     def sp_at(u,v):
         th=abs(u/UR)
         if th>math.radians(105): s=27.0
-        elif th>math.radians(62): s=16.0
-        else: s=10.5
+        elif th>math.radians(62): s=18.0
+        else: s=11.0
         if v>45: s=max(s,19)
-        if v<-112: s=max(s,12.0) if th<1.9 else 17
+        if v<-112: s=max(s,14.0) if th<1.9 else 20
         if -112<=v<=-95 and th<1.2: s=8.5
         if th<0.62 and -92<v<22: s=9.0
         return s*spacing
@@ -296,7 +296,7 @@ def eyeball(s,target_local,nseg=16):
     UV is planar in eye space: iris centred at (0.5,0.5), uv span = 24mm"""
     c=EYE_C[s]; f=target_local-c; f=f/np.linalg.norm(f)
     r=np.cross(f,[0,0,1.0]); r/=np.linalg.norm(r); u=np.cross(r,f)
-    angs=[0,14,29.5,50,80]
+    angs=[0,14,29.5,62]
     V=[c+f*(EYE_R+0.7)]; UV=[(0.5,0.5)]; F=[]
     for k,a in enumerate(angs[1:]):
         a=math.radians(a)
@@ -313,7 +313,7 @@ def eyeball(s,target_local,nseg=16):
         a0=1+k*nseg; a1=a0+nseg
         for j in range(nseg):
             F.append([a0+j,a1+j,a1+(j+1)%nseg,a0+(j+1)%nseg])
-    V=np.array(V); V[:,1]+=2.2*np.maximum(np.abs(V[:,2]-c[2])-5.2,0)      # behind the lids it falls away, or it comes through them
+    V=np.array(V); V[:,1]+=4.0*np.maximum(np.abs(V[:,2]-c[2])-5.0,0)      # behind the lids it falls away, or it comes through them
     return warp_eye(s,V),F,UV
 
 def ear_fn(s):

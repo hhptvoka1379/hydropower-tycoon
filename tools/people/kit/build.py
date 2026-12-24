@@ -86,7 +86,7 @@ def build_head():
     for s,sd in ((1,'L'),(-1,'R')):
         V,Fe,UVe=head.eyeball(s,look,nseg=10)
         ep=part('eye'+sd,'eye',head_world(V,np.ones(len(V))),Fe,[[UVe[i] for i in f] for f in Fe],'eye',(64,64),{'eye_'+sd:np.ones(len(V))},paint=lambda cv,p: paint.paint_eye(cv,'eye'))
-    if 'coif' not in me.wear: ears((13,[0,0.16,0.32,0.62,0.76,0.88,1.0]))
+    if 'coif' not in me.wear and me.hair['style'] not in('long','curled'): ears((13,[0,0.16,0.34,0.62,0.77,1.0]))
 def ears(res):
     for s,sd in ((1,'L'),(-1,'R')):
         fn=head.ear_fn(s); g=lambda S,T,fn=fn: head_world(fn(S,T),np.ones(np.shape(S)))
@@ -110,7 +110,7 @@ def build_head_lod(level):
             F.append([(k//(n+1))*(n+1)+((k%(n+1))%n) for k in ids]); UV.append([tuple(uv[k]) for k in ids])
     used=sorted(set(i for f in F for i in f)); ix={o:k for k,o in enumerate(used)}; V=head_world(X[used])
     part('head','skin',V,[[ix[i] for i in f] for f in F],UV,'head',(512,512),head_weights(V))
-    if 'coif' not in me.wear and level==1: ears((9,[0,0.16,0.32,0.62,0.76,0.88,1.0]))
+    if 'coif' not in me.wear and level==1 and me.hair['style'] not in('long','curled'): ears((9,[0,0.16,0.32,0.62,0.76,0.88,1.0]))
 
 def build_all(level=0):
     PARTS.clear(); body.LOD=level; body.LAYER=''

@@ -5,6 +5,7 @@ import head, body
 from person import me
 from body import grid, tube, ribbon, bone, lin, head_world, HEAD_R, v3, norm, rad
 from lib import smoothstep, gauss
+from body import MAN
 from paint import Paint, HAIR, C, mix, fbm, noise, stitch, height_normal, metres_per_texel, patch_field, texel_st, dye, TONES, decos
 H=me.hair; W=me.wear; HEAD=bone('head')
 def rnd(n=0): return np.random.default_rng(me.seed*13+n)
@@ -26,7 +27,7 @@ HATS=dict(      # crown: height; taper: top against bottom; brim: width; side/fr
  cocked=dict(crown=90,taper=0.90,brim=84,side=2,front=-4,back=4,dent=5,wave=0.35,cock=((75,42,58),(-150,45,34)),sit=50,tilt=7),
  straw=dict(crown=72,taper=0.94,brim=92,side=10,front=6,back=12,dent=0,wave=0.8,cock=(),sit=46,tilt=9))
 def _hat():
-    h=dict(HATS[W['hat'].get('shape','round')]); h.update(dye='felt',band='hide',lean=0.0,wear=0.5,feather=None); h.update({k:v for k,v in W['hat'].items() if k!='shape'}); return h
+    h=dict(HATS[W['hat'].get('shape','round')]); h.update(dye='felt',band='hide',lean=0.0,wear=0.5,feather=None,feather_at=100); h.update({k:v for k,v in W['hat'].items() if k!='shape'}); return h
 def ring(th,h):   # height of the hat's lower edge: tipped back, or to one side (lean, + down over their left)
     return h['sit']-h['tilt']*(1-np.cos(th))-h['lean']*np.sin(th)
 from scipy.interpolate import PchipInterpolator
@@ -48,6 +49,8 @@ def hidden(th,z):
     if 'coif' in W: c=c|((np.abs(th)>rad(112))&(z>-22))
     elif H['style'] not in('none','tucked'): c=c|(z>hairline(th)+16)
     if {'kerchief','shift'}&set(W): c=c|(z<-137)
+    elif MAN: c=c|((z<-150)&(np.abs(th)>rad(75)))      # inside the collar
+    if H['style'] in('long','curled'): c=c|((np.abs(th)>rad(88))&(z>-105))
     return c
 
 def paint_roots(col,x,z,th,P3):
@@ -66,14 +69,14 @@ def paint_roots(col,x,z,th,P3):
     return mix(col,H_,under*strand*(0.55 if H['style']=='thin' else 0.95)),under
 
 # ------------------------------------------------------------------ hair
-def paint_hair(thin=0.0,fade=0.30,across=130,edge=0):
+def paint_hair(thin=0.0,fade=0.30,across=130,edge=0,soft=1.0):
     """strands running along T. thin: how much scalp shows between them. fade: how softly the edge at T=edge melts into skin"""
     def f(cv,part):
         S,T=texel_st(part.rect); h0,h1,h2,h3=HAIR[H['colour']]; seed=me.seed%23; g=H['grey']
         flow=S*across+(1.6 if H['curl'] else 0.7)*np.sin(T*(4+14*H['curl'])+S*37)
         a=noise(np.stack([flow,T*2.0,0*S],-1),1.0,5+seed); b=noise(np.stack([flow*2.3,T*4.0,0*S],-1),1.0,9+seed); c=noise(np.stack([flow*0.24,T*1.1,0*S],-1),1.0,3+seed)
         col=mix(np.ones(S.shape+(3,))*h0,h1,smoothstep(0.38,0.75,a)); col=mix(col,h3,smoothstep(0.86-0.62*g,1.0-0.5*g,b)*0.85)
-        col=mix(col,h2,smoothstep(0.38,0.12,a)*0.75); col*=(0.80+0.42*c)[...,None]
+        col=mix(col,h2,smoothstep(0.38,0.12,a)*0.75*soft); col*=(0.80+0.42*c)[...,None]
         h=0.0016*(a-0.5)+0.0008*(b-0.5)+0.0022*(c-0.5)
         tt=T if edge==0 else 1-T
         k=np.clip((smoothstep(fade,0.02,tt+0.28*(a-0.5)+0.2*(b-0.5)) if fade>0.03 else 0)+thin*smoothstep(0.44,0.62,noise(np.stack([flow*1.4,T*1.5,0*S],-1),1.0,17+seed)),0,1)
@@ -87,12 +90,27 @@ def lock(ctrl,w,name='lock',cup=0.28,shape=(0.8,1.0,0.6,0.05),n=6,close=False):
     for thd,z,off in ctrl:
         th=rad(thd); p=(on_head if close else hang)(np.array(th),np.array(float(z)),np.array(float(off))); pts.append(head_world(p,1.0))
     mid=rad(ctrl[1][0]); nrm=HEAD_R@np.array([math.sin(mid),-math.cos(mid),0])
-    return ribbon(pts,w*1.45,tuple(nrm),name,'lock',HEAD,n=n,taper=lambda t:np.interp(t,[0,0.3,0.75,1],shape),cup=cup,px=(128,64),key='lock',paint=paint_hair(0,0.0,9))
+    return ribbon(pts,w*1.45,tuple(nrm),name,'lock',HEAD,n=n,taper=lambda t:np.interp(t,[0,0.3,0.75,1],shape),cup=cup,px=(128,64),key='lock',paint=paint_hair(0,0.0,17,soft=0.5))
 
+def long_hair():
+    vol=H['volume']; L=H['length']; cu=H['curl']; hat='hat' in W or 'cap' in W; sd=me.seed%7
+    def fn(S,T):
+        th=-math.pi+S*2*math.pi; a=np.abs(np.degrees(th)); e=np.interp(a,[0,30,48,58,68,80,180],[hairline(np.array(0.0)),hairline(np.array(rad(30))),44,12,L+34,L+12,L]); e=e+9*np.sin(th*8+sd)*smoothstep(64,80,a)
+        top=np.minimum(cover(th)-7,107.0) if hat else 107.0+0*th; z=e+(top-e)*T; fall=smoothstep(56,72,a); depth=np.clip((34-z)/150,0,1.2)
+        full=(vol*(0.35+1.25*np.sin(np.pi*np.clip(depth*0.72+0.14,0,1))))*fall+vol*0.35*(1-fall)*smoothstep(0,0.4,T)
+        wave=cu*9.0*np.sin(th*8+sd+2.2*np.sin(z*0.045+th*3))*np.sin(z*0.075+np.sin(th*5)*2.0)*smoothstep(20,-25,z)+(1.5+2.0*cu)*np.sin(th*17+z*0.03*cu*4)*smoothstep(0.02,0.2,T)
+        off=0.4+full*(1-0.7*hat*smoothstep(0.75,1.0,T))+wave*fall; near_=on_head(th,z,off); far=hang(th,z,off); k=smoothstep(-15,-45,z)[...,None]; return head_world(near_*(1-k)+far*k,np.ones(S.shape))
+    grid('hair','hair',fn,np.r_[0,np.array([18,36,54,72,90,106,118,126,136,160,180,200,224,234,242,254,270,288,306,324,342])/360,1],[0,0.12,0.26,0.42,0.60,0.80,1.0] if hat else [0,0.10,0.22,0.36,0.50,0.64,0.78,0.90,1.0],HEAD,px=(256,256),closed=True,lod=((11,5),(7,3)),paint=paint_hair(0,0.0,60,soft=0.8))
+    r=rnd(1); n=H['locks']
+    for i in range(n):
+        t=(1 if i%2 else -1)*(82+94*(i//2)/max(1,(n-1)//2))+r.uniform(-3,3); z0=r.uniform(-35,10); end=L-r.uniform(2,22); c=[]
+        for k,f in enumerate((0,0.25,0.5,0.75,1.0)): zz=z0+(end-z0)*f; d=min(1.2,max(0,(34-zz)/150)); c.append((t+cu*11*math.sin(f*8.5+i*1.3),zz,vol*(0.35+1.25*math.sin(math.pi*min(1,d*0.72+0.14)))-1.5*(f==0)+1.5+cu*3.5*math.sin(f*8.5+i*1.3+1.6)))
+        lock(c,r.uniform(0.017,0.024),n=6,cup=0.36,shape=(0.55,1.0,0.95,0.10))
 def build_hair():
     st=H['style']
     if st=='none': return
     if st=='tucked': return tucked()
+    if st in('long','curled'): return long_hair()
     hat='hat' in W or 'cap' in W; vol=H['volume']; thin=0.75 if st=='thin' else 0.0
     def shell(S,T):
         th=-math.pi+S*2*math.pi; e=hairline(th)-2; top=np.minimum(cover(th)-7,107.0) if hat else 107.0+0*th
@@ -106,16 +124,7 @@ def build_hair():
            lod=((9,3),(6,2)),paint=paint_hair(thin,0.34 if st!='thin' else 0.55))
     if p is not None and not hat: k=18 if body.LOD==0 else len(np.unique(p.st[:,0])); p.V[-k:]=p.V[-k:].mean(0)
     r=rnd(1); n=H['locks']; L=H['length']; hatz=(lambda t: float(ring(rad(t),_hat()))-4) if 'hat' in W else (lambda t: float(cap_edge(rad(t)))-4) if 'cap' in W else (lambda t: 46.0)
-    if st in('long','curled'):
-        for i in range(n):
-            t=-172+344*(i+0.5)/n+r.uniform(-5,5)
-            if abs(t)<58: t=math.copysign(58+r.uniform(0,10),t)
-            lay=(i%3)*2.2; end=L+r.uniform(-14,12)+(8 if abs(t)<80 else 0); z0=min(hatz(t),44)-r.uniform(0,14); c=[]
-            for k,f in enumerate((0,0.22,0.45,0.68,0.86,1.0)):
-                z=z0+(end-z0)*f; wob=H['curl']*(9*math.sin(f*9+i*1.7)*f**0.5)
-                c.append((t+wob*0.9+r.uniform(-2,2),z,vol*(0.5+0.55*math.sin(math.pi*min(f*0.62+0.12,1)))+lay+H['curl']*6*math.sin(f*11+i)*f))
-            lock(c,r.uniform(0.0125,0.0185),n=7 if H['curl'] else 6,cup=0.34,shape=(0.75,1.05,0.85,0.08))
-    else:       # short and thin: the ends break the edge at temples and nape
+    if True:       # short and thin: the ends break the edge at temples and nape
         for i in range(n):
             sd=1 if i%2 else -1; t=sd*(r.uniform(66,82) if i%5==0 else r.uniform(112,178)); e=float(hairline(rad(t)))
             z0=min(e+r.uniform(18,34),hatz(t)); end=min(e-r.uniform(4,16),L+r.uniform(-8,8)) if abs(t)>100 else e-r.uniform(2,9); o=vol*0.55
@@ -131,7 +140,7 @@ def tucked():
         th=np.radians(-84+168*S); e=edge(th); a=np.abs(np.degrees(th)); part=np.exp(-(np.degrees(th)/7)**2)
         depth=np.interp(a,[0,12,30,50,62,72,84],[9,14,19,17,16,15,3])
         z=e+3-(depth+3)*(1-T)+1.5*np.sin(S*47)*(T<0.3)+3*part*(1-T)
-        off=0.1+5.9*smoothstep(0.0,0.65,T)+0.9*np.sin(S*63)*smoothstep(0,0.5,T)
+        off=0.7+5.3*smoothstep(0.0,0.65,T)+0.9*np.sin(S*63)*smoothstep(0,0.5,T)
         return head_world(on_head(th,z,off),np.ones(S.shape))
     grid('hairline','hair',fn,lin(19),[0,0.3,0.65,1.0],HEAD,px=(256,64),lod=((7,2),None),paint=paint_hair(0,0.34,130))
     for c in H['wisps']: lock(c[1],c[0],'wisp')
@@ -201,13 +210,13 @@ def build_hat():
             col=mix(col,dye('earth')[1]*1.2,smoothstep(0.54,0.7,T)*smoothstep(0.5,0.75,fbm(P,30,138))*0.3*soft)
         return col,h_,rg
     pt=lambda s:Paint(h['dye'],felt,weave=0.00005,rough=0.95,bake=0.8,seed=s)
-    p=grid('crown','hat',crown,lin(23),[0,0.15,0.36,0.56,0.74,0.88,1.0],HEAD,px=(256,128),closed=True,lod=((9,4),(6,3)),paint=pt(31))
+    p=grid('crown','hat',crown,lin(19),[0,0.15,0.38,0.60,0.80,1.0],HEAD,px=(256,128),closed=True,lod=((9,4),(6,3)),paint=pt(31))
     if p is not None: k=len(np.unique(p.st[:,0])); p.V[-k:]=p.V[-k:].mean(0)
-    grid('brim','hat',brim,lin(27),[0,0.46,0.5,0.54,1.0],HEAD,px=(256,128),closed=True,lod=((11,4),(8,3)),paint=pt(32))
+    grid('brim','hat',brim,lin(25),[0,0.46,0.5,0.54,1.0],HEAD,px=(256,128),closed=True,lod=((11,4),(8,3)),paint=pt(32))
     if h['feather']:
-        th0=rad(100); b=on_head(np.array(th0),ring(np.array(th0),h),np.array(vol+5.0)); g=[head_world(b+np.array([x,y,z]),1.0) for x,y,z in ((0,-6,6),(6,16,40),(9,46,66),(12,86,70),(14,118,46))]
+        th0=rad(h['feather_at']); q=math.copysign(1,h['feather_at']); b=on_head(np.array(th0),ring(np.array(th0),h),np.array(vol+6.0)); g=[head_world(b+np.array([x*q,y,z]),1.0) for x,y,z in ((0,-34,8),(7,-14,48),(12,22,92),(18,72,116),(24,122,100),(27,152,62))]
         def fp(part,S,T,P,col,h_,rg): r=np.sin((T*70)+np.abs(S-0.5)*26); return col*(1+0.16*r)[...,None],h_+0.0008*r,rg
-        ribbon(g,0.034,(1,0.1,0.3),'feather','lock',HEAD,n=8,cup=0.22,taper=lambda t:np.interp(t,[0,0.15,0.6,0.9,1],[0.2,0.8,1.1,0.7,0.1]),px=(64,128),paint=Paint(h['feather'],fp,bake=0))
+        ribbon(g,0.058,(q,0.1,0.35),'feather','lock',HEAD,n=11,cup=0.24,taper=lambda t:np.interp(t,[0,0.12,0.45,0.8,1],[0.15,0.7,1.05,1.0,0.25]),px=(64,128),paint=Paint(h['feather'],fp,bake=0))
 
 def cap_edge(th):
     c=W['cap']; a=np.abs(np.degrees(th)); return np.interp(a,[0,30,60,90,120,150,180],[52,50,38,16,-6,-20,-26])+c.get('sit',0)-c.get('lean',0)*np.sin(th)

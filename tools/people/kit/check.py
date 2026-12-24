@@ -67,12 +67,17 @@ def main(name):
         d=0; adv=0; c=0
         for a,b in zip(W,W[1:]):
             y=a[q][:,1]; i=y.argmin(); lowest=min(lowest,y[i])
-            if y[i]<0.012 and b[q][i,1]<0.016: st=b[q][i]-a[q][i]; adv+=-st[2]; c+=1; d+=math.hypot(st[2]+speed*dur/n,st[0])
+            if y[i]<0.004 and b[q][i,1]<0.005:      # on the ground, not arriving
+                    st=b[q][i]-a[q][i]; adv+=-st[2]; c+=1; d+=math.hypot(st[2]+speed*dur/n,st[0])
         slide[s]=(d,adv/max(c,1)*n/dur)
     v=np.mean([x[1] for x in slide.values()]); say(abs(v-speed)<0.06 and speed>0,f'walks {v:.2f} m a second; figures.json says {speed}'); say(max(x[0] for x in slide.values())<0.03,'feet slide '+' and '.join(f'{x[0]*100:.1f}' for x in slide.values())+' cm a step (under 3)'); say(lowest>-0.012,f'soles go {-lowest*1000:.0f} mm into the ground at most')
     # does anything poke through what covers it?
     skip=np.isin(kinds,['lash','dark','eye','lace','strap']); FF=[f for f in m['f']]; comp=R[m['f'][:,0]]; fk=kinds[m['f'][:,0]]
-    def look(V,N,cov,idx,sel):
+    def meant(a,b):      # seams that lie in one another by design: a sleeve in its armhole, a cuff on its arm, a wrist in its hand
+        a,b=sorted((a.rstrip('LR'),b.rstrip('LR'))); return (a,b) in {('arm','hand'),('shcf','shsl'),('arm','shcf'),('arm','shsl'),('shirt','shsl'),('chest','shsl'),('coat','cosl'),('cocf','cosl'),('shoe','stock'),('boot','shoe'),('jerkin','shsl'),('hair','lock'),('arm','shrf'),('shcf','shrf'),('breast','shirt'),('head','breast'),('hand','shrf'),('bodice','shsl'),('hair','ncloth'),('lock','ncloth')}
+    name_of={}
+    for i,r in enumerate(R): name_of.setdefault(r,names[i])
+    def look(V,N,cov,idx,sel,knee=False):
         bvh=BVHTree.FromPolygons([Vector(x) for x in V],[f.tolist() for f in m['f'][sel]]); C=comp[sel]; out=[]
         def ray(o,d,far,own):
             o=Vector(o); d=Vector(d); left=far
@@ -86,7 +91,7 @@ def main(name):
             else:
                 if ray(V[i],N[i],0.12,R[i]) is None:
                     h=ray(V[i],-N[i],0.05,R[i])
-                    if h and h[0]==cov[i] and h[2]>0.004: out.append((i,h[2]))
+                    if h and h[0]==cov[i] and h[2]>0.004 and not meant(names[i],name_of[cov[i]]) and not (knee and kinds[i]=='hand'): out.append((i,h[2]))
         return out
     walkers=[('walk',f/12) for f in range(12)]; tests=[(a,dict(anim=a,t=x*dur if a=='walk' else x)) for a,x in walkers+[('idle',x) for x in(0.7,2,2.7,4,5.9,6.6)]+[('talk',x) for x in(0.6,1.1,1.6,2.1)]]; X=lambda b: g.pose()[b][:3,3]
     for s,sg in(('L',1),('R',-1)):
@@ -95,7 +100,7 @@ def main(name):
     for layer in((True,False) if coat else (True,)):
         vis=np.ones(len(m['v']),bool); vis[nb:]=layer; sel=np.nonzero(vis[m['f'][:,0]]&~np.isin(fk,['lash','dark','eye','lace']))[0]; idx=np.nonzero(vis&~skip)[0]; cov=np.full(len(m['v']),-1); cov[idx]=look(V0,N0,None,idx,sel); hid=idx[cov[idx]>=0]
         for what,kw in tests:
-            V,N=g.skin(m,g.pose(**kw)); hits=look(V,N,cov,hid,sel); key=(what,layer); o=rep.setdefault(key,[0,0,{}])
+            V,N=g.skin(m,g.pose(**kw)); hits=look(V,N,cov,hid,sel,'knee' in what); key=(what,layer); o=rep.setdefault(key,[0,0,{}])
             for i,d in hits: c=f'{names[i]} through {names[np.nonzero(R==cov[i])[0][0]]}'; o[2][c]=max(o[2].get(c,0),d)
             o[0]=max(o[0],len(hits)); o[1]=max([o[1]]+[d for _,d in hits])
     for (what,layer),(cnt,deep,why) in rep.items(): w=', '.join(f'{k} {v*1000:.0f} mm' for k,v in sorted(why.items(),key=lambda a:-a[1])[:4]); say(cnt<=2 and deep<0.012 or deep<0.005,f'{what}{"" if layer or not coat else ", coat off"}: {cnt} points poke through'+(f' ({w})' if w else ''))

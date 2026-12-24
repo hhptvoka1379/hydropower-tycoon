@@ -90,11 +90,11 @@ def pose_talk(P,t,T=3.0):
         D['fingers_'+sd]=D['hand_'+sd]@blend_rot(turn(HAND_AXIS[sd][2],0),1)
     return D,off,sc,dict(blink=blink_at(t,[0.72,2.55]),mouth_open=float(np.interp(t,*zip(*SYL))),smile=float(smooth_keys(t,[(0,0),(1.7,0.05),(2.5,1.0),(3,0)]))*tk['smile'])
 
-# ---- walking: the sole rolls over the ground at exactly the speed they walk, heel then flat then ball, and the hips ride over it
-WALK_T=round(MV['step']*FPS)/FPS; V=MV['walk']; DUTY=0.61; FT=(1.10 if body.MAN else 1.0)*K; HEEL,BALL,ANK=0.052*FT,0.092*FT,0.089*K; WIDE=(0.074 if body.MAN else 0.078)*K
+# ---- walking: the sole rolls over the ground at exactly the speed they walk, heel then flat then toe (a stiff sole tips on its edge), and the hips ride over it
+WALK_T=round(MV['step']*FPS)/FPS; V=MV['walk']; DUTY=0.61; FT=(1.10 if body.MAN else 1.0)*K; HEEL,BALL,ANK=0.057*FT,0.170*FT,0.089*K; WIDE=(0.074 if body.MAN else 0.078)*K
 def _planted(p):
     """ankle and tilt (toe up +) while the foot is on the ground"""
-    y=V*WALK_T*(p-0.295); pitch=float(np.interp(p,[0,0.045,0.10,0.33,0.46,DUTY],[17,9,0,0,-13,-41])); a=rad(pitch)
+    y=V*WALK_T*(p-0.295); pitch=float(np.interp(p,[0,0.045,0.10,0.38,0.50,DUTY],[15,8,0,0,-9,-31])); a=rad(pitch)
     if pitch>=0: py,ry=y+HEEL,-HEEL           # about the heel (behind is +y)
     else: py,ry=y-BALL,BALL
     return py+ry*math.cos(a)+ANK*math.sin(a),-ry*math.sin(a)+ANK*math.cos(a),pitch
@@ -102,7 +102,7 @@ def foot_cycle(p):
     if p<=DUTY: return _planted(p)
     u=(p-DUTY)/(1-DUTY); y0,z0,_=_planted(DUTY); y1,z1,_=_planted(0.0); d=(1-DUTY)*V*WALK_T*0.8
     h=lambda a,b,m0,m1:(2*u**3-3*u*u+1)*a+(u**3-2*u*u+u)*m0+(-2*u**3+3*u*u)*b+(u**3-u*u)*m1
-    lift=0.016*K*math.sin(math.pi*u)+0.030*K*math.exp(-((u-0.30)/0.22)**2)*math.sin(math.pi*u); return h(y0,y1,d,d),h(z0,z1,0.05*K,-0.04*K)+lift,float(np.interp(u,[0,0.16,0.45,0.70,1],[-41,-46,-14,10,17]))
+    lift=0.016*K*math.sin(math.pi*u)+0.016*K*min(1,u/0.10)*min(1,(1-u)/0.14)+0.030*K*math.exp(-((u-0.30)/0.22)**2)*math.sin(math.pi*u); return h(y0,y1,d,d),h(z0,z1,0.05*K,-0.04*K)+lift,float(np.interp(u,[0,0.16,0.45,0.70,1],[-31,-38,-12,9,15]))
 def pelvis(p): c=math.cos(2*math.pi*p); st=math.sin(2*math.pi*(p-0.05)); return Rz(rad(-6*c*MV['roll']))@Ry(rad(-2.6*st*MV['roll'])),c,st
 _ride=None
 def ride(P):
@@ -119,7 +119,7 @@ def ride(P):
             h.append(best)
         h=np.array(h); m=h.copy()
         for k in range(1,6): m=np.minimum(m,np.minimum(np.roll(h,k)+0.0012*k*K,np.roll(h,-k)+0.0012*k*K))
-        e=np.exp(-(np.minimum(np.arange(n),n-np.arange(n))/3.2)**2); _ride=np.real(np.fft.ifft(np.fft.fft(m)*np.fft.fft(e/e.sum()))); _ride=_ride.mean()+(_ride-_ride.mean())*min(1,MV['bounce'])-0.002*K
+        e=np.exp(-(np.minimum(np.arange(n),n-np.arange(n))/3.2)**2); _ride=np.real(np.fft.ifft(np.fft.fft(m)*np.fft.fft(e/e.sum()))); lo=_ride.min(); b=0.050*K*MV['bounce']; _ride=lo+b*np.tanh((_ride-lo)/b)-0.002*K      # a walker's knees take up the rest
     return _ride
 def pose_walk(P,t,T=WALK_T):
     p=(t/T)%1.0; D={}; R,c,st=pelvis(p); H=ride(P); z=np.interp(p*len(H),np.arange(len(H)+1),np.r_[H,H[0]]); off=v3(0.016*K*st,0.008*K,z)-P['hips']; ln=MV['lean']; un=SG*me.stance['shoulder_tilt']*0.45; tw=-me.stance['twist']*0.6

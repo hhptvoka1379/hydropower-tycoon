@@ -315,7 +315,7 @@ def paint_head(cv,part):
     lo_=norm(LinearNDInterpolator(part.p2,part.Nl)(th*head.UR,z)); bad=np.isnan(lo_[...,0]); hi[bad]=[0,0,1]; lo_[bad]=[0,0,1]
     Tg=norm(Ps-lo_*np.sum(Ps*lo_,-1,keepdims=True)); B=np.cross(lo_,Tg); B=np.where((np.sum(B*Pt,-1)<0)[...,None],-B,B)
     nb=np.stack([np.sum(hi*Tg,-1),np.sum(hi*B,-1),np.maximum(np.sum(hi*lo_,-1),0.35)],-1); nb[bad]=[0,0,1]
-    lidz=sum(np.exp(-(((x-head.EYE_C[s_][0])/19)**4+((z-head.EYE_C[s_][2])/9.5)**4)) for s_ in (1,-1)); k=(front*(1-np.clip(lidz,0,1))*(np.abs(th)<1.9))[...,None]*0.92      # the lids are the mesh's own
+    lidz=sum(np.exp(-(((x-head.EYE_C[s_][0])/22)**4+((z-head.EYE_C[s_][2])/14.0)**4)) for s_ in (1,-1)); k=(front*(1-np.clip(lidz,0,1))*(np.abs(th)<1.9))[...,None]*0.92      # the lids are the mesh's own
     nrm=add_detail(norm(nb*k+np.array([0,0,1.0])*(1-k)),height_normal(h,dx,dy))
     rough=np.full(x.shape,0.56)+0.1*(n2-0.5)
     rough=np.where((up+lo)>0.5,0.40,rough)

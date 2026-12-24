@@ -91,17 +91,17 @@ def garment_skirt(dye='woad',hem=0.105,tuck=None,mends=(),mud_=0.55,px=(512,384)
         if me.skin['smudge']: col=mix(col,globals()['dye'](me.skin['smudge'][0])[1],smoothstep(0.68,0.82,fbm(P,38,54))*np.exp(-((z-0.9)/0.12)**2)*np.exp(-(pdiff(phi,0.6)/0.5)**2)*0.5)
         return col,h-0.0008*stitch(hz-0.022,phi*0.25)+0.0012*(fbm(P,45,55)-0.5)*smoothstep(0.3,0.9,z)+0.0007*np.sin(phi*55+z*9)*np.exp(-((z-0.975)/0.04)**2),rg
     q=(np.arange(-40,41)*math.pi/2-0.6)/8; q=q[(q>-math.pi+0.06)&(q<math.pi-0.06)]; ss=(np.r_[-math.pi,q,math.pi]+math.pi)/(2*math.pi)          # a column on every crest, flank and trough
-    grid('skirt','skirt',fn,ss,[0,0.07,0.15,0.28,0.41,0.54,0.66,0.78,0.89,0.95,1.0],hang_weights(),px=px,closed=True,lod=((19,6),(10,4)),even=True,paint=Paint(dye,decos(dec,worn(mends)),weave=0.0003,period=4,seed=2))
+    grid('skirt','skirt',fn,ss,[0,0.07,0.15,0.28,0.41,0.54,0.66,0.78,0.89,0.95,1.0],hang_weights(0.90,knee=0.32),px=px,closed=True,lod=((19,6),(10,4)),even=True,paint=Paint(dye,decos(dec,worn(mends)),weave=0.0003,period=4,seed=2))
 def garment_petticoat(dye='madder',hem=0.108,stripes=True,around=(-130,22)):
     """only what shows is made: around, in degrees, where the skirt is tucked up over it"""
     a0,a1=[(a+180)/360 for a in around]
     def fn(S,T):
-        phi=-math.pi+S*2*math.pi; hz=hem+0.008*np.sin(phi*4+0.5)+0.015*smoothstep(0.5,1.0,np.sin(-phi)); z=hz+(0.80-hz)*np.clip((T-0.08)/0.92,0,1); k=np.interp(z,[0.1,0.45,0.8],[0.86,0.83,0.80])
+        phi=-math.pi+S*2*math.pi; hz=hem+0.008*np.sin(phi*4+0.5)+0.015*smoothstep(0.5,1.0,np.sin(-phi)); z=hz+(0.80-hz)*np.clip((T-0.08)/0.92,0,1); k=np.interp(z,[0.1,0.45,0.8],[0.87,0.84,0.80])
         x,y=_ring(z,phi,_sa(z)*k,np.where(np.cos(phi)>=0,_sbf(z),_sbb(z))*k); f=0.012*np.sin(phi*11+1+0.5*np.sin(phi*3))*smoothstep(0.75,0.2,z)+0.028*np.exp(-((z-0.46)/0.2)**2)*np.exp(-(pdiff(phi,rad(28*FREE))/0.5)**2)
         inner=np.clip((0.08-T)/0.08,0,1); l=np.hypot(x,y); f=f-0.01*inner; return np.stack([cx(z)+x+x/l*f,cy(z)+y+y/l*f,z+0.014*inner],-1)
     def dec(part,S,T,P,col,h,rg):
         z=P[...,2]; col=mix(col,C(112,92,74),smoothstep(0.24,0.10,z)*0.6*fbm(P,40,61)); s=(np.abs(np.sin((z-0.1)*90))<0.3)*smoothstep(0.22,0.14,z)*smoothstep(0.125,0.14,z)*stripes; return mix(col,col*0.60,s*0.7),h,rg
-    grid('petti','petti',fn,np.linspace(a0,a1,15),[0,0.08,0.3,0.55,0.8,1.0],hang_weights(),px=(256,128),lod=((6,3),(5,2)),paint=Paint(dye,dec,weave=0.00028,period=4,bake=0,seed=3))
+    grid('petti','petti',fn,np.linspace(a0,a1,15),[0,0.08,0.3,0.55,0.8,1.0],hang_weights(0.90,knee=0.32),px=(256,128),lod=((6,3),(5,2)),paint=Paint(dye,dec,weave=0.00028,period=4,bake=0,seed=3))
 
 def garment_apron(dye='tow',long=0.36,flour=0.0,patch=True,tie='tow',tie_at=48):
     """linen, tied at the waist over a skirt. flour: 0 to 1."""
@@ -120,7 +120,7 @@ def garment_apron(dye='tow',long=0.36,flour=0.0,patch=True,tie='tow',tie_at=48):
         col*=(1+0.11*np.sin((x-0.01)/0.2*17+1+2.0*(z-0.6))*smoothstep(0.98,0.7,z))[...,None]; col*=(1-0.18*np.exp(-((z-0.985)/0.022)**2)*(0.6+0.4*np.sin(x*260)))[...,None]
         h=h+0.0009*np.exp(-((z-0.62)/0.006)**2)+0.0007*np.exp(-((x-0.01)/0.006)**2)+0.0016*(fbm(P,26,75)-0.5); return col*(1-0.07*np.exp(-((z-0.616)/0.005)**2))[...,None],h,rg         # where it was folded in the chest
     pt=mended((0.075,-0.17,0.55),size=(0.031,0.038),turn=0.12,shade=0.87) if patch else None
-    grid('apron','apron',fn,[0,0.035,0.14,0.25,0.36,0.47,0.55,0.66,0.77,0.88,0.965,1.0],[0,0.05,0.16,0.28,0.40,0.52,0.64,0.76,0.87,0.95,1.0],hang_weights(),px=(256,256),lod=((6,6),(4,4)),push=0.0125,paint=Paint(dye,decos(dec,pt),weave=0.00028,wool=False,seed=4))
+    grid('apron','apron',fn,[0,0.035,0.14,0.25,0.36,0.47,0.55,0.66,0.77,0.88,0.965,1.0],[0,0.05,0.16,0.28,0.40,0.52,0.64,0.76,0.87,0.95,1.0],hang_weights(0.90,knee=0.32),px=(256,256),lod=((6,6),(4,4)),push=0.0125,paint=Paint(dye,decos(dec,pt),weave=0.00028,wool=False,seed=4))
     def bf(S,T):
         phi=-math.pi+S*2*math.pi; z=0.992+0.034*T; P=skirt_r(np.minimum(z,1.012),phi,fold=0.3,off=0.017*np.sin(np.pi*np.clip(T,0.08,0.92))**0.5+0.003); P[...,2]=z-0.006*np.cos(phi); m=smoothstep(1.0,1.02,z)[...,None]; return P*(1-m)+torso(np.clip(z,0.985,1.05),phi,0.011)*m
     bd=lambda part,S,T,P,col,h,rg:(mix(mix(col,col*0.66,stitch(np.minimum(T,1-T)*0.04-0.006,S*0.9)*0.7),C(236,229,214),smoothstep(0.6,0.8,fbm(P,50,99))*0.35*flour),h,rg)
@@ -153,16 +153,16 @@ def garment_kerchief(dye='unbleached',long=1.235,point=0.075,cross=1.125,mends=(
     """over the shoulders, a point behind, the ends crossed on the breast and tucked in. long: its edge at the sides. cross: height where the ends meet."""
     R=over_all(); edge=lambda z: np.interp(z,[cross,cross+0.05,1.28,1.352],[-7,4,21,34])
     def fn(S,T):
-        s=np.clip((S-0.02)/0.96,0,1); t=np.clip((T-0.05)/0.95,0,1); a0=s*360; a0=np.where(a0>180,360-a0,a0); low=np.interp(a0,[0,14,40,75,110,140,180],[cross,cross+0.018,long-0.045,long,long-0.006,long-0.030,long-point]); top=np.interp(a0,[0,40,90,180],[1.350,1.356,1.360,1.364])
+        s=np.clip((S-0.02)/0.96,0,1); t=np.clip((T-0.05)/0.95,0,1); a0=s*360; a0=np.where(a0>180,360-a0,a0); low=np.interp(a0,[0,14,40,75,110,140,180],[cross,cross+0.018,long-0.045,long,long-0.006,long-0.030,long-point]); top=np.interp(a0,[0,40,90,180],[1.348,1.353,1.356,1.359])
         z=low+(top-low)*t; g=edge(z); ph=np.radians(g+s*(360-2*g)); a=np.degrees(np.minimum(ph,2*math.pi-ph)); sd=np.where(s<0.5,1.0,-1.0); p=pdiff(ph,0)
         fo=np.sin(a*0.20+(1.36-z)*58+sd)*smoothstep(1.0,0.8,t)*(0.35+0.65*smoothstep(80,20,a))+0.7*np.sin(a*0.13-(1.36-z)*40)*smoothstep(70,130,a)*(1-t)        # gathered toward the crossing, slack behind
-        e=np.clip((0.02-S)/0.02,0,1)+np.clip((S-0.98)/0.02,0,1)+np.clip((0.05-T)/0.05,0,1); r=R(z,p)+ease+0.0034*fo+0.0055*(sd>0)*smoothstep(34,12,a)+0.0045*smoothstep(75,45,a)*smoothstep(0.75,0.45,t)-0.0050*np.clip(e,0,1)-0.007*smoothstep(0.84,1.0,t)+0.005*np.exp(-((t-0.84)/0.09)**2)+0.004*np.exp(-((a-88)/24)**2)*smoothstep(0,0.4,t)
+        e=np.clip((0.02-S)/0.02,0,1)+np.clip((S-0.98)/0.02,0,1)+np.clip((0.05-T)/0.05,0,1); r=R(z,p)+ease+0.0034*fo+0.0055*(sd>0)*smoothstep(34,12,a)+0.0045*smoothstep(75,45,a)*smoothstep(0.75,0.45,t)-0.0050*np.clip(e,0,1)-0.0165*smoothstep(0.86,1.0,t)+0.005*np.exp(-((t-0.84)/0.09)**2)+0.0065*np.exp(-((a-88)/28)**2)
         return np.stack([cx(z)+np.sin(p)*r,cy(z)-np.cos(p)*r,z],-1)
     def dec(part,S,T,P,col,h,rg):
         d=np.minimum(np.minimum(S,1-S)*0.95,T*0.15); col=mix(col,col*0.70,stitch(d-0.012,S*0.9+T*0.2,0.0012,0.007)*0.7); h=h+0.0009*np.exp(-((d-0.005)/0.004)**2); a=np.minimum(S,1-S)
         w=np.sin(a*95+T*9+3*fbm(P,18,88)); k=smoothstep(0.24,0.08,a); col*=(1+0.10*w*k)[...,None]; return mix(col,col*0.85,smoothstep(0.5,0.8,fbm(P,14,89))*0.4),h+0.0014*w*k,rg
     q=np.array([0,0.02,0.05,0.09,0.14,0.20,0.265,0.33,0.40,0.45,0.5]); ss=np.r_[q,(1-q[:-1])[::-1]]
-    grid('kerch','kerchief',fn,ss,[0,0.05,0.24,0.46,0.68,0.86,1.0],drape_weights(0.45),px=(512,96),lod=((13,4),(9,3)),paint=Paint(dye,decos(dec,worn(mends)),weave=0.00026,wool=False,bake=0.6,ao_min=0.6,seed=8))
+    grid('kerch','kerchief',fn,ss,[0,0.05,0.24,0.46,0.68,0.86,1.0],drape_weights(1.0),px=(512,96),lod=((13,4),(9,3)),paint=Paint(dye,decos(dec,worn(mends)),weave=0.00026,wool=False,bake=0.6,ao_min=0.6,seed=8))
 
 def garment_shawl(dye='fleece',long=1.02,point=0.12,ease=0.011,border=None,fringe=True,pin='weld',px=(512,256)):
     """Comes off in warm weather. Laid over whatever is there, sleeves and all: shoulders, upper arms, a point behind, the ends crossed

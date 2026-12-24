@@ -56,7 +56,7 @@ J=dict(root=v3(0,0,0),hips=v3(cx(0.875),0.012,0.875),spine=v3(cx(1.02),cy(1.02)+
  neck=v3(0.002,0.022+_le,1.335),head=v3(0.003,0.015+_le-0.9*_sp,1.425+BO['neck_long']))
 _tw=Rz(rad(ST['twist']))
 for sd,sg in SIDE.items():
-    J['clav_'+sd]=place(sg*0.03,-0.007,1.31); J['upperarm_'+sd]=place(sg*SH,-0.003,1.283 if MAN else 1.280)
+    J['clav_'+sd]=place(sg*0.03,-0.007,1.31); J['upperarm_'+sd]=place(sg*SH,-0.003,1.275 if MAN else 1.278)
     J['thigh_'+sd]=v3(cx(0.84)+sg*0.085,0.010,0.840+sg*SG*0.085*math.tan(rad(ST['hip_tilt'])))
     J['foot_'+sd]=v3(ST['foot_'+sd][0],ST['foot_'+sd][1],0.089)
 FOOT_DIR={sd:v3(sg*math.sin(rad(ST['foot_'+sd][2])),-math.cos(rad(ST['foot_'+sd][2])),0) for sd,sg in SIDE.items()}
@@ -187,7 +187,7 @@ def hang_weights(follow=0.95,top=0.88,low=0.56,knee=0.7):
 # ------------------------------------------------------------------ torso
 TZ=[0.80,0.88,0.96,1.01,1.05,1.10,1.15,1.19,1.23,1.27,1.30,1.325,1.345,1.37]
 if MAN:
-    _a =[.166,.164,.150,.141,.139,.146,.156,.164,.170,.174,.172,.148,.106,.060]
+    _a =[.166,.164,.150,.141,.139,.146,.156,.164,.170,.174,.173,.156,.114,.062]
     _bf=[.112,.114,.112,.106,.105,.112,.123,.130,.128,.115,.095,.075,.060,.050]
     _bb=[.122,.130,.112,.100,.099,.108,.119,.126,.127,.121,.111,.096,.079,.060]
 else:
@@ -268,7 +268,7 @@ def arm_r(sd,q,u,muscle=None):
     lineB=-30+(qt+30)*w; lineE=48+(qt+90-48)*w; lineF=-160+(qt-90+160)*w; lineU=92+(qt+180-92)*w
     m=b(lineB,34,.0085,.17,.24)+b(lineE,30,.0055,.30,.26)+b(lineF,46,.0080,.25,.27)
     m=m-b((lineB+lineE)/2,13,.0030,.32,.26)-b(lineU,15,.0036,.38,.33)-b((lineB+lineF)/2,15,.0026,.36,.24)
-    m=m+b(-30,42,.0130,-.88,.24)+b(270,44,.0085,-.42,.23)+b(80,48,.0075,-.55,.27)-b(10,15,.0036,-.45,.20)-b(180,16,.0036,-.45,.24)
+    m=m+b(-30,42,.0100,-.80,.26)+b(270,44,.0085,-.42,.23)+b(80,48,.0075,-.55,.27)-b(10,15,.0036,-.45,.20)-b(180,16,.0036,-.45,.24)
     r=r+m*M*1.25*k
     r=r+b(90,24,.0060,-.02,.075)-b(270,34,.0030,-.01,.06)+b(178,20,.0025,-.03,.06)          # elbow, crease
     r=r+b(qt+145,30,.0042,.90,.05)+M*(b(qt-82,7,.0022,.88,.16,4)+b(qt-98,6,.0018,.86,.16,4)+b(qt+20,8,.0016,.93,.10,4))
@@ -303,7 +303,7 @@ def build_arm(sd,frm=None,mirror=None):
     a=ARM[sd]; end=UPPER+FORE+0.012; frm=UPPER-0.03 if frm is None else frm
     def ff(S,T): u=frm+(end-frm)*T; q=S*360; return a.at(q,u,arm_r(sd,q,u))
     m=(UPPER-0.03-frm)/(end-frm)
-    ts=[0,0.14,0.30,0.50,0.72,0.88,1.0]
+    ts=[0,0.14,0.30,0.52,0.78,1.0] if frm<UPPER+0.10 else [0,0.5,1.0]
     if m>0.02: ts=list(np.linspace(0,m,3 if m<0.3 else 4))[:-1]+[m+(1-m)*t for t in ts]
     from paint import paint_arm
     p=grid('arm'+sd,'arm',ff,lin(10),ts,arm_weights(sd),px=(128,192),closed=True,lod=((6,4),(5,3)),paint=paint_arm(sd,frm,end))
@@ -324,7 +324,7 @@ def build_hand(sd):
         P=P+b*(0.0035*np.exp(-((al-0.085)/0.009)**2)*np.maximum(sn,0)*(0.5+0.5*np.cos(x*2*math.pi/0.0205)))[...,None]   # knuckles
         return W+P*k
     from paint import paint_hand
-    grid('palm'+sd,'hand',palm,lin(11),[0,0.22,0.5,0.8,0.93,1.0],hw,px=(256,256),key='hand',closed=True,wrap_uv=(0,0.5,0,0.62),
+    grid('palm'+sd,'hand',palm,lin(9),[0,0.22,0.5,0.8,0.93,1.0],hw,px=(256,256),key='hand',closed=True,wrap_uv=(0,0.5,0,0.62),
          lod=((6,4),(4,3)),paint=paint_hand)
     fing=[(0.0295,0.088,0.069,0.0103),(0.0095,0.092,0.077,0.0106),(-0.0108,0.089,0.072,0.0100),(-0.0292,0.082,0.056,0.0088)]
     c=arm['curl']; curls=c if isinstance(c,(list,tuple)) else [c*m for m in (0.6,0.87,1.2,1.53)]
@@ -336,7 +336,7 @@ def build_hand(sd):
         def rd(t,r=r):
             v=np.interp(t,[0,0.19,0.34,0.50,0.60,0.70,0.79,0.90,0.965,1],[1.06,1.14,0.93,1.03,0.86,0.91,0.84,0.82,0.55,0.12])
             return (r*v*k,r*v*0.92*k)
-        tube('f%d%s'%(i,sd),'hand',pts,rd,fw,ns=5,up=tuple(b),ts=[0,0.22,0.52,0.80,0.94,1.0],key='hand',uvw=(0.5+0.125*i,0.5+0.125*(i+1),0,0.62),lod=((4,3),None))
+        tube('f%d%s'%(i,sd),'hand',pts,rd,fw,ns=4,up=tuple(b),ts=[0,0.22,0.52,0.80,0.94,1.0],key='hand',uvw=(0.5+0.125*i,0.5+0.125*(i+1),0,0.62),lod=((4,3),None))
     q=arm['thumb']      # 0 beside the hand, 1 folded across the palm
     pts=[L(0.012,0.016,-0.004),L(0.036,0.038-0.010*q,-0.010-0.008*q),L(0.060,0.052-0.024*q,-0.012-0.018*q),L(0.082,0.054-0.036*q,-0.014-0.026*q),L(0.100,0.051-0.046*q,-0.017-0.030*q)]
     tx=[0,0.25,0.5,0.65,0.76,0.9,0.965,1]
