@@ -51,4 +51,5 @@ before `claude/side-joined` was merged in. Milliseconds:
 
 ## Checks, after merging `claude/side-joined`
 
-Running.
+`grass` 18 ok, `season` 14, `valley` 67, `far` 43, `sites` 29, `channels` 46, `thicket` 27, `tour` 34, `body` 13; none bad.
+`thicket` ran before the new sounds were imported here. `villagers` and `days`, which the job also names, were not run.
