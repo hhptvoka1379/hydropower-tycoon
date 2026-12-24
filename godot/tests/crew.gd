@@ -490,15 +490,14 @@ func _hill() -> void:
 	var here := func() -> bool: return m.place.lads.all(func(l: Node3D) -> bool: return l.visible and l.position.length() < 60.0)
 	check("the lads have come over to help, for nothing", here.call() and m.crew.lads.all(func(c: Dictionary) -> bool: return c.paid and not c.gone))
 	m.crew.day_over()
-	m.crew.rented = true
 	await _frames(60)
-	check("after a night there they still help, and she is still by you", here.call() and m.crew.lads.all(func(c: Dictionary) -> bool: return c.paid) and m.place.horse.position.length() < 100.0)
+	check("after a night there they still help, and she is still by you", m.crew.rented and here.call() and m.crew.lads.all(func(c: Dictionary) -> bool: return c.paid) and m.place.horse.position.length() < 100.0)
 	await _cross()
 	check("home the same day, the one who left is not back and the other still works where he did", not m.land.beyond and m.crew.lads[0].gone and not m.place.lads[0].visible and m.crew.lads[1].paid and m.crew.lads[1].yard == 2 and m.crew.yard == 2)
 	await _cross()
 	m.tale.day += 1
 	await _cross()
-	check("home a day later, both are back to be asked", m.crew.lads.all(func(c: Dictionary) -> bool: return not c.gone and not c.paid and c.who.visible and flat(c.who.position).distance_to(m.place.sites[c.yard].at) < 25.0))
+	check("home a day later, both are back to be asked, and so is she", not m.crew.rented and m.crew.lads.all(func(c: Dictionary) -> bool: return not c.gone and not c.paid and c.who.visible and flat(c.who.position).distance_to(m.place.sites[c.yard].at) < 25.0))
 	Tale.now = Tale.new()
 	m.queue_free()
 	await _frames(2)

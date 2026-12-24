@@ -152,6 +152,8 @@ func work_free(p: Dictionary) -> RigidBody3D:
 		if got or not place.timber.has(id):
 			break
 	spend("freeing", from)
+	if not got:
+		tell("%s at %s would not come in %.0f s, me %s, sees %s" % [id, mid.snappedf(0.1), m.played - from, m.pos.snappedf(0.1), m.target_kind])
 	if got:
 		await wait(1.5)         # watch what it does
 	return got
@@ -255,6 +257,8 @@ func by_horse(body: RigidBody3D) -> bool:
 		await go(end.x + 1.2, end.z + 0.8, 0.7)
 		await wait(LOOK)
 		await have("rope")
+		if not is_instance_valid(body):      # one of the lads has carried it off meanwhile
+			break
 		if await sight(body, body.get_meta("half"), true):
 			await click()
 		if m.crew.tied:
@@ -309,7 +313,9 @@ func clear(s: Node3D, most: float) -> void:
 
 ## See to one loose log the way a sensible person would.
 func deal(body: RigidBody3D) -> void:
-	if Haul.pace(drift.kg(body)) > 0.0:
+	if Haul.pace(drift.kg(body)) > 0.0 and m.land.beyond and body.global_position.x < place.jam.x0 - 1.0:
+		await tow(body)          # too wide a river to bring everything over to the pile
+	elif Haul.pace(drift.kg(body)) > 0.0:
 		if not await drag(body, Vector2(place.pile_at.x - 1.8, place.pile_at.z - place.pile.wide - 0.7)):
 			tell("lost hold of %.0f kg" % (drift.kg(body) if is_instance_valid(body) else 0.0))
 	elif m.crew.rented:
