@@ -15,6 +15,7 @@ const Haul := preload("res://logic/haul.gd")
 const Weather := preload("res://scripts/weather.gd")
 const Pockets := preload("res://scripts/pockets.gd")
 const Tale := preload("res://logic/tale.gd")
+const Sounds := preload("res://scripts/sounds.gd")
 
 ## Each a Node3D in scripts/ that gets `m` (this) before it is added. Any of these may be left out:
 ##   use(kind, thing) -> bool             you clicked it with nothing particular in mind; true if that was for you
@@ -42,6 +43,7 @@ var weather: Node3D
 var crew: Node3D
 var tale: RefCounted          # what has happened so far
 var parts: Array[Node3D] = []
+var sounds: Node3D           # everything you hear
 var sound := {}
 
 var mode := "sheet"          # sheet, map, pockets, wheel, or "" when your hands are free
@@ -155,18 +157,10 @@ void fragment() {
 	ALBEDO = vec3(1.0, 0.82, 0.5);
 	ALPHA = 0.04 + 0.34 * edge * edge * edge;
 }"""
-	for s in ["stream", "rush", "bell", "knock", "step", "rustle"]:
-		var a := AudioStreamPlayer.new()
-		var w: AudioStreamWAV = load("res://audio/%s.wav" % s)
-		if s in ["stream", "rush"]:
-			w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-			w.loop_end = int(w.get_length() * w.mix_rate)
-		a.stream = w
-		a.volume_db = {"stream": -17.0, "rush": -60.0, "bell": -21.0, "step": -20.0}.get(s, -9.0)
-		add_child(a)
-		sound[s] = a
-	sound.stream.play()
-	sound.rush.play()
+	sounds = Sounds.new()
+	sounds.m = self
+	add_child(sounds)
+	sound = sounds.old
 	var begun: bool = tale.has("work") or tale.beyond      # before that you come upon the first gathering
 	var st: Vector2 = land.spot("start") if begun else land.spot("crossing") + Vector2(4.6, 0.6)
 	pos = Vector3(st.x, land.height(st.x, st.y), st.y)
