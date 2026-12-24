@@ -787,31 +787,12 @@ func _robin(i: int, perches: Array) -> void:
 		wings.append(w)
 		Shape.rod(body, Vector3(x * 0.016, 0.045, 0.0), Vector3(x * 0.02, 0.0, -0.006), 0.0035, 0.003, Color(0.22, 0.15, 0.1), 4)
 	var song := AudioStreamPlayer3D.new()
-	song.stream = _chirp()
+	song.stream = m.sounds.takes.robin
 	song.volume_db = -8.0
 	song.unit_size = 4.0
 	bird.add_child(song)
 	robin = {spot = i, node = bird, body = body, head = head, tail = tail, wings = wings, song = song, perches = perches, on = -1,
 		cuts = 0, stir = false, wait = 0.0, fly = {}, sang = 0.0}
-
-## A few quick falling and rising notes.
-static func _chirp() -> AudioStreamWAV:
-	var rate := 22050
-	var data := PackedByteArray()
-	var phase := 0.0
-	for note: Array in [[4200.0, 5300.0, 0.07], [0.0, 0.0, 0.05], [5600.0, 3600.0, 0.1], [0.0, 0.0, 0.04], [3900.0, 4700.0, 0.05], [3900.0, 4700.0, 0.05]]:
-		var n := int(rate * float(note[2]))
-		for k in n:
-			var u := k / float(n)
-			phase += TAU * lerpf(note[0], note[1], u) / rate
-			var v := sin(phase) * sin(PI * u) * (0.35 if note[0] > 0.0 else 0.0)
-			data.resize(data.size() + 2)
-			data.encode_s16(data.size() - 2, int(v * 32767.0))
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_16_BITS
-	w.mix_rate = rate
-	w.data = data
-	return w
 
 func _flit(to: int) -> void:
 	var r := robin

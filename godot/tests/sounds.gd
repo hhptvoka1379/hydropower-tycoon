@@ -39,12 +39,26 @@ func _files() -> void:
 		for l in credits.split("\n"):
 			if l.begins_with("| %s |" % f):
 				line = l
-		var free := line.contains("the game's own") or (line.contains("https://") and (line.contains("Public Domain") or line.contains("CC0") or line.contains("CC BY")))
+		var free := line.contains("https://") and (line.contains("Public Domain") or line.contains("CC0") or line.contains("CC BY"))
 		check("%s: %.1f s, peak %.2f, credited" % [f, s.get_length() if s else 0.0, top], s != null and s.get_length() > 0.04 and top > 0.05 and top < 0.999 and free and not line.contains("ND") and not line.contains("SA"))
 	check("all of it together is %.1f MB" % (bytes / 1048576.0), bytes < 15 * 1048576)
 
+## Sounds put together in code, not recorded.
+func _made() -> void:
+	var found := []
+	for dir in ["res://", "res://scripts/", "res://logic/"]:
+		for f in DirAccess.get_files_at(dir):
+			if f.get_extension() == "gd":
+				var code := FileAccess.get_file_as_string(dir + f)
+				for word in ["AudioStreamWAV.new", "AudioStreamGenerator", "AudioStreamSynchronized", "AudioEffectCapture"]:
+					if code.contains(word):
+						found.append(f)
+	check("no sound is made by a program %s" % [found], found.is_empty())
+	check("nothing makes sound files", not FileAccess.file_exists("res://tools/make_audio.py"))
+
 func _go() -> void:
 	_files()
+	_made()
 	var m: Node3D = load("res://main.tscn").instantiate()
 	root.add_child(m)
 	m.set_process(false)
