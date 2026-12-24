@@ -162,22 +162,22 @@ func race(p: Vector3) -> Vector3:
 func _people() -> void:
 	var h: Vector2 = land.spot("horse")
 	horse = Folk.at(land, h.x, h.y)
-	horse.horse(Color(0.47, 0.31, 0.2))
+	horse.be("juno")
 	horse.facing = -PI * 0.5
 	bram = Folk.at(land, h.x + 1.3, h.y + 1.7)
-	bram.person(Color(0.43, 0.3, 0.2), Color(0.31, 0.29, 0.25), Color(0.23, 0.18, 0.14), 1.78)
+	bram.be("bram")
 	bram.facing = 0.35 * PI + PI * 0.5
 	var s: Vector2 = land.spot("stall")
 	pike = Folk.at(land, s.x + 0.75, s.y + 0.2)
-	pike.person(Color(0.31, 0.36, 0.31), Color(0.35, 0.28, 0.2), Color(0.35, 0.26, 0.16), 1.66)
+	pike.be("pike")
 	pike.facing = PI * 0.5
 	var t: Vector2 = land.spot("tomas")
 	tomas = Folk.at(land, t.x, t.y)
-	tomas.person(Color(0.55, 0.45, 0.31), Color(0.35, 0.33, 0.27), Color(0.66, 0.56, 0.35), 1.74)
+	tomas.be("thomas")
 	tomas.facing = -PI * 0.5
 	for i in 2:
 		var lad := Folk.at(land, [-1.7, 1.1][i], [1.5, 2.0][i])
-		lad.person([Color(0.42, 0.44, 0.42), Color(0.5, 0.33, 0.23)][i], Color(0.4, 0.35, 0.27), Color(0.42, 0.34, 0.22), [1.52, 1.58][i])
+		lad.be(["will", "dick"][i])
 		lad.give_rod()
 		lad.wade = true
 		lad.speed = 2.1

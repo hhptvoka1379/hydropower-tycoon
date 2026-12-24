@@ -21,12 +21,14 @@ const Tale := preload("res://logic/tale.gd")
 ##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
 ##   shout(words) -> bool                 true if nobody else should answer
 ##   tone(how, kind, thing) -> bool       1, 2 or 3 was pressed: "kind", "dry" or "rude", to whatever is before you
-const PARTS := ["manor", "thicket", "channels", "cottage", "far", "talker"]
+const PARTS := ["manor", "thicket", "channels", "cottage", "far", "talker", "bunch", "guide", "line"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
 const RUNNING := -0.8         # how high the stream stands once it runs free
 const TWINE := 3              # its place among the things in your pouch
+const WALK := 3.2            # metres a second
+const RUN := 7.0
 const HOUR := 60.0           # real seconds to an hour of the day
 
 var land: Node3D
@@ -89,6 +91,8 @@ var took := 0                # times the water took you
 var how := {}                # how each log got out of the stream: hand, bunch, horse or water
 var turning := 0.0           # the mill wheel, 0 to 1
 var worst := 0.0
+var brisk := 1.0             # quicker than anyone could run, for those in a hurry
+var line: Node3D             # where you type; while it is open no key does anything else
 
 func _ready() -> void:
 	if Tale.now == null:
@@ -176,13 +180,21 @@ void fragment() {
 			part.m = self
 			parts.append(part)
 			add_child(part)
+	line = get_node_or_null("Line")
 	for t in ["tour", "look", "body", "look_hauling"]:
 		if "--" + t in OS.get_cmdline_user_args():
 			add_child(load("res://tests/%s.gd" % t).new())
 
 # ---- input ----
 
+func typing() -> bool:
+	return line != null and line.open
+
 func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventKey and line and line.key(e):
+		return
+	if typing() and not e is InputEventMouseMotion:
+		return
 	if e is InputEventMouseMotion and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or DisplayServer.get_name() == "headless"):
 		_move_look(e.relative * 0.0022)
 	elif e is InputEventPanGesture and mode == "wheel":
@@ -271,6 +283,24 @@ func _move_look(by: Vector2) -> void:
 			yaw -= by.x
 			pitch = clampf(pitch - by.y, -1.35, 1.25)
 
+## Put you down somewhere else, looking at something, with nothing left hanging from your hands.
+func arrive(p: Vector3, at: Vector3) -> void:
+	_let_go()
+	_stow()
+	player.swept = false
+	player.tumble = 0.0
+	player.eye = Player.EYE
+	pos = p
+	cam.position = p + Vector3(0, player.eye, 0)
+	var d := at - cam.position
+	yaw = atan2(-d.x, -d.z)
+	pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -0.7, 0.5)
+	cam.rotation = Vector3(pitch, yaw, 0)
+	_drop_sight()
+	if place.site.at.distance_to(Vector2(p.x, p.z)) < 60.0:      # it would be laid a log at a time as you walked up
+		place.site.dress()
+		place.site.look(p)
+
 ## Open one thing, putting away whatever else you had out. The same key puts it back.
 func swap(what: String) -> void:
 	_stow()
@@ -344,7 +374,10 @@ func _shine(n: Node, m: Material) -> void:
 
 func use() -> void:
 	if held:
+		var was: RigidBody3D = held.body
 		_let_go()
+		if is_instance_valid(was):
+			get_node("Bunch").set_down(was)
 		return
 	if twine:
 		if target_kind == "loose":
@@ -442,9 +475,7 @@ func _bind(body: RigidBody3D) -> void:
 	var i := may.find(body)
 	var got: Array = Haul.beside(may.map(func(b: RigidBody3D) -> Array: return drift.logs_in(b)[0].slice(2)), i) if i >= 0 else []
 	if got.size() < Haul.FEW:
-		sound.rustle.play()
-		if Vector2(place.bram.position.x - pos.x, place.bram.position.z - pos.z).length() < EARSHOT:
-			place.bram.say("Three at the least, up on the bank, or it’s no bunch.")
+		get_node("Bunch").explain(body)
 		return
 	sound.rustle.play()
 	_drop_sight()
@@ -691,10 +722,10 @@ func race(p: Vector3) -> Vector3:
 
 func _walk(dt: float) -> void:
 	var w := Vector2.ZERO
-	if mode in ["", "map"]:
+	if mode in ["", "map"] and not typing():
 		w = Vector2(float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
 			float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W))).limit_length()
-	var fast := 4.4 if Input.is_physical_key_pressed(KEY_SHIFT) and mode == "" else 2.5
+	var fast := (RUN if Input.is_physical_key_pressed(KEY_SHIFT) and mode == "" else WALK) * brisk
 	last_pos = player.position
 	var wish := Basis(Vector3.UP, yaw) * Vector3(w.x, 0, w.y) * fast
 	player.tug = Vector3.ZERO
@@ -713,7 +744,7 @@ func _walk(dt: float) -> void:
 	solid.follow(player.position)
 	speed = Vector2(player.velocity.x, player.velocity.z).length() if not player.swept else 0.0
 	stepped += speed * dt
-	if stepped > 1.55 and player.is_on_floor():
+	if stepped > (1.55 if speed < 4.0 else 2.3) and player.is_on_floor():
 		stepped = 0.0
 		sound.step.pitch_scale = randf_range(0.85, 1.1) * (0.8 if player.depth() > 0.1 else 1.0)
 		sound.step.play()
@@ -726,7 +757,7 @@ func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
 	var arrows := Vector2(float(Input.is_physical_key_pressed(KEY_RIGHT)) - float(Input.is_physical_key_pressed(KEY_LEFT)),
 		float(Input.is_physical_key_pressed(KEY_DOWN)) - float(Input.is_physical_key_pressed(KEY_UP)))
-	if arrows != Vector2.ZERO and mode != "wheel":
+	if arrows != Vector2.ZERO and mode != "wheel" and not typing():
 		_move_look(arrows * dt * 1.5)
 	var here := last_pos.lerp(player.position, Engine.get_physics_interpolation_fraction())
 	cam.position = here + Vector3(0, player.eye + sin(hands.bob) * 0.012 * minf(speed, 2.5), 0)

@@ -4,3 +4,4 @@
 - Heads were painted before the skull was right. Bones first, in plain clay, judged by the person before anyone else is built on them.
 - MakeHuman was used although they had been let down by it. Ask before using ready-made people.
 - Twelve agents at once was too many for them. Five at most.
+- Full playthroughs timed out on the cloud machine, which has no graphics card (about four pictures a second). Run rule checks without drawing.
