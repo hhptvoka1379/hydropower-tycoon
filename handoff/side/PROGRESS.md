@@ -13,8 +13,8 @@
 | ground | after timber and jams, `claude/cast-ground` | | |
 
 **Joined so far:** story, the bell, timber, the great jam (with Juno), knock and steps, on top of `claude/practical-pascal-udkcgt` as of timber's join.
-On this join 24 of 25 checks are clean, `great` too. `haul` gives 55 ok, 1 bad: the first jam with horse and lads took 21.4 minutes, not ten to fifteen, because Juno was never hired. The sinking log did not come back in this run.
-**Next**, in letter 9's order: the rest of sound, work part 1, the great jam's crew and stages, work parts 2 and 3, cloth, grass as soon as it is done, stuffs, jams two and three, ground.
+On the great jam's join 24 of 25 checks were clean. `great` passed with Juno (44.7 minutes, 55 of 60 logs on the pile); its part by hand was cut off, so that is not known yet. `haul` gives 55 ok, 1 bad: the first jam with horse and lads took 21.4 minutes, not ten to fifteen, because Juno was never hired. The sinking log did not come back in this run.
+**Next**, in letter 9's order: the rest of sound (all checks running on that join), work part 1, the great jam's crew and stages, work parts 2 and 3, cloth, grass as soon as it is done, stuffs, jams two and three, ground.
 
 ## For the main session
 Read letters 1 to 9.
@@ -43,4 +43,5 @@ Read letters 1 to 9.
 - **Welcome, not needed:** a quiet stance in `figure.gd`, hands down, for Bram.
 
 ## Notes
+- On 24 December the workers were cut off at about 14:44 by an error of the service and stood still until 16:15. Their unsaved work is pushed on their branches as "Part way".
 - The first download on this Mac was cut off while it unpacked; the missing files were put back from the last commit.
