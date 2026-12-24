@@ -27,6 +27,10 @@ Read letters 1 to 6. The great jam comes first in jams. Grass has begun. Sound k
   sound = sounds.old
   ```
   `sound.bell` and the others work as before. `audio/bell.wav` is gone, `audio/bell.ogg` takes its place.
+- **Sound changed these other lines of `main.gd`** (`use`, `_tool`, `_prod`, `_heave` are left for work):
+  `_walk`: `sounds.tread()`; `_picture`: `sounds.hand("paper")`; `swap`: `sounds.hand("paper" if mode in ["map", "sheet"] else "cloth")`;
+  `_loose`: `sounds.at("creak", hit_at)` with the lever, `sounds.at("creak", hit_at, 0.8)` without; `_bind`: `sounds.at("rope", body.global_position)`;
+  `bring_in`: `sounds.at("timber", body.global_position)`; `_pike`: `sounds.hand("cloth")`; `_groan`: `sounds.at("groan", ...)` and `_follow`: `sounds.at("timber", ...)`, both at the site.
 - **Story changed none of your files.** The great jam cannot be finished yet, so Juno's last days and the ending are only reached in a real game once jams is joined.
 - **For `villagers.gd`:** call the node `Villagers` and give it a dictionary `folk` of name -> `folk.gd` figure, each with a body whose `thing` is that figure. `talker.gd` then does clicks, the three tones and low voices in church.
   Names: `mercy hannah sal prue abel giles wat noll child church widow`; a number after a name is let pass (`church2`); any other name speaks as `anyone`. From your own code: `f.say(Talk.of(m.tale).passing(who, m.tale))`.
