@@ -287,8 +287,10 @@ func _timber(on: Callable) -> Array:
 	if not tied_up.is_empty() and tied_up[0].global_position.distance_to(m.pos) < 60.0:
 		if m.crew.rented:
 			return on.call("tie", tied_up[0])
-		if m.pockets.pence >= _price() or tale.beyond:
+		if m.pockets.pence >= _price():
 			return on.call("horse", null, m.place.bram.position + Vector3(0, 1.3, 0))
+		if _owing() + m.pockets.pence >= _price():
+			return on.call("wage")
 		return on.call("poor")
 	var three: Array = bunch.ready_near(m.pos, 14.0)
 	if not three.is_empty():
@@ -299,10 +301,15 @@ func _timber(on: Callable) -> Array:
 		return on.call("last", null, far.global_position, ["One", "Two", "Three", "Four"][out.size() - 1])
 	var near := _nearest(out, 25.0)
 	if near and (s.opened or out.size() >= 2 or not hints.kept.told.has("loose")):
-		var kg: float = m.drift.kg(near)
-		if Haul.pace(kg, m.drift.afloat(near)) > 0.0:
+		if m.drift.kg(near) <= Haul.MOST:
 			return on.call("loose", near)
-		return on.call("heavy" if m.crew.rented or hints.kept.told.has("horse") else "horse", near if m.crew.rented else null, Vector3.INF if m.crew.rented else m.place.bram.position + Vector3(0, 1.3, 0))
+		if m.crew.rented:
+			return on.call("heavy", near)
+		if m.pockets.pence >= _price():
+			return on.call("horse", null, m.place.bram.position + Vector3(0, 1.3, 0))
+		if _owing() + m.pockets.pence >= _price():
+			return on.call("wage")
+		return on.call("loose" if Haul.pace(m.drift.kg(near), m.drift.afloat(near)) > 0.0 else "pry", near)
 	if s.opened or s.jam.logs.is_empty() or s.at.distance_to(_me()) > 30.0:
 		return []
 	if s.jam.leak < s.jam.leak_most * 0.55 and s.jam.level > s.up + s.jam.leak_to + 0.1:
@@ -342,6 +349,9 @@ func _reached(s: Node3D, on: Vector3, thing: Node3D) -> bool:
 		if hit and hit.collider.get_meta("thing", null) == thing:
 			return true
 	return false
+
+func _owing() -> int:
+	return tale.kept.days.owing(tale.day, m.hour) if tale.kept.has("days") and not tale.beyond else 0
 
 func _price() -> int:
 	return Days.horse_cost(tale.day)

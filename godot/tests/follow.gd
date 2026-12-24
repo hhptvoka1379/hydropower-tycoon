@@ -48,7 +48,7 @@ func _play(_w: Node) -> void:
 		heard[said] = heard.get(said, 0) + 1
 		_tell("he said %s: %s" % [said, hob.words])
 		var on: RigidBody3D = hob.log_ if is_instance_valid(hob.log_) else null
-		if on == null and said in ["loose", "three", "tie", "heavy", "great", "far", "few", "swims", "wet"]:      # he only points at it
+		if on == null and said in ["loose", "three", "tie", "heavy", "pry", "great", "far", "few", "swims", "wet"]:      # he only points at it
 			for b: RigidBody3D in m.drift.loose:
 				if on == null or b.global_position.distance_to(hob.see) < on.global_position.distance_to(hob.see):
 					on = b
@@ -91,11 +91,17 @@ func _do(said: String, on: RigidBody3D, see: Vector3) -> void:
 			await w.key(KEY_P)
 			await w.wait(2.0)
 			var j: Array = m.get_node("Guide").jobs().filter(func(q: Dictionary) -> bool: return q.mine)
+			if said == "wage":
+				j = m.get_node("Guide").jobs().filter(func(q: Dictionary) -> bool: return q.id == "wage")
 			if j:
 				await w.key(KEY_0 + j[0].n as Key)
 			await w.wait(1.0)
 			if m.mode == "map":
 				await w.key(KEY_P)
+			if said == "wage":
+				await w.look(m.get_node("Cottage").sill.global_position + Vector3(0, 0.05, 0))
+				await w.click()
+				await w.wait(2.0)
 			if said == "bed":
 				await w.look(m.get_node("Cottage").house.to_global(Vector3(1.85, 0.4, 2.1)))
 				await w.click()
@@ -125,6 +131,9 @@ func _do(said: String, on: RigidBody3D, see: Vector3) -> void:
 					await w.wait(1.5)
 				elif said == "heavy":
 					await w.pry(on)
+		"pry":
+			if on and is_instance_valid(on):
+				await w.pry(on)
 		"horse":
 			var b: Vector3 = m.place.bram.position
 			await w.go(b.x - 1.2, b.z + 1.2, 0.7)
