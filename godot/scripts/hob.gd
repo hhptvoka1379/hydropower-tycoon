@@ -119,6 +119,8 @@ func _hush() -> bool:
 	var talker := m.get_node_or_null("Talker")
 	if talker and (talker.with != "" or talker.hang > 0.0 or not talker.queue.is_empty()):
 		return true
+	if m.get_node("Talker/Ending").stage not in ["", "over"]:      # the end is not for him to talk into
+		return true
 	var manor := m.get_node_or_null("Manor")
 	if manor and (not manor.lines.is_empty() or manor.news == "telling" or manor.stage in ["meet", "close"]):
 		return true
