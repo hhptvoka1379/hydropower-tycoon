@@ -5,3 +5,5 @@
 - MakeHuman was used although they had been let down by it. Ask before using ready-made people.
 - Twelve agents at once was too many for them. Five at most.
 - Full playthroughs timed out on the cloud machine, which has no graphics card (about four pictures a second). Run rule checks without drawing.
+- Half a night was lost: after a usage limit the session came back in plan mode and waited hours for a yes. Before the person leaves, say that plan mode must be off.
+- A log about agents and waiting is useless to the person. `log.md` is about the game.
