@@ -14,10 +14,10 @@ Agents here are woken by name with SendMessage; they keep their memory. Their co
 
 ## Next, in this order
 1. Guide says parts 3 and 4 are done: join, every check, push. It is what the person waits for most.
-2. Kit is done: look at the three in the game, join. Then the others, one Opus agent each at medium effort, five at most at once: Perry, Edgar, Bram, Will, Dick, Ann, ferryman, foreman, Juno, merry village women, your own hands (a woman's).
+2. Kit is done: look at the three in the game, join. **After the person has played,** the others, one Opus agent each at medium effort, five at most at once: Perry, Edgar, Bram, Will, Dick, Ann, ferryman, foreman, Juno, merry village women, your own hands (a woman's).
    The person has seen the heads and said go ahead. They start from `tools/people/README.md` and `handoff/cast/COMMON.md`.
 3. Side session has joined something: read it, make the changes listed there under "For the main session", merge `claude/side-joined`, every check, push.
-4. All in: two fresh agents play it through, one for faults, one for dull or unclear stretches. The side session has been told to leave this to us.
+4. **The person plays it themselves later today (24 December).** No agents playing it through: "too many tokens". Until then the work is the game's logic: what is in must work and pass every check. Few pictures.
 
 ## How to join
 `git fetch`, read the diff, look for anything that must not go public, `git merge --no-ff`, `godot --headless --path godot --import`, then in the background

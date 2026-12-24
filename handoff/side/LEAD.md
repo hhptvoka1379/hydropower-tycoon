@@ -17,7 +17,7 @@ Each starts from its branch if it has one, works in a worktree of its own and pu
 | **timber** | `handoff/swarm/timber.md`; also `place.gd` and `site.gd` as in its patch | `claude/cast-timber` | nearly done: ten runs of the "by hand" check, the report `handoff/reports/swarm-timber.md` |
 | **story** | `handoff/cast/talk2.md`: Juno, the ending, lines for villagers and church | `claude/cast-talk2` | "you are a woman" and plain jobs are done; Juno and the ending are begun |
 | **jams** | `handoff/cast/jams.md`: the second, the third and the great jam | `claude/cast-jams`, new | not begun. It starts once timber is joined, because both work on `site.gd` |
-| **eyes** | the game seen on a real graphics card, see below | `claude/cast-eyes`, new | after each join |
+| **eyes** | the game seen on a real graphics card, see below | `claude/cast-eyes`, new | **skip for now**, see letter 2 |
 
 Give each worker this, filled in:
 > You are the "<name>" worker on a Godot 4.8 game, in your own git worktree. Run: git fetch origin && git switch -C <branch> origin/<branch, or claude/side-joined if new> && git merge --no-edit
@@ -48,4 +48,4 @@ This Mac has a graphics card; the main session has none. After each join, take p
 village, the far valley, a day 1 morning and a day 7 noon, and people from 2 m. Measure with `tests/bench.gd`. Look hard, fix what is in your files, and list the rest with the picture's name in PROGRESS.md. Pictures go to `handoff/side/`, JPEG, under 300 KB, twelve at most in all.
 
 ## When all of it is joined
-The main session lets two fresh workers play it through; leave that to it. Write the last PROGRESS.md, push, and end your last message with a line of its own that says exactly: SIDE SESSION FINISHED
+The person plays it through; no worker does. Write the last PROGRESS.md, push, and end your last message with a line of its own that says exactly: SIDE SESSION FINISHED
