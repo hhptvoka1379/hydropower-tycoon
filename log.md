@@ -12,7 +12,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 - Start at the neighbours' gathering and take the work. Talk to them; what you do and say earns you one name in the valley.
 - Clear the jams up your stream. You can be swept off your feet and flood the meadow.
 - Get loose timber out by hand, with the lever, or with Juno the horse (click Bram to hire Juno, rope the log, shout "Pull!").
-- Bind a bunch: three or more logs side by side on the bank, take the twine from your pouch, click one.
+- Bind a bunch: three logs beside each other on the bank, rope in hand (O), click one. Click the bunch to tie it to Juno, then shout "Pull!" (U).
 - Hire two lads (click to hear the price, click again to pay). Buy a satchel from Pike.
 - Cut Bram's overgrown way to the second jam. Dig old channels with Thomas at the third.
 - Earn 8d a day, sleep, patch your cottage roof, see hay time (days 6 to 9).
@@ -22,8 +22,8 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 **Missing or broken**
 - Nothing in the world tells you how to bind or where to go yet: no Hob, no jobs on the map, no waypoints. `\how` and `\jobs` do.
 - The great jam over the hill is only scenery. So there is no last gathering, no granting of the cottage and no ending.
-- People are still the old simple figures, few in the village. Faces go dark under hat brims at midday; coats can kink when walking.
-- The new woman's body (Joan) is in the files but not in the game.
+- Few people in the village. Faces go dark under hat brims at midday; coats can kink when walking.
+- Joan has her new body, but with the face you found hard to look at; a better one is being made. Everyone else has the old body.
 - You chose to play a woman; the key sheet still says "a Man".
 - You chose "every last log"; a jam still counts as done with logs wedged in it.
 - Jams two to four have trial layouts.
@@ -48,7 +48,8 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 | 16 min | stream running after 9½ min; not finished | binding, jobs, waypoints, few people, too much walking, straw on your shoulder unexplained | too much walking: yes. The rest: only through `\how` and `\jobs` |
 
 ## What changed (newest first)
-- **Since you last played:** commands you can type, teleport, quicker walking and running.
+- **Since you last played:** commands you can type, teleport, quicker walking and running. The rope binds: click a log with two others by it, click the bunch to tie it to Juno.
+- Joan in her own body, looking at you as you come near. Shadows start at people's feet, so nobody seems to hover.
 - Talking in three tones, a story for each neighbour, favours, your name in the valley.
 - Gathering, Bram's way, channels, wages, bed, roof, hay time, second valley, lads and Juno finding their way round things.
 - Meadows turn green once the water runs; a ditching spade; the map-drawing page.
