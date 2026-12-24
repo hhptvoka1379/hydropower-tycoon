@@ -145,7 +145,7 @@ func _things(m: Node3D) -> void:
 		await process_frame
 	var todo := {
 		"nothing": func() -> void: pass,
-		"a jump": func() -> void: m.pos = Vector3(-80, m.land.height(-80, 100), 100),      # as \\go does, into tall hay
+		"a jump": func() -> void: m.pos = Vector3(-80, m.land.height(-80, 100), 100),      # as \go does, into tall hay
 		"and back": func() -> void: m.pos = Vector3(9.6, m.land.height(9.6, 8.5), 8.5),
 		"sheet": func() -> void: m.swap("sheet"), "map": func() -> void: m.swap("map"), "pouch": func() -> void: m.swap("pockets"),
 		"wheel": func() -> void: m.swap("wheel"), "hands free": func() -> void: m.swap("wheel"),
