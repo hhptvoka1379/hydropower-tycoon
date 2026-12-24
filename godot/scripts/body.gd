@@ -19,14 +19,16 @@ static func mat() -> StandardMaterial3D:
 	return _mat
 
 ## Ceramic and cloth, for meshes made with `mesh(bones, true)`. `fine` is the size of their threads beside ours.
-static func stuff(fine := 1.0) -> ShaderMaterial:
-	if not _stuff.has(fine):
+static func stuff(fine := 1.0, satin := 0.35) -> ShaderMaterial:
+	var key := Vector2(fine, satin)
+	if not _stuff.has(key):
 		var m := ShaderMaterial.new()
 		m.shader = load("res://scripts/clay.gdshader")
 		m.set_shader_parameter("weave", Weave.all())
 		m.set_shader_parameter("fine", fine)
-		_stuff[fine] = m
-	return _stuff[fine]
+		m.set_shader_parameter("satin", satin)
+		_stuff[key] = m
+	return _stuff[key]
 
 ## Turns direction `d0` (with `h0` to one side of it) into `d` and `h`.
 static func turn(d0: Vector3, h0: Vector3, d: Vector3, h: Vector3) -> Basis:

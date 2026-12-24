@@ -4,6 +4,8 @@ render_mode cull_back;
 // it is, so that threads stay on the coat when the coat moves; CUSTOM1 which way it faced there, and how hollow it lies.
 #include "res://scripts/people.gdshaderinc"
 
+uniform float satin = 0.35;          // how dull the glaze on skin is: a face of few planes would flash
+
 varying vec3 rest;
 varying vec3 faced;
 varying float hollow;
@@ -50,7 +52,7 @@ void fragment() {
 	if (kind < 2) {
 		flesh = kind == 0 ? 0.6 + clamp(-hollow * 1.4, 0.0, 0.4) : 0.0;
 		nap = 0.0;
-		dull = kind == 0 ? 0.35 : 0.3;
+		dull = kind == 0 ? satin : 0.3;
 		c = glazed(c, hollow);
 		c *= 1.0 - 0.10 * here * (1.0 - high);
 	} else {

@@ -22,6 +22,8 @@ const WHO := {
 const SKIN := Color(0.62, 0.45, 0.355)
 const LINEN := Color(0.62, 0.575, 0.48)
 const LEATHER := Color(0.3, 0.215, 0.15)
+const THREAD := 1.1          # how thick, against Hob's
+const SATIN := 0.75          # how dull the glaze on a face
 const HAIR := [Color(0.3, 0.215, 0.15), Color(0.42, 0.31, 0.19), Color(0.24, 0.185, 0.145), Color(0.45, 0.4, 0.35), Color(0.45, 0.27, 0.15)]
 
 # Bones. Paired ones go left then right. Every bone is moved on its own by _stand().
@@ -129,7 +131,7 @@ func person(coat: Color, breeches: Color, hat: Color, tall_ := 1.7) -> void:
 	_trunk(clay, coat, stout, lad)
 	var hair: Color = HAIR[rng.randi() % HAIR.size()]
 	_head(clay, hair, hat, lad, rng)
-	bones = Body.skeleton(self, clay.mesh(true), COUNT)
+	bones = Body.skeleton(self, clay.mesh(true, true), COUNT, Body.stuff(THREAD, SATIN))
 	_stand(0.0)
 
 func _legs(clay: Body.Clay, breeches: Color, stout: float, lad: bool) -> void:
@@ -137,11 +139,13 @@ func _legs(clay: Body.Clay, breeches: Color, stout: float, lad: bool) -> void:
 	var ix0 := clay.ix.size()
 	var g := lerpf(1.0, stout, 0.5)
 	var hose := LINEN.darkened(0.12) if not lad else Color(0.45, 0.42, 0.37)
+	clay.kind = Body.KNIT
 	# Stockings: the calf sits high and to the back.
 	var rows := []
 	for q in [[0.49, 0.052, 0.056, 0.056, -0.008], [0.43, 0.051, 0.05, 0.062, -0.004], [0.36, 0.055, 0.046, 0.074, 0.0], [0.29, 0.05, 0.043, 0.064, 0.004], [0.2, 0.038, 0.038, 0.045, 0.008], [0.12, 0.033, 0.036, 0.04, 0.01], [0.07, 0.036, 0.042, 0.044, 0.01]]:
 		rows.append([Vector3(0.1, q[0], q[4]), Vector3(q[1], q[2], q[3]) * g, hose, SHIN, FOOT, smoothstep(0.13, 0.08, q[0])])
 	clay.tube(rows, 9, Vector3.FORWARD, 1, Callable(), 2.0, 0)
+	clay.kind = Body.TWILL
 	# Breeches, full in the thigh and tied below the knee.
 	rows = []
 	for q in [[0.93, 0.08, 0.088, 0.1, 0.0, 0.085], [0.84, 0.084, 0.094, 0.104, 0.0, 0.09], [0.73, 0.084, 0.092, 0.094, 0.0, 0.098], [0.6, 0.08, 0.088, 0.084, -0.004, 0.103], [0.5, 0.075, 0.084, 0.078, -0.012, 0.102], [0.445, 0.07, 0.07, 0.074, -0.008, 0.1], [0.425, 0.054, 0.056, 0.063, -0.005, 0.1]]:
@@ -149,6 +153,7 @@ func _legs(clay: Body.Clay, breeches: Color, stout: float, lad: bool) -> void:
 	var sag := func(a: float, t: float) -> float: return 1.0 + 0.045 * sin(a * 4.0 + t * 7.0) * t
 	clay.tube(rows, 10, Vector3.FORWARD, 1, sag, 2.0, 0)
 	clay.tube([[Vector3(0.1, 0.434, -0.006), Vector3(0.057, 0.061, 0.067) * g, breeches.darkened(0.3), SHIN], [Vector3(0.1, 0.412, -0.005), Vector3(0.0545, 0.056, 0.0655) * g, breeches.darkened(0.3), SHIN]], 9, Vector3.FORWARD, 1, Callable(), 2.0, 0)
+	clay.kind = Body.GLAZE
 	# Shoes, with a heel, a tongue and a buckle.
 	rows = []
 	for q in [[0.066, 0.05, 0.02, 0.028], [0.058, 0.052, 0.032, 0.042], [0.01, 0.052, 0.036, 0.05], [-0.05, 0.043, 0.045, 0.042], [-0.1, 0.034, 0.05, 0.033], [-0.15, 0.028, 0.043, 0.026], [-0.178, 0.022, 0.025, 0.018]]:
@@ -182,11 +187,14 @@ func _arms(clay: Body.Clay, sleeve: Color, coat: Color, stout: float, coated: bo
 	rows.append([ELBOW.lerp(WRIST, 0.42), Vector3(0.045, 0.047, 0.046) * g, sleeve, FORE])
 	rows.append([ELBOW.lerp(WRIST, 0.74), Vector3(0.039 if coated else 0.043, 0.041, 0.041), sleeve, FORE])
 	rows.append([ELBOW.lerp(WRIST, 0.93), Vector3(0.036 if coated else 0.03, 0.038 if coated else 0.031, 0.038 if coated else 0.03), sleeve, FORE])
+	clay.kind = Body.TWILL if coated else Body.LINEN
 	var crease := func(a: float, t: float) -> float: return 1.0 + 0.05 * sin(a * 3.0 + t * 24.0) * smoothstep(0.1, 0.45, t)
 	clay.tube(rows, 10, Vector3.FORWARD, 1, crease, 2.0, 1)
 	if coated:        # a deep turned-back cuff, with linen showing under it
 		clay.tube([[ELBOW.lerp(WRIST, 0.94), Vector3(0.036, 0.038, 0.038), coat.darkened(0.12), FORE], [ELBOW.lerp(WRIST, 0.93), Vector3(0.05, 0.053, 0.053), coat.darkened(0.12), FORE], [ELBOW.lerp(WRIST, 0.56), Vector3(0.056, 0.059, 0.059), coat.darkened(0.08), FORE], [ELBOW.lerp(WRIST, 0.55), Vector3(0.045, 0.047, 0.047), coat.darkened(0.2), FORE]], 10, Vector3.FORWARD, 1, Callable(), 2.0, 0)
+	clay.kind = Body.LINEN
 	clay.tube([[ELBOW.lerp(WRIST, 0.9), Vector3(0.029, 0.03, 0.03), LINEN, FORE], [ELBOW.lerp(WRIST, 0.95), Vector3(0.034, 0.036, 0.036), LINEN, FORE], [ELBOW.lerp(WRIST, 1.02), Vector3(0.028, 0.032, 0.032), LINEN.darkened(0.1), FORE], [ELBOW.lerp(WRIST, 1.0), Vector3(0.02, 0.022, 0.022), LINEN.darkened(0.3), FORE]], 8, Vector3.FORWARD, 1, Callable(), 2.0, 0)
+	clay.kind = Body.SKIN
 	# The hand hangs edge-on: palm to the thigh, thumb to the front.
 	var down := (KNUCKLE - WRIST).normalized()
 	clay.tube([[WRIST - down * 0.02, Vector3(0.0165, 0.024, 0.024), SKIN, FORE], [WRIST + down * 0.012, Vector3(0.017, 0.025, 0.025), SKIN, FORE, PALM, 0.6], [WRIST + down * 0.045, Vector3(0.0165, 0.034, 0.036), SKIN, PALM], [KNUCKLE, Vector3(0.0145, 0.04, 0.037), SKIN, PALM, FIST, 0.3], [KNUCKLE + down * 0.012, Vector3(0.008, 0.032, 0.03), SKIN, PALM, FIST, 0.6]], 9, Vector3.FORWARD, 1, Callable(), 2.4, 2)
@@ -209,6 +217,7 @@ func _trunk(clay: Body.Clay, coat: Color, stout: float, lad: bool) -> void:
 		var paunch := (stout - 1.0) * smoothstep(1.35, 1.1, y) * smoothstep(0.75, 1.0, y)
 		var broad := lerpf(stout, 1.0, smoothstep(1.28, 1.44, y))
 		rows.append([Vector3(0, y, q[4]), Vector3(q[1] * broad, q[2] * (broad + paunch * 1.6), q[3] * broad), coat, HIPS, CHEST, smoothstep(0.96, 1.2, y)])
+	clay.kind = Body.TWILL
 	var skirt := func(a: float, t: float) -> float:
 		var low := smoothstep(0.35, 0.0, t)
 		return 1.0 + low * 0.055 * sin(a * 6.0 + 0.6) - 0.09 * low * exp(-pow(wrapf(a - PI * 0.5, -PI, PI) * 7.0, 2.0)) + 0.012 * sin(a * 5.0 + t * 19.0)
@@ -236,13 +245,17 @@ func _trunk(clay: Body.Clay, coat: Color, stout: float, lad: bool) -> void:
 		for x in [-0.012, 0.0, 0.016]:
 			strip.append(Vector3(x, y, front.call(y) - (0.0095 if x < 0.01 else 0.002)))
 	var placket := clay.sheet(strip, 3, coat.darkened(0.3), 0, true)
+	clay.kind = Body.GLAZE
 	for i in 6:
 		var y := 1.09 + i * 0.053
 		clay.ball(Vector3(0.0, y, front.call(y) - 0.0105), Vector3(0.0085, 0.0085, 0.006), Color(0.52, 0.45, 0.32), 5, 3)
 	clay.bind(placket, func(p: Vector3) -> Array: return [HIPS, CHEST, smoothstep(0.96, 1.2, p.y)])
+	clay.kind = Body.LEATHER
 	var w: Vector3 = rows[3][1]
 	clay.tube([[Vector3(0, 1.008, 0), w * 1.045, LEATHER, HIPS, CHEST, 0.12], [Vector3(0, 1.012, 0), w * 1.07, LEATHER, HIPS, CHEST, 0.12], [Vector3(0, 1.046, 0), w * 1.065, LEATHER, HIPS, CHEST, 0.25], [Vector3(0, 1.05, 0), w * 1.03, LEATHER, HIPS, CHEST, 0.25]], 20, Vector3.FORWARD, 1, Callable(), 2.35, 0)
+	clay.kind = Body.GLAZE
 	clay.block(Vector3(0.0, 1.029, -w.y * 1.07 - 0.002), Vector3(0.04, 0.036, 0.008), Color(0.58, 0.5, 0.33), HIPS)
+	clay.kind = Body.LINEN
 	# A falling collar of linen, open at the throat.
 	var collar := PackedVector3Array()
 	for i in 15:
@@ -305,6 +318,7 @@ func _head(clay: Body.Clay, hair: Color, hat: Color, lad: bool, rng: RandomNumbe
 		p.z -= bridge * (nose - 1.0) * 0.013
 		p.z += smoothstep(0.012, 0.0, absf(p.y - 0.127)) * smoothstep(-0.05, -0.08, p.z) * (1.0 - brow) * 0.004
 		return low + Vector3(p.x, p.y * long, p.z)
+	clay.kind = Body.SKIN
 	var pts := _heads()
 	var cheek := Color(0.64, 0.4, 0.32)
 	for i in pts.size():
@@ -331,9 +345,13 @@ func _head(clay: Body.Clay, hair: Color, hat: Color, lad: bool, rng: RandomNumbe
 	clay.tube([[Vector3(0, 1.43, 0.014), Vector3(0.06, 0.05, 0.052), SKIN.darkened(0.12), CHEST, HEAD, 0.0], [Vector3(0, 1.47, 0.008), Vector3(0.05, 0.05, 0.052), SKIN.darkened(0.08), CHEST, HEAD, 0.4], [Vector3(0, 1.51, 0.004), Vector3(0.05, 0.048, 0.054), SKIN.darkened(0.1), HEAD], [Vector3(0, 1.545, 0.004), Vector3(0.05, 0.045, 0.06), SKIN.darkened(0.15), HEAD]], 10, Vector3.FORWARD, 1, Callable(), 2.0, 0)
 	for s in [-1.0, 1.0]:
 		var e: Vector3 = fit.call(Vector3(s * 0.0305, 0.108, -0.0796))
+		clay.kind = Body.GLAZE
 		_eye(clay, e, s, hair)
+		clay.kind = Body.SKIN
 		clay.ball(low + Vector3(s * 0.0745 * lerpf(jaw, 1.0, 0.8), 0.098, 0.008), Vector3(0.0085, 0.03, 0.017), SKIN.lerp(cheek, 0.4), 7, 5, HEAD, Basis(Vector3.UP, s * 0.35) * Basis(Vector3.RIGHT, 0.2))
+	clay.kind = Body.GLAZE
 	_hair(clay, low, hair, lad, long, rng)
+	clay.kind = Body.FELT
 	_hat(clay, low + Vector3(0, 0.152 * long, 0.004), hat, lad, rng)
 	var big := 1.09 if lad else 1.0
 	for i in range(from, clay.v.size()):

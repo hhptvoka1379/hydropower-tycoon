@@ -44,7 +44,7 @@ func person(coat_: Color, two: Color, hat: Color, tall_ := 1.7) -> void:
 	_arms(clay, LINEN, coat_, 0.86, false)
 	_gown(clay, coat_, two, stout)
 	_head(clay, HAIR[rng.randi() % HAIR.size()], hat, true, rng)
-	bones = Body.skeleton(self, clay.mesh(true), COUNT)
+	bones = Body.skeleton(self, clay.mesh(true, true), COUNT, Body.stuff(THREAD, SATIN))
 	_stand(0.0)
 
 func _gown(clay: Body.Clay, cloth: Color, apron: Color, stout: float) -> void:
@@ -52,6 +52,7 @@ func _gown(clay: Body.Clay, cloth: Color, apron: Color, stout: float) -> void:
 	var rows := []
 	for q in [[0.1, 0.3, 0.275, 0.3, 0.0], [0.35, 0.272, 0.24, 0.268, 0.0], [0.65, 0.235, 0.195, 0.226, 0.002], [0.88, 0.2, 0.152, 0.182, 0.004], [0.98, 0.17, 0.124, 0.142, 0.004], [1.04, 0.14, 0.106, 0.106, 0.002]]:
 		rows.append([Vector3(0, q[0], q[4]), Vector3(q[1] * lerpf(1.0, stout, 0.6), q[2] * lerpf(1.0, stout, 0.7), q[3] * lerpf(1.0, stout, 0.6)), cloth, HIPS])
+	clay.kind = Body.TWILL
 	var fold := func(a: float, t: float) -> float:
 		var low := smoothstep(1.0, 0.1, t)
 		return 1.0 + low * (0.05 * sin(a * 11.0 + 0.5) + 0.028 * sin(a * 7.0 + t * 3.0)) + 0.01 * sin(a * 23.0) * smoothstep(0.6, 1.0, t)
@@ -77,8 +78,10 @@ func _gown(clay: Body.Clay, cloth: Color, apron: Color, stout: float) -> void:
 			var t := clampf((y - 0.1) / 0.94, 0.0, 1.0)
 			var g: float = fold.call(a, t) + 0.045 + 0.015 * sin(a * 9.0)
 			pts.append(Vector3(cos(a) * size.x, y, -sin(a) * size.y) * Vector3(g, 1, g))
+	clay.kind = Body.LINEN
 	clay.sheet(pts, 9, apron, 0, true)
 	clay.bind(from, skirt)
+	clay.kind = Body.TWILL
 	# The bodice, laced in front, over a shift.
 	from = clay.v.size()
 	var b := lerpf(1.0, stout, 0.8)
@@ -86,6 +89,7 @@ func _gown(clay: Body.Clay, cloth: Color, apron: Color, stout: float) -> void:
 	for q in [[1.0, 0.147, 0.112, 0.108, 0.002], [1.06, 0.138, 0.106, 0.1, 0.002], [1.14, 0.148, 0.122, 0.102, 0.002], [1.225, 0.158, 0.146, 0.108, 0.004], [1.29, 0.163, 0.138, 0.112, 0.006], [1.35, 0.163, 0.102, 0.108, 0.01], [1.395, 0.145, 0.075, 0.088, 0.013]]:
 		body_.append([Vector3(0, q[0], q[4]), Vector3(q[1] * b, q[2] * b, q[3] * b), cloth.darkened(0.12), HIPS, CHEST, smoothstep(0.98, 1.15, q[0])])
 	clay.tube(body_, 26, Vector3.FORWARD, 2, Callable(), 2.15, 0)
+	clay.kind = Body.LINEN
 	clay.tube([[Vector3(0, 1.385, 0.013), Vector3(0.148, 0.078, 0.09) * b, LINEN, CHEST], [Vector3(0, 1.42, 0.014), Vector3(0.108, 0.064, 0.076), LINEN, CHEST], [Vector3(0, 1.452, 0.014), Vector3(0.062, 0.054, 0.058), LINEN, CHEST]], 22, Vector3.FORWARD, 2, Callable(), 2.1, 0)
 	for i in 6:
 		var y := 1.05 + i * 0.045
@@ -121,6 +125,7 @@ func _hat(clay: Body.Clay, at_: Vector3, hat: Color, lad: bool, rng: RandomNumbe
 		super._hat(clay, at_, hat, lad, rng)
 		return
 	var low := at_ - Vector3(0, 0.152, 0.004)
+	clay.kind = Body.LINEN
 	var pleat := func(a: float, t: float) -> float: return 1.0 + 0.025 * sin(a * 16.0) * smoothstep(0.7, 0.0, t)
 	clay.tube([[low + Vector3(0, 0.088, 0.052), Vector3(0.071, 0.02, 0.062), hat, HEAD], [low + Vector3(0, 0.12, 0.036), Vector3(0.0835, 0.044, 0.082), hat, HEAD], [low + Vector3(0, 0.165, 0.026), Vector3(0.0855, 0.082, 0.086), hat, HEAD], [low + Vector3(0, 0.205, 0.022), Vector3(0.071, 0.073, 0.074), hat, HEAD], [low + Vector3(0, 0.236, 0.022), Vector3(0.04, 0.042, 0.043), hat, HEAD], [low + Vector3(0, 0.244, 0.022), Vector3(0.004, 0.004, 0.004), hat, HEAD]], 24, Vector3.FORWARD, 2, pleat)
 	clay.ball(low + Vector3(0, 0.125, 0.112), Vector3(0.042, 0.038, 0.03), hat.darkened(0.05), 12, 8, HEAD)

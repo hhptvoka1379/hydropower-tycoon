@@ -121,12 +121,14 @@ static func _patches(n: MeshInstance3D, bones: Skeleton3D, paint: Image, orm: Im
 			where = bones.get_bone_name(n.skin.get_bind_bone(most))
 		var wide: float = p.box.size.x * p.whole.x
 		p.kind = Body.TWILL
-		if p.rough[p.rough.size() / 2] < 0.7:
-			p.kind = Body.SKIN if c.r > c.b * 1.25 and c.get_luminance() > 0.3 else Body.GLAZE
+		var rough: float = p.rough[p.rough.size() / 2]
+		var leg := where.begins_with("shin") or where.begins_with("foot")
+		if rough < 0.7:              # hair was painted a little smoother than skin; on a leg it is a buckle
+			p.kind = Body.SKIN if rough > 0.52 and not leg and c.r > c.b * 1.25 and c.get_luminance() > 0.3 else Body.GLAZE
+		elif leg and wide < 0.6:
+			p.kind = Body.KNIT
 		elif c.get_luminance() > 0.55 and c.s < 0.35:
 			p.kind = Body.LINEN
-		elif where.begins_with("shin") and wide < 0.6:
-			p.kind = Body.KNIT
 		elif where == "head":
 			p.kind = Body.FELT
 		if OS.has_environment("WORN"):
