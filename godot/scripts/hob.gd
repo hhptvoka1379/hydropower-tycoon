@@ -305,12 +305,41 @@ func _timber(on: Callable) -> Array:
 		return []
 	if s.jam.leak < s.jam.leak_most * 0.55 and s.jam.level > s.up + s.jam.leak_to + 0.1:
 		return on.call("bleed", null, Vector3(s.at.x + 0.6, land.height(s.at.x + 0.6, s.at.y + 0.8) + 0.2, s.at.y + 0.8))
-	var may: Array = s.jam.logs.filter(func(p: Dictionary) -> bool: return s.jam.effort(p) < s.jam.hands * 2.0 and s.jam.above(p.id).is_empty())
-	if may.is_empty():
-		return []
-	may.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.a.y + p.b.y > q.a.y + q.b.y)
-	var top: Dictionary = may[0]
-	return on.call("brush" if top.brush else "lever", null, (top.a + top.b) * 0.5)
+	var got := _next_log(s)
+	return on.call(got[0], null, got[1]) if got else []
+
+var pointed := {}            # log id -> how often he has sent you to it, until something comes out
+var had := -1
+
+## The highest log that will come and that you can get at from the bed below: [what to do, where to click].
+func _next_log(s: Node3D) -> Array:
+	if had != s.jam.logs.size():
+		had = s.jam.logs.size()
+		pointed.clear()
+	var may: Array = s.jam.logs.filter(func(p: Dictionary) -> bool: return s.jam.effort(p) < s.jam.hands * 1.9 and s.timber.has(p.id))
+	var rank := func(p: Dictionary) -> float: return (p.a.y + p.b.y) * 0.5 - s.jam.above(p.id).size() * 0.5 - float(pointed.get(p.id, 0)) * 1.5
+	may.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return rank.call(p) > rank.call(q))
+	for p: Dictionary in may:
+		if p.brush and not s.brush.get(p.id, []).is_empty():
+			return ["brush", s.brush[p.id][-1].global_position, p.id]
+		for t: float in [0.5, 0.3, 0.7, 0.15, 0.85]:
+			var on: Vector3 = p.a.lerp(p.b, t)
+			if _reached(s, on, s.timber[p.id]):
+				return ["lever", on, p.id]
+	return []
+
+## Could you click this from in front of it, standing on the bed or on the bank?
+func _reached(s: Node3D, on: Vector3, thing: Node3D) -> bool:
+	for off: float in [1.6, 2.6]:
+		var x := clampf(on.x, s.at.x - 6.0, s.at.x + 6.0)
+		var z: float = maxf(s.at.y + 1.0, on.z + off)
+		var eye := Vector3(x, land.height(x, z) + 1.62, z)
+		if eye.distance_to(on) > 4.3:
+			continue
+		var hit: Dictionary = m.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(eye, eye + (on - eye).normalized() * 4.6, 1 | 2 | 4 | 16))
+		if hit and hit.collider.get_meta("thing", null) == thing:
+			return true
+	return false
 
 func _price() -> int:
 	return Days.horse_cost(tale.day)
@@ -343,6 +372,10 @@ func _say(what: String, on: RigidBody3D, at: Vector3, with: Variant) -> void:
 	if spot == Vector3.INF:
 		return                      # nowhere to be seen: another time
 	body.hurry()
+	if what in ["lever", "brush"]:
+		var got := _next_log(m.place.site)
+		if got:
+			pointed[got[2]] = pointed.get(got[2], 0) + 1
 	words = hints.say(what, m.played, with)
 	long = 1.4 + words.length() * 0.047
 	_write(words)

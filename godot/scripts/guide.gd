@@ -291,7 +291,8 @@ func jobs() -> Array[Dictionary]:
 func chosen() -> Dictionary:
 	var next_ := Jobs.next(tale, m.hour)
 	var want: String = tale.kept.get("chosen", "")
-	if want != "" and not (tale.kept.has("days") and tale.kept.days.straw > 0):
+	var first: bool = next_.get("id", "") in ["work", "meet", "bed"] or (tale.kept.has("days") and tale.kept.days.straw > 0)
+	if want != "" and not first:
 		for j in Jobs.all(tale, m.hour):
 			if j.id == want and not j.done:
 				return _fit_to_now(j)
