@@ -94,7 +94,7 @@ def pose_talk(P,t,T=3.0):
 WALK_T=round(MV['step']*FPS)/FPS; V=MV['walk']; DUTY=0.61; FT=(1.10 if body.MAN else 1.0)*K; HEEL,BALL,ANK=0.057*FT,0.170*FT,0.089*K; WIDE=(0.074 if body.MAN else 0.078)*K
 def _planted(p):
     """ankle and tilt (toe up +) while the foot is on the ground"""
-    y=V*WALK_T*(p-0.295); pitch=float(np.interp(p,[0,0.045,0.10,0.38,0.50,DUTY],[15,8,0,0,-9,-31])); a=rad(pitch)
+    y=V*WALK_T*(p-0.295); pitch=float(np.interp(p,[0,0.045,0.10,0.44,0.53,DUTY],[11,6,0,0,-5,-19])); a=rad(pitch)
     if pitch>=0: py,ry=y+HEEL,-HEEL           # about the heel (behind is +y)
     else: py,ry=y-BALL,BALL
     return py+ry*math.cos(a)+ANK*math.sin(a),-ry*math.sin(a)+ANK*math.cos(a),pitch
@@ -102,7 +102,7 @@ def foot_cycle(p):
     if p<=DUTY: return _planted(p)
     u=(p-DUTY)/(1-DUTY); y0,z0,_=_planted(DUTY); y1,z1,_=_planted(0.0); d=(1-DUTY)*V*WALK_T*0.8
     h=lambda a,b,m0,m1:(2*u**3-3*u*u+1)*a+(u**3-2*u*u+u)*m0+(-2*u**3+3*u*u)*b+(u**3-u*u)*m1
-    lift=0.016*K*math.sin(math.pi*u)+0.016*K*min(1,u/0.10)*min(1,(1-u)/0.14)+0.030*K*math.exp(-((u-0.30)/0.22)**2)*math.sin(math.pi*u); return h(y0,y1,d,d),h(z0,z1,0.05*K,-0.04*K)+lift,float(np.interp(u,[0,0.16,0.45,0.70,1],[-31,-38,-12,9,15]))
+    lift=0.016*K*math.sin(math.pi*u)+0.016*K*min(1,u/0.10)*min(1,(1-u)/0.14)+0.030*K*math.exp(-((u-0.30)/0.22)**2)*math.sin(math.pi*u); return h(y0,y1,d,d),h(z0,z1,0.05*K,-0.04*K)+lift,float(np.interp(u,[0,0.16,0.45,0.70,1],[-19,-22,-8,7,11]))
 def pelvis(p): c=math.cos(2*math.pi*p); st=math.sin(2*math.pi*(p-0.05)); return Rz(rad(-6*c*MV['roll']))@Ry(rad(-2.6*st*MV['roll'])),c,st
 _ride=None
 def ride(P):
