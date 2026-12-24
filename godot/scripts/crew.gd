@@ -81,6 +81,7 @@ func _recall() -> void:
 		return
 	yard = k.yard
 	if k.day != m.tale.day:
+		rented = rented and land.beyond       # home on another day: she is to be asked for again
 		_morning(k.here, m.tale.day)
 		return
 	for i in mini(lads.size(), k.lads.size()):
@@ -109,7 +110,7 @@ func _led() -> bool:
 ## The sun is down: whoever was hired for the day goes home. By morning they are at the jam in hand, to be asked;
 ## the horse only where she can get to.
 func day_over() -> void:
-	if rented and not pulling:
+	if rented and not pulling and (not land.beyond or Juno.done(m.tale)):      # over the hill she stays until the river runs
 		rented = false
 		_untie()
 		place.bram.say("That’s her day done." if Juno.done(m.tale) else "That’s her day done. %s again, if you want her tomorrow." % Talk.pence(Name.of(m.tale).price(Days.horse_cost(m.tale.day + 1), "bram")))

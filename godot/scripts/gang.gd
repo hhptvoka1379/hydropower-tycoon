@@ -3,8 +3,9 @@ extends Node
 ## middle, the far side by the ferry. Whichever third of the river is clear first, everyone rests, then goes on.
 
 const Name := preload("res://logic/name.gd")
+const Juno := preload("res://logic/juno.gd")
 const REST := 45.0           # how long they sit, in seconds. Shout them to work sooner if you like. Trial number
-## Trial lines. East to west; who says it, and what. The last third is told by the river itself.
+## Trial lines. East to west; who says it, and what.
 const LINES := [
 	[["lad0", "That’s the near side. Sit down before you fall down."], ["lad1", "Mam sent a loaf. It was a whole one when I set out."]],
 	[["lad0", "That’s the heart out of her. I’ll be telling this till I’m old."], ["lad1", "You’ll be telling it by supper."]],
@@ -39,15 +40,23 @@ func _come() -> void:
 static func owes(tale: RefCounted, who: String) -> bool:
 	return tale.has("helped", {who = who}) or Name.of(tale).to(who) > 0
 
+## Bram brings Juno for nothing, as long as she still works.
+static func brings_juno(tale: RefCounted) -> bool:
+	return owes(tale, "bram") and not Juno.done(tale)
+
 func _process(dt: float) -> void:
-	if site.jam.logs.size() != _seen:
+	if site.jam.logs.size() != _seen or (site.opened and false in clear):
 		var first := _seen < 0           # come back to it half done: no rest for what was cleared before
 		_seen = site.jam.logs.size()
+		var now := -1
 		for k in 3:
-			if not clear[k] and site.jam.gone(2 - k, 3):
+			if not clear[k] and (site.opened or site.jam.gone(2 - k, 3)):      # once the river runs no part of it is shut
 				clear[k] = true
 				if not first:
-					_rest(k)
+					now = k
+					m.tale.tell("rested", {jam = 4, stage = k + 1})
+		if now >= 0:
+			_rest(now)
 	if rest > 0.0:
 		rest -= dt
 		if idle.any(func(i: int) -> bool: return m.crew.lads[i].work):
@@ -57,7 +66,6 @@ func _process(dt: float) -> void:
 				m.crew.to_work(i)
 
 func _rest(k: int) -> void:
-	m.tale.tell("rested", {jam = 4, stage = k + 1})
 	if rest <= 0.0:
 		idle.assign(range(m.crew.lads.size()).filter(func(i: int) -> bool: return m.crew.lads[i].work))
 	rest = REST

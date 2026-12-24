@@ -94,7 +94,7 @@ func _whole(w: Node, hire: bool, i: int) -> void:
 	w.tell("drained to %.2f, leak %.4f" % [s.jam.level - s.up, s.jam.leak])
 	await w.out_with_it(from + 7200.0)
 	var mins: float = (m.played - from) / 60.0
-	check("jam %d is cleared %s (%d of %d on the pile, %d still in it, %d floods)" % [n + 1, "with Juno" if hire else "with your own two hands", s.pile.pile.size(), many, s.jam.logs.size(), s.jam.floods], s.done and w.loose_in_stream().is_empty())
+	check("%s is cleared %s (%d of %d on the pile, %d still in it, %d floods)" % ["the great jam" if great else "jam %d" % (n + 1), "with Juno" if hire else "with your own two hands", s.pile.pile.size(), many, s.jam.logs.size(), s.jam.floods], s.done and w.loose_in_stream().is_empty())
 	if great:
 		check("each third had its rest (%s)" % [range(1, 4).map(func(k: int) -> bool: return m.tale.has("rested", {jam = 4, stage = k}))], range(1, 4).all(func(k: int) -> bool: return m.tale.has("rested", {jam = 4, stage = k})))
 	check("and it is told", m.tale.has("finished", {jam = n}))

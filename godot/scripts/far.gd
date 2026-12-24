@@ -408,7 +408,7 @@ func _recall(k: Dictionary) -> void:
 	m.pockets.satchel = k.satchel
 	m.hour = k.hour
 	m.took = k.took
-	m.crew.rented = k.horse
+	m.crew.rented = k.horse or (far and Gang.brings_juno(m.tale))
 	m.crew.hauled = k.hauled
 	for i in 8:
 		if m.hands.current() == k.tool:
