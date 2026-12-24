@@ -2,7 +2,11 @@ extends RefCounted
 ## Clay for hands, people, the horse and bags: tapered tubes made of rings, soft lumps melted into
 ## one skin, and bones to bend them. Everything on one figure goes into a single mesh.
 
+const Weave := preload("res://scripts/weave.gd")
+enum { SKIN, GLAZE, LINEN, TWILL, KNIT, FELT, LEATHER }      # what a point is made of: Clay.kind
+
 static var _mat: StandardMaterial3D
+static var _stuff := {}
 
 ## The one material: colour comes from the points of the mesh.
 static func mat() -> StandardMaterial3D:
@@ -13,6 +17,16 @@ static func mat() -> StandardMaterial3D:
 		_mat.roughness = 0.95
 		_mat.metallic_specular = 0.15
 	return _mat
+
+## Ceramic and cloth, for meshes made with `mesh(bones, true)`. `fine` is the size of their threads beside ours.
+static func stuff(fine := 1.0) -> ShaderMaterial:
+	if not _stuff.has(fine):
+		var m := ShaderMaterial.new()
+		m.shader = load("res://scripts/clay.gdshader")
+		m.set_shader_parameter("weave", Weave.all())
+		m.set_shader_parameter("fine", fine)
+		_stuff[fine] = m
+	return _stuff[fine]
 
 ## Turns direction `d0` (with `h0` to one side of it) into `d` and `h`.
 static func turn(d0: Vector3, h0: Vector3, d: Vector3, h: Vector3) -> Basis:
@@ -37,7 +51,7 @@ static func about(p: Vector3, b: Basis) -> Transform3D:
 	return Transform3D(b, p - b * p)
 
 ## A loose skeleton: every bone is moved on its own, and starts with the figure as it was modelled.
-static func skeleton(parent: Node3D, mesh: Mesh, bones: int) -> Skeleton3D:
+static func skeleton(parent: Node3D, mesh: Mesh, bones: int, with: Material = null) -> Skeleton3D:
 	var sk := Skeleton3D.new()
 	var skin := Skin.new()
 	for b in bones:
@@ -47,7 +61,7 @@ static func skeleton(parent: Node3D, mesh: Mesh, bones: int) -> Skeleton3D:
 	var mi := MeshInstance3D.new()
 	mi.mesh = mesh
 	mi.skin = skin
-	mi.material_override = mat()
+	mi.material_override = with if with else mat()
 	sk.add_child(mi)
 	mi.skeleton = NodePath("..")
 	return sk
@@ -59,6 +73,8 @@ class Clay:
 	var ix := PackedInt32Array()
 	var bone := PackedInt32Array()
 	var weight := PackedFloat32Array()
+	var kind := 0                      # what the next points are made of
+	var kinds := PackedByteArray()
 
 	func point(p: Vector3, col: Color, a := 0, b := 0, w := 0.0, normal := Vector3.ZERO) -> int:
 		v.append(p)
@@ -66,6 +82,7 @@ class Clay:
 		c.append(col)
 		bone.append_array([a, b, 0, 0])
 		weight.append_array([1.0 - w, w, 0.0, 0.0])
+		kinds.append(kind)
 		return v.size() - 1
 
 	func tri(a: int, b: int, d: int) -> void:
@@ -220,6 +237,18 @@ class Clay:
 						quad(a, a + wide, a + wide + 1, a + 1)
 		return from
 
+	## Take in what was made apart, on another thread.
+	func join(o: Clay) -> void:
+		var from := v.size()
+		v.append_array(o.v)
+		n.append_array(o.n)
+		c.append_array(o.c)
+		bone.append_array(o.bone)
+		weight.append_array(o.weight)
+		kinds.append_array(o.kinds)
+		for i in o.ix:
+			ix.append(i + from)
+
 	## Recolour what was added since `from`: fn(point, colour) gives the new colour.
 	func paint(from: int, fn: Callable) -> void:
 		for i in range(from, v.size()):
@@ -243,6 +272,7 @@ class Clay:
 			var m := n[i]
 			n.append(Vector3(-m.x, m.y, m.z))
 			c.append(c[i])
+			kinds.append(kinds[i])
 			for k in 4:
 				var b := bone[i * 4 + k]
 				bone.append(b + 1 if b >= pairs else b)
@@ -250,7 +280,7 @@ class Clay:
 		for t in range(ix0, ix.size(), 3):
 			tri(ix[t] + shift, ix[t + 2] + shift, ix[t + 1] + shift)
 
-	func mesh(bones := false) -> ArrayMesh:
+	func mesh(bones := false, stuffs := false) -> ArrayMesh:
 		var sum := PackedVector3Array()
 		sum.resize(v.size())
 		for t in range(0, ix.size(), 3):
@@ -273,9 +303,36 @@ class Clay:
 		if bones:
 			a[Mesh.ARRAY_BONES] = bone
 			a[Mesh.ARRAY_WEIGHTS] = weight
+		var flags := 0
+		if stuffs:
+			_custom(a)
+			flags = Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT | Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT
 		var m := ArrayMesh.new()
-		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a)
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, a, [], {}, flags)
 		return m
+
+	## Where each point was modelled and of what; which way it faced; and how far its neighbours stand out before it.
+	func _custom(a: Array) -> void:
+		var hollow := PackedFloat32Array()
+		var near := PackedInt32Array()
+		hollow.resize(v.size())
+		near.resize(v.size())
+		for t in range(0, ix.size(), 3):
+			for e in 3:
+				var p := ix[t + e]
+				var q := ix[t + (e + 1) % 3]
+				var d := (v[q] - v[p]).normalized()
+				hollow[p] += n[p].dot(d)
+				hollow[q] -= n[q].dot(d)
+				near[p] += 1
+				near[q] += 1
+		var c0 := PackedFloat32Array()
+		var c1 := PackedFloat32Array()
+		for i in v.size():
+			c0.append_array([v[i].x, v[i].y, v[i].z, kinds[i]])
+			c1.append_array([n[i].x, n[i].y, n[i].z, clampf(hollow[i] / maxi(near[i], 1) * 3.0, -1.0, 1.0)])
+		a[Mesh.ARRAY_CUSTOM0] = c0
+		a[Mesh.ARRAY_CUSTOM1] = c1
 
 	func node(parent: Node3D) -> MeshInstance3D:
 		var mi := MeshInstance3D.new()
