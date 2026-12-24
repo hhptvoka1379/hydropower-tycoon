@@ -5,10 +5,12 @@ For the main session, after a break or a compaction. Read this first, then `deci
 - **All building is done by the side session on the other Mac.** The person wants it so: "don't use our agents put it in the mailbox to be picked up". No agents here. The main session writes letters, reads what comes, checks it, joins it, and answers the person.
 - **Usage:** the person said 10% of the five hours were left at 13:10 UTC. Do little: wake, join, push, one short answer.
 - **The person plays later today,** from the play command (`godot/play.sh`). No agent plays the game through: "too many tokens". They have not yet said anything about Hob, the village, the new faces or the walks.
+- **17:25 UTC: the person waits for the strokes** ("I mean we can wait"). The great jam, sounds, grass (side-joined 7f51b48) and `\credits` are joined in the worktree `post` and being checked; push them together with the strokes, not before. Letter 10 says so.
+- **Their exporter** on the other Mac misses the transcripts of `side.sh`. They have a prompt for Claude there that finds out why; change `side.sh` once they bring back its answer.
 - **In their game now:** Hob, jobs on the map, red-rag pole, `\skip`, village and church, roof help, Joan, Thomas and Pike with new bodies, Juno's last days and the ending (reached only once the great jam is in), a real bell, the finished logs.
 
 ## The mailbox
-Letters go at the top of `handoff/side/FROM-MAIN.md`, numbered; the last is **9**. Push them to the work branch. It answers in `handoff/side/PROGRESS.md` on `claude/side-joined`; it had read 1 to 6 at 13:10. A letter gets answered in seconds to half an hour.
+Letters go at the top of `handoff/side/FROM-MAIN.md`, numbered; the last is **10**. Push them to the work branch. It answers in `handoff/side/PROGRESS.md` on `claude/side-joined`; it had read 1 to 6 at 13:10. A letter gets answered in seconds to half an hour.
 To be woken: `bash handoff/side/watch.sh` in the background (ends at a letter, joined game work, or 75 minutes of silence; start it again each time). Besides that an hourly scheduled task looks in at minute 7.
 
 ## What the other Mac does, in this order (letter 9)
