@@ -6,7 +6,7 @@ owners is out of date), then `decisions.md`, `mistakes.md`, `uncertainties.md`, 
 
 | Who | Parts |
 |---|---|
-| The main session | Hob, jobs on the map, waypoints, villagers, church, every person's body and face, the season; `main.gd`, `paper.gd`, `folk.gd`, `figure.gd`, `guide.gd`, `hob.gd`, `line.gd`, `villagers.gd`, `weather.gd`, `log.md`, `decisions.md`, `questions.md` |
+| The main session | `log.md`, `decisions.md`, `questions.md`, and joining your work into the person's game |
 | **You** | everything below |
 
 ## Your workers
@@ -19,6 +19,9 @@ Each starts from its branch if it has one, works in a worktree of its own and pu
 | **jams** | `handoff/cast/jams.md`: the second, the third and the great jam | `claude/cast-jams`, new | not begun. It starts once timber is joined, because both work on `site.gd` |
 | **sound** | `handoff/cast/sound.md`: real recordings, a proper bell | `claude/cast-sound`, new | not begun. May run beside timber or jams |
 | **grass** | `handoff/cast/grass.md`: cheap, thick grass | `claude/cast-grass`, new | not begun. As soon as a place is free |
+| **stuffs** | `handoff/cast/stuffs.md`: fur, wood, stone and the rest, made by code | `claude/cast-stuffs`, new | not begun. After sound or grass |
+| **work** | `handoff/cast/work.md`: strokes, lads, skills | `claude/cast-work` | begun, unchecked. Part 1 right after the great jam |
+| **cloth** | `handoff/cast/cloth.md`: Hob's body, ceramic and cloth | `claude/cast-cloth`, new | not begun |
 | **ground** | `handoff/cast/ground.md`: the ground up close | `claude/cast-ground`, new | not begun. It starts once timber and jams are joined |
 | **eyes** | the game seen on a real graphics card, see below | `claude/cast-eyes`, new | **skip for now**, see letter 2 |
 

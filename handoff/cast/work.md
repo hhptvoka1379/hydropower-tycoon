@@ -1,5 +1,5 @@
 # The work itself: strokes, lads, skills
-Agent **guide**, branch `claude/cast-work`, new, from `claude/practical-pascal-udkcgt`. Yours for this: the tool part of `main.gd` (`use`, `_tool`, `_prod`, `_heave`), `hands.gd`, `drift.gd` where a log is dragged, `hob.gd`, `hints.gd`, a new `logic/skill.gd`. `crew.gd` is shared with the jams worker on the
+Worker **work** on the other Mac, branch `claude/cast-work`, new, from `claude/practical-pascal-udkcgt`. Yours for this: the tool part of `main.gd` (`use`, `_tool`, `_prod`, `_heave`), `hands.gd`, `drift.gd` where a log is dragged, `hob.gd`, `hints.gd`, a new `logic/skill.gd`. `crew.gd` is shared with the jams worker on the
 other Mac: keep your lads in a new `scripts/lend.gd` and touch `crew.gd` in as few lines as you can.
 
 **What the person said:** "I still fear that the game is still just spam clicking (give it a cooldown) maybe one more forceful stab/poke or pull with the tools every 2s. also for the carrying, the lads should come help me along with pulling the logs to the shore where the gnome comes to nudge me"
