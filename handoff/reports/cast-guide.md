@@ -7,10 +7,10 @@
 - Hob (`scripts/hob.gd`, his body `hob_body.gd`, when and what `logic/hints.gd`): something new once, once more after 200 s, stuck after 90 s, then twice as long each time.
 - Jobs (`logic/jobs.gd`) numbered on the map (`scripts/page.gd`); a number pressed there takes you to it. The pole stands at the job in hand, at the nearest log once the stream runs.
 - Straw to a whole roof by his word alone. Home at dusk comes before a job taken up earlier in the day.
-- Village (`scripts/villagers.gd`, `villager.gd`): seven grown women, four men, three children, a cow, a cart. Church: five on a weekday, nine on a Sunday (days 1, 8).
+- Village (`scripts/villagers.gd`, `villager.gd`): six grown women, four men, three children, a cow, a cart. Church: five on a weekday, nine on a Sunday (days 1, 8).
 
 **Tests.** `guide`, `hob`, `jobs`, `villagers`; `follow` is a player who does only what Hob says: first jam done, every log, in 29 minutes of play,
-three bunches bound. It calls him whenever she has nothing to do, so he comes far oftener there than for a person. It takes several minutes, so it is not among the everyday ones.
+4 bunches bound (run before the villagers were put in). It calls him whenever she has nothing to do, so he comes far oftener there than for a person. It takes several minutes, so it is not among the everyday ones.
 
 **Known.**
 - Crossing the hill crashed Godot twice under load here (exit 134), once in `jobs`, once in `far`. Before it stood "Jolt Physics job system exceeded the maximum number of jobs".
