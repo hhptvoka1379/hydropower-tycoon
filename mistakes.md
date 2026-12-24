@@ -7,3 +7,6 @@
 - Full playthroughs timed out on the cloud machine, which has no graphics card (about four pictures a second). Run rule checks without drawing.
 - Half a night was lost: after a usage limit the session came back in plan mode and waited hours for a yes. Before the person leaves, say that plan mode must be off.
 - A log about agents and waiting is useless to the person. `log.md` is about the game.
+- **Agents here were started again for work the person wanted in the mailbox** (24 December). Building goes to the other Mac by letter, unless the person says otherwise.
+- **A side job that teaches a skill was decided on the 23rd and forgotten until the person asked about side quests.** Read `decisions.md` for what was promised and never built before writing a new job.
+- **Clicking had no limit at all,** though the person had asked for work that feels like work. Checks do not notice what is dull; only playing does.

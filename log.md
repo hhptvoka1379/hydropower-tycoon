@@ -28,7 +28,6 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 - You chose "every last log"; a jam still counts as done with logs wedged in it.
 - Jams two to four have trial layouts.
 - Juno walks through the withies (willow beds). A log on the rope can snag a tree, and Bram lets it go.
-- Loose logs can pass through the jam. Roots and stubs on logs are not solid.
 - Lads cutting brush make no cutting movement, and leave the fallen boughs to you.
 - The picture freezes about 3 seconds when you cross the hill.
 - Smaller: the third bog never drains; digging a channel from the wrong end barely matters; the map lacks the new hedge.
@@ -49,6 +48,7 @@ Keep it this way: when the game changes, update "Now" and add one line under "Wh
 | 16 min | stream running after 9½ min; not finished | binding, jobs, waypoints, few people, too much walking, straw on your shoulder unexplained | too much walking: yes. The rest: only through `\how` and `\jobs` |
 
 ## What changed (newest first)
+- Loose logs stop at the jam and at people, who jump aside. Every last log can be got out and reaches the mill. Binding three logs is easier.
 - A real church bell instead of the ding, rung from the church tower. More real sounds are being made.
 - The village has people: six women, four men, three children, a cow, a cart. Walk into the church, where people pray (more on Sundays, days 1 and 8). Hob takes you from the straw to a whole roof. `\help` stands on its own paper.
 - Hob; your jobs numbered on the map; the pole with a red rag. New Joan, Thomas and Pike. People say plainly what they want done and where. Juno's last days and the ending are in, waiting for the great jam.

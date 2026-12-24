@@ -180,6 +180,8 @@ Quotes are your exact words. Started 2026-12-23.
 - **Mist and light follow the hour; the reeds and bare trees stay all day.** Claude, not yet confirmed (told to you after the light message; you did not object), 2026-12-23.
 - **A day runs from about 5 in the morning to about half past 8 at night, one real minute to the hour, and the night is skipped. The scene starts at about twenty past six, so in the misty light.** Claude, not yet confirmed, 2026-12-23.
 - **Everything is made of simple placeholder shapes and generated sounds until the Blender models exist.** Claude, not yet confirmed, 2026-12-23.
+- **Skin looks like ceramic, clothes like real cloth, both made by code, for Hob and for everybody else.** You, 2026-12-24. "the texture should be more akin to ceramic and the fabric cloth which you could figure out programmatically like with procedural textures"
+- **Furs and every other material get the texture they should have, all procedural.** You, 2026-12-24. "they don't have the textures they should have, they should all be procedural"
 
 ## Technology
 
@@ -202,10 +204,13 @@ Quotes are your exact words. Started 2026-12-23.
 - **The game must tell you what to do: how binding works, what the jobs are, where to go. A little gnome may pop up, name the key and run off.** You, 2026-12-23. "there's no onscreen prompt (maybe a little gnome appears and tells me which key to press before running away" and "quests aren't explained" and "also no waypoints". Replaces the earlier rule of no prompts at all.
 - **You saw the three new heads and said to go ahead; the other characters follow in the same way once the outlines are smooth.** You, 2026-12-24. "I've seen the heads, go ahead with everything as planned"
 - **A side session on your other machine leads its own workers and restarts itself. It has the jams, timber, Juno and the ending.** You, 2026-12-24. "a side session that manages itself and its own workers"
+- **Work goes into the mailbox for the other machine, not to agents here.** You, 2026-12-24. "don't use our agents put it in the mailbox to be picked up"
 - **No agents playing the game through; you test it yourself later today, and the work until then is what is underneath.** You, 2026-12-24. "too many tokens. I will do so myself, work on the backend I'll test the product later today"
 - **Better ground up close: paths and mud with ruts, stones and puddles, thicker grass with clover and daisies, wet stream banks with pebbles. The far land stays as it is, at 60 frames a second. The other machine does it after the logs and the jams.** You, 2026-12-24. "use LoD logic to keep it runnable and nice up close"
 - **Real recorded sounds for different things, and a proper bell instead of the ding.** You, 2026-12-24. "better sfx, non-commercial sfx files for different things, use proper bells instead of the dings". Claude reads it as: files that are free to use as long as the game is not sold.
 - **No sound made by a program stays in the game: a real recording or silence.** You, 2026-12-24. "I don't want any more ding dong Claude sounds"
+- **No spam clicking: one forceful stroke, poke or pull with a tool about every two seconds.** You, 2026-12-24. "maybe one more forceful stab/poke or pull with the tools every 2s"
+- **The lads come and help you pull logs to the bank when Hob nudges you.** You, 2026-12-24. "the lads should come help me along with pulling the logs to the shore where the gnome comes to nudge me". That this help is free, and their pay buys work they do by themselves, is Claude's, not yet confirmed.
 - **Grass has to be cheap to draw; one worker on the other machine works out how.** You, 2026-12-24. "you have to figure out a cheap (processing) way to do grass man"
 - **`\skip` gets you past the opening gathering.** You, 2026-12-24. "I can't skip the intro"
 - **Tonight only three new heads: Joan, Thomas and Pike. You judge them before the others are built.** You (chosen from options), 2026-12-23. "Three heads, then wait (Recommended)"
