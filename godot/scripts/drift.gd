@@ -99,11 +99,12 @@ func kg(body: RigidBody3D) -> float:
 func afloat(body: RigidBody3D) -> float:
 	return body.get_meta("afloat")
 
-## Where the stream runs, or would. The tail of a log may trail in the edge of it.
+## Where the stream runs, or would. The tail of a log may trail in the edge of it. A ditch beside it is as deep, but
+## what lies there is on the bank and stops nothing.
 func in_stream(body: RigidBody3D, deep: float) -> bool:
 	for t: float in [-0.5, 0.0, 0.5]:
 		var p: Vector3 = body.position + body.basis.y * float(body.get_meta("half")) * t
-		if land.height(p.x, p.z) - land.fall(p.z) < deep:      # the whole valley steps up from jam to jam
+		if absf(p.x - float(land.cx(p.z))) < float(land.layout.stream.bank_half) and land.height(p.x, p.z) - land.fall(p.z) < deep:      # the whole valley steps up from jam to jam
 			return true
 	return false
 
