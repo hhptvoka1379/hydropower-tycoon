@@ -49,6 +49,7 @@ func _go() -> void:
 		_coat(n)
 	_season()
 	_crowd(made)
+	await _valley()
 	quit(bad)
 
 func one(who: String) -> Node3D:
@@ -372,3 +373,29 @@ func _crowd(made: Array) -> void:
 		check("cheap enough %s" % it[0], ms < it[3] * 1.5)
 	for f in all:
 		f.free()
+
+## The game itself: everyone against the ground as it is drawn near you, and shadows that begin at their feet.
+func _valley() -> void:
+	var m: Node3D = load("res://main.tscn").instantiate()
+	root.add_child(m)
+	for i in 30:
+		await process_frame
+	var l: Node3D = m.land
+	var worst := 0.0
+	var count := 0
+	for f: Node3D in l.get_children().filter(func(n: Node) -> bool: return n.get_script() == Folk and n.visible):
+		var x: float = f.position.x - l.X0
+		var z: float = f.position.z - l.Z0
+		var k := int(z) * int(l.W) + int(x)
+		var u: float = x - floorf(x)
+		var v: float = z - floorf(z)
+		var a: float = l.high[k]
+		var c: float = l.high[k + l.W + 1]
+		var drawn: float = a + (l.high[k + 1] - a) * u + (c - l.high[k + 1]) * v if u > v else a + (l.high[k + l.W] - a) * v + (c - l.high[k + l.W]) * u
+		worst = maxf(worst, absf(f.position.y - drawn))
+		count += 1
+	check("all %d in the valley stand on the ground you see (%.1f cm off at most)" % [count, worst * 100.0], count >= 9 and worst < 0.08)
+	var sun: DirectionalLight3D = m.weather.sun
+	check("shadows begin at the feet", sun.shadow_bias <= 0.05 and sun.shadow_normal_bias <= 1.5)
+	m.queue_free()
+	await process_frame

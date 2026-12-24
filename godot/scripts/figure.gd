@@ -173,6 +173,8 @@ func _learn(player: AnimationPlayer) -> Make:
 			k.gaze[i] = sum.normalized() if sum.length() > 0.1 else k.face
 	if k.bone.has("foot_L") and k.clips.has("walk"):
 		_paths(k)
+	elif k.clips.has("walk"):            # Juno, on legs of her own
+		k.walk = number(name_, "walk", 1.1)
 	return k
 
 func _clip(anim: Animation) -> Clip:
