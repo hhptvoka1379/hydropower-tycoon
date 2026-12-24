@@ -13,11 +13,13 @@ var drift: Node3D
 var place: Node3D
 var balked := []
 var note := {}               # where the time goes
+var wide := 0.0              # how much further out the banks are than at the first jam
 
 func _ready() -> void:
 	m = get_parent()
 	drift = m.drift
 	place = m.place
+	wide = m.land.extra
 	_go.call_deferred()
 
 func _go() -> void:
@@ -45,8 +47,8 @@ func flat(p: Vector3) -> Vector2:
 func go(x: float, z: float, near := 0.5, run := false) -> bool:
 	var s: Node3D = place.site_near(m.player.position)
 	var here := flat(m.player.position)
-	if not s.opened and (here.y - s.at.y) * (z - s.at.y) < 0.0 and absf(z - s.at.y) > 2.0 and minf(absf(x - s.at.x), absf(here.x - s.at.x)) < 8.0:
-		var bank: float = s.at.x + (9.2 if x > s.at.x else -9.2)      # the jam stands between: round its end by the bank, as anyone would
+	if not s.opened and (here.y - s.at.y) * (z - s.at.y) < 0.0 and absf(z - s.at.y) > 2.0 and minf(absf(x - s.at.x), absf(here.x - s.at.x)) < 8.0 + wide:
+		var bank: float = s.at.x + (9.2 + wide) * (1.0 if x > s.at.x else -1.0)      # the jam stands between: round its end by the bank, as anyone would
 		await go(bank, here.y, 0.7)
 		await go(bank, z, 0.7)
 	var to := Vector2(x, z)
@@ -118,7 +120,7 @@ func work_free(p: Dictionary) -> RigidBody3D:
 	var got: RigidBody3D = null
 	for side: float in [0.0, 0.3, -0.3, 0.45, -0.45]:
 		var at: Vector3 = p.a.lerp(p.b, 0.5 + side)
-		await go(clampf(at.x, place.jam.x0 - 6.5, place.jam.x0 + 6.5), 1.0)
+		await go(clampf(at.x, place.jam.x0 - place.jam.half - 0.5, place.jam.x0 + place.jam.half + 0.5), 1.0)
 		await wait(LOOK)
 		var n: Node3D = place.timber.get(id)
 		while n and place.jam.find(id).brush and not place.brush[id].is_empty():
@@ -169,7 +171,7 @@ func drag(body: RigidBody3D, to: Vector2, via: Array[Vector2] = []) -> bool:
 			for v in via:
 				await go(v.x, v.y, 0.7)
 			if to.x > 10.0 and m.pos.z < 8.0 and not via:
-				await go(8.6, LANE, 0.7)          # up the bank by the way the horse goes
+				await go(8.6 + wide, LANE, 0.7)          # up the bank by the way the horse goes
 			await go(to.x, to.y, 0.3 if via else 0.7)
 			var ok: bool = m.held and m.held.body == body
 			tell("brought to %s, still held %s" % [body.global_position.snappedf(0.1) if is_instance_valid(body) else Vector3.ZERO, ok])
@@ -254,7 +256,7 @@ func by_horse(body: RigidBody3D) -> bool:
 	if not m.crew.tied:
 		tell("could not tie %.0f kg" % drift.kg(body))
 		return false
-	await go(7.5, clampf(m.pos.z, 4.0, 12.0), 0.8)
+	await go(7.5 + wide, clampf(m.pos.z, 4.0, 12.0), 0.8)
 	if place.lads.any(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) < -0.3):
 		await shout_out("Stand clear!")
 		for i in 20:
@@ -276,10 +278,10 @@ func tow(body: RigidBody3D) -> bool:
 	var c: float = m.land.cx(p.z)
 	var side := -1.0 if p.x < c and absf(p.z - float(m.land.layout.mill[1])) > 25.0 else 1.0
 	var z := minf(p.z, 29.0) if side < 0.0 and p.z > 0.0 and p.z < 60.0 else p.z
-	var off: float = 7.5 + 1.5 * float(body.get_meta("half"))      # far enough up that its tail is out as well
-	while off < 18.0 and m.land.height(m.land.cx(z) + off * side, z) - m.land.fall(z) < m.RUNNING + 0.3:
+	var off: float = 7.5 + wide + 1.5 * float(body.get_meta("half"))      # far enough up that its tail is out as well
+	while off < 18.0 + wide and m.land.height(m.land.cx(z) + off * side, z) - m.land.fall(z) < m.RUNNING + 0.3:
 		off += 1.0               # not into a hollow or a ditch
-	return await drag(body, Vector2(m.land.cx(z) + off * side, z), [Vector2(m.land.cx(z) + 7.0 * side, z)])
+	return await drag(body, Vector2(m.land.cx(z) + off * side, z), [Vector2(m.land.cx(z) + (7.0 + wide) * side, z)])
 
 ## Get whatever is loose in the stream out on to the bank, until this jam is done with.
 func clear(s: Node3D, most: float) -> void:
@@ -302,7 +304,7 @@ func clear(s: Node3D, most: float) -> void:
 ## See to one loose log the way a sensible person would.
 func deal(body: RigidBody3D) -> void:
 	if Haul.pace(drift.kg(body)) > 0.0:
-		if not await drag(body, Vector2(place.pile_at.x - 1.8, place.pile_at.z - 2.4)):
+		if not await drag(body, Vector2(place.pile_at.x - 1.8, place.pile_at.z - place.pile.wide - 0.7)):
 			tell("lost hold of %.0f kg" % (drift.kg(body) if is_instance_valid(body) else 0.0))
 	elif m.crew.rented:
 		await by_horse(body)
@@ -347,7 +349,11 @@ func whole(hire: bool) -> void:
 	while place.jam.level > -0.52 and m.played - t < 120.0:
 		await wait(1.0)
 	tell("drained to %.2f, leak %.4f" % [place.jam.level, place.jam.leak])
-	while m.played < 2400.0 and not m.when.has("finished"):
+	await out_with_it(2400.0)
+
+## Log after log, from the top, until this jam is finished or time is up.
+func out_with_it(most: float) -> void:
+	while m.played < most and not m.when.has("finished"):
 		var out := loose_in_stream()
 		balked = balked.filter(func(b: Variant) -> bool: return is_instance_valid(b))
 		out = out.filter(func(b: RigidBody3D) -> bool: return b not in balked)

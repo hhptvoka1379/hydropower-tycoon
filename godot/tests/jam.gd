@@ -1,16 +1,20 @@
 extends SceneTree
 ## Checks the jam rules and shows how different ways of working compare.
-## Run: godot --headless --path godot -s res://tests/jam.gd            (add "-- search" to look for layouts)
+## Run: godot --headless --path godot -s res://tests/jam.gd            (add "-- search" to look for layouts, "-- search 2" for the third jam's, "-- search far" for the great one's; "-- far" checks that)
 
 const Jam := preload("res://logic/jam.gd")
+const Site := preload("res://scripts/site.gd")
 const Land := preload("res://scripts/land.gd")
 var land: Node3D
 var bad := 0
+var which := 0               # which jam of the sheet
+var rules := {}
 
 func fresh(seed_: int) -> RefCounted:
 	var j: RefCounted = Jam.new()
-	var z: float = land.layout.jam[1]
-	j.setup(land.height, land.cx(z), z)
+	var z: float = land.layout.jams[which][1]
+	j.tune(rules)
+	j.setup(land.height, land.cx(z), z, land.fall(z))
 	j.build(seed_)
 	return j
 
@@ -117,9 +121,52 @@ func _checks() -> void:
 			stuck.append(s)
 	check("any order gets there in the end with bare hands %s" % [stuck], stuck.is_empty())
 
+func _great() -> void:
+	var seed_: int = land.layout.sites[0].layout
+	var j := fresh(seed_)
+	check("the great jam's pool starts full too", j.brim() >= Jam.FULL - 0.01)
+	for way in ["base", "bleed"]:
+		var w := work(seed_, way)
+		print("       ", way, "  ", w)
+		check("it floods if torn at the base, and not if drained first" if way == "base" else "and the river runs only when nearly all of it is out", w.floods > 0 if way == "base" else w.floods == 0 and w.open and w.left < 9)
+	var stuck := []
+	for s in 12:             # any order at all, with the lever
+		var r := RandomNumberGenerator.new()
+		r.seed = s
+		var g := fresh(seed_)
+		while not g.open():
+			var can: Array = g.logs.filter(func(p: Dictionary) -> bool: return g.effort(p) <= g.hands * 2.0)
+			if can.is_empty():
+				stuck.append(s)
+				break
+			g.take(can[r.randi() % can.size()].id)
+	check("any order gets there with the lever and no horse %s" % [stuck], stuck.is_empty())
+
+## Layouts for the great jam: whole across the river, not too high.
+func _wide() -> void:
+	for seed_ in range(1, 301):
+		var j := fresh(seed_)
+		var low: float = j.crests().min()
+		var top := -INF
+		for p: Dictionary in j.logs:
+			top = maxf(top, maxf(p.a.y, p.b.y))
+		if low < -0.3 or top > 2.4:
+			continue
+		var stuck: int = j.logs.filter(func(p: Dictionary) -> bool: return j.effort(p) > j.hands * 2.0).size()
+		print(seed_, " low %.2f top %.2f, %d beyond the lever  " % [low, top, stuck], ["bleed", "top", "base"].map(func(way: String) -> Dictionary: return work(seed_, way)))
+
 func _init() -> void:
-	land = Land.new()
-	if "search" in OS.get_cmdline_user_args():
+	var args := OS.get_cmdline_user_args()
+	land = Land.new("res://far.json" if "far" in args else "res://layout.json")
+	if "far" in args:
+		rules = land.layout.sites[0].rules
+		if "search" in args:
+			_wide()
+		else:
+			_great()
+	elif "search" in args:
+		which = int(args[-1])
+		rules = Site.HOW[which].get("rules", {})
 		var from := Time.get_ticks_msec()
 		var seed_ := 0
 		while Time.get_ticks_msec() - from < 100000:
@@ -140,5 +187,9 @@ func _init() -> void:
 		print("looked at ", seed_)
 	else:
 		_checks()
+		land.free()
+		land = Land.new("res://far.json")
+		rules = land.layout.sites[0].rules
+		_great()
 	land.free()
 	quit(1 if bad else 0)
