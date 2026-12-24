@@ -6,7 +6,7 @@ For the main session, after a break or a compaction. Read this first, then `deci
 |---|---|---|---|
 | here | agent **guide** | `handoff/cast/work.md`: one strong stroke every 2 s, lads who help you drag, skills from side jobs | `claude/cast-work` |
 | here | agent **kit** | `handoff/cast/cloth.md`: Hob's body put right, ceramic skin and woven cloth by code for everybody | `claude/cast-cloth` |
-| other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, real sounds and a proper bell (`handoff/cast/sound.md`), cheap grass (`handoff/cast/grass.md`), then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
+| other Mac | **side session**, leads its own workers | timber, then jams 2, 3 and the great one, real sounds and a proper bell (`handoff/cast/sound.md`), cheap grass (`handoff/cast/grass.md`), materials (`handoff/cast/stuffs.md`), then the ground up close (`handoff/cast/ground.md`); Juno, the ending, lines for villagers; looks at the game on a real graphics card | `claude/side-joined`, its report is `handoff/side/PROGRESS.md` there |
 
 Agents here are woken by name with SendMessage; they keep their memory. Their copies are in `.claude/worktrees/`.
 

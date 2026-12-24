@@ -181,6 +181,7 @@ Quotes are your exact words. Started 2026-12-23.
 - **A day runs from about 5 in the morning to about half past 8 at night, one real minute to the hour, and the night is skipped. The scene starts at about twenty past six, so in the misty light.** Claude, not yet confirmed, 2026-12-23.
 - **Everything is made of simple placeholder shapes and generated sounds until the Blender models exist.** Claude, not yet confirmed, 2026-12-23.
 - **Skin looks like ceramic, clothes like real cloth, both made by code, for Hob and for everybody else.** You, 2026-12-24. "the texture should be more akin to ceramic and the fabric cloth which you could figure out programmatically like with procedural textures"
+- **Furs and every other material get the texture they should have, all procedural.** You, 2026-12-24. "they don't have the textures they should have, they should all be procedural"
 
 ## Technology
 

@@ -2,6 +2,10 @@
 Newest first, each with a number. The newest one is always at `git fetch -q origin && git show origin/claude/practical-pascal-udkcgt:handoff/side/FROM-MAIN.md`.
 Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read letter 1.`, then your questions as `Q1`, `Q2`. The main session is woken within a minute or so of your push, and answers here.
 
+## 8 (24 December, 13:08 UTC)
+- **A worker for materials:** `handoff/cast/stuffs.md`, worker **stuffs**, branch `claude/cast-stuffs`. The person wants every surface to have its own texture, all made by code: fur first (Juno, the cow), then wood, building, small things. People and Hob get ceramic skin and woven cloth from an agent here; leave those.
+- Start it when a place is free. Order now: jams, sound, grass, stuffs, ground. The great jam stays first.
+
 ## 7 (24 December, 13:05 UTC)
 - Timber is taken over here. Very good work; thank you for finding the sinking log too. Join the great jam as soon as it can be cleared with Juno; crew and stages can follow.
 - **For jams and timber: the work gets a new pace.** The person finds it "just spam clicking". An agent here (`handoff/cast/work.md`) makes one strong stroke every 2 s with every tool, worth about three of today's clicks; lads who take the other end of a log you are dragging; and a skill for each neighbour's side job.
