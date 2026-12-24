@@ -5,6 +5,8 @@ extends RefCounted
 ## who: edgar (the steward), thomas (dry meadow), perry (bogged meadow), joan (the miller), bram, pike.
 
 const Words := preload("res://logic/words.gd")
+const Name := preload("res://logic/name.gd")
+const Juno := preload("res://logic/juno.gd")
 
 # ---- the first gathering: [who, words, seconds of quiet after] ----
 
@@ -275,6 +277,13 @@ func news_of(tale: RefCounted, facts := {}) -> String:
 	return mood + str(_latest(tale, cause))
 
 func remark(who: String, tale: RefCounted, facts := {}) -> String:
+	if who == "bram" and Juno.done(tale):
+		return pick(who, brams(tale), Words.BRAM[brams(tale)].lines)
+	if who == "bram" and Juno.now(tale) == "slow" and slow_day != tale.day and slowed < Words.SLOWING.size():
+		slow_day = tale.day
+		slowed += 1
+		last[who] = Words.SLOWING[slowed - 1]
+		return last[who]
 	var mood: String = moods(tale, facts)[0]
 	if who == "thomas" and mood == "flood" and tale.events[_latest(tale, ["flood"])][1].get("jam", 0) != 0:
 		return pick(who, "elsewhere", FLOOD_ELSEWHERE)
@@ -340,6 +349,11 @@ var greeted := {}            # who -> the last day they did
 var owed := {}               # who -> [what they mean to say to you about it]
 var told := {}               # which jobs have been said plainly
 var remarked := {}           # who -> true, once they have said that you are a woman
+var slowed := 0              # how much Bram has said of Juno getting slow, and the day he last did
+var slow_day := 0
+var juno_told := ""          # how he told you that she had died: well, plain or ill
+var juno_there := false      # and he asked you to come along, and has more to say there
+var heard := {}              # who has spoken to you of her
 
 ## The one that goes on from day to day, and over the hill.
 static func of(tale: RefCounted) -> RefCounted:
@@ -379,7 +393,7 @@ func sour(who: String) -> bool:
 
 ## The next step of their own story, or nothing if it is not time for it. `at` is the day, and how much of it is gone.
 func next_step(who: String, tale: RefCounted, at: float) -> Dictionary:
-	if ended.has(who) or not Words.THREADS.has(who):
+	if ended.has(who) or not Words.THREADS.has(who) or (who == "bram" and Juno.done(tale)):
 		return {}
 	if stepped.has(who):
 		var was: float = stepped[who]
@@ -416,13 +430,15 @@ func _step_done(who: String, at: float) -> void:
 		ended[who] = open.last
 
 func can_ask(who: String, tale: RefCounted) -> bool:
-	if asked.has(who) or not Words.ASKS.has(who):
+	if asked.has(who) or not Words.ASKS.has(who) or (who == "bram" and Juno.done(tale)):
 		return false
 	var a: Dictionary = Words.ASKS[who]
 	return tale.has(a.from[0], a.from[1]) and (a.kept_by.is_empty() or not tale.has(a.kept_by[0], a.kept_by[1])) and not (who == "perry" and ended.has(who))
 
 ## They have something to say to you without being asked. "" if not.
 func call_out(who: String, tale: RefCounted, at: float) -> String:
+	if owed.has(who) and who == "bram" and Juno.done(tale):      # what he had to say of her no longer matters
+		owed.erase(who)
 	if owed.has(who):
 		var words: String = owed[who]
 		owed.erase(who)
@@ -435,12 +451,16 @@ func call_out(who: String, tale: RefCounted, at: float) -> String:
 	return _begin(who, s, tale) if not s.is_empty() else ""
 
 func has_call(who: String, tale: RefCounted, at: float) -> bool:
-	return owed.has(who) or can_ask(who, tale) or not _next(who, tale, at).is_empty()
+	return (owed.has(who) and not (who == "bram" and Juno.done(tale))) or can_ask(who, tale) or not _next(who, tale, at).is_empty()
 
 ## You say something to them, in one of three ways. {you, them, then (what they go on to of themselves, or ""), mark}
 func speak(who: String, how: String, tale: RefCounted, facts := {}, at := 1.0) -> Dictionary:
 	if open.get("who", "") != who:
 		open = {}
+	if not Words.PASS.has(who):
+		return _villager(who, how)
+	if who == "bram" and Juno.done(tale) and open.get("what", "over") == "over":
+		return _bram(how, tale)
 	if open.get("what", "over") != "over":
 		var pair: Array = open.ex[open.i][how]
 		if open.what == "step":
@@ -489,6 +509,9 @@ func _plainly(who: String) -> String:
 
 ## The job this person has for you and has not yet told you of, in plain words. "" if none. `keep`: only asking.
 func job(who: String, tale: RefCounted, keep := false) -> String:
+	var of_her := _of_juno(who, tale, keep)
+	if of_her != "":
+		return of_her
 	for id: String in Words.JOBS:
 		var j: Dictionary = Words.JOBS[id]
 		if j.who == who and not told.has(id) and tale.has(j.from[0], j.from[1]) and not tale.has(j.until[0], j.until[1]):
@@ -512,16 +535,18 @@ func dropped(who: String, walked: bool, at: float) -> String:
 			_step_done(who, at)      # as much of it as you wanted
 		else:
 			stepped[who] = at        # another day
+	var was: String = open.what
 	open = {}
-	last[who] = (Words.LEFT if walked else Words.QUIET)[who]
+	last[who] = (Words.BRAM.left if walked else Words.BRAM.quiet) if was == "juno" else (Words.LEFT if walked else Words.QUIET)[who]
 	return last[who]
 
 func close() -> void:
 	open = {}
 
 ## The first word of the day from someone your name has reached. "" if it has not, or they have said it.
-func greeting(who: String, name: int, day: int) -> String:
-	if name == 0 or greeted.get(who, 0) == day:
+func greeting(who: String, name: int, tale: RefCounted) -> String:
+	var day: int = tale.day
+	if name == 0 or greeted.get(who, 0) == day or (who == "bram" and Juno.done(tale)):
 		return ""
 	greeted[who] = day
 	last[who] = Words.GREET["well" if name > 0 else "ill"][who]
@@ -544,6 +569,72 @@ func reckon(tale: RefCounted, morning := false, lying := false) -> Array:
 			owed[who] = a[how]
 			out.append([who, how])
 	return out
+
+# ---- the village ----
+
+## Whose words somebody in the village has.
+static func voice(who: String) -> String:
+	var plain := who.to_lower().rstrip("0123456789 ")
+	return plain if Words.VILLAGE.has(plain) else "anyone"
+
+func _villager(who: String, how: String) -> Dictionary:
+	var pairs: Array = Words.VILLAGE[voice(who)][how]
+	var i: int = turns.get(who + how, 0)
+	turns[who + how] = i + 1
+	open = {who = who, what = "over"}
+	return _said(who, pairs[i % pairs.size()])
+
+## What somebody in the village says when you click them.
+func passing(who: String, tale: RefCounted) -> String:
+	var now := "after" if tale.has("running", {jam = 0}) or tale.has("finished", {jam = 0}) else "before"
+	return pick(who, now, Words.VILLAGE[voice(who)][now])
+
+# ---- Juno ----
+
+## Which of Bram's words hold, now that her work is done.
+func brams(tale: RefCounted) -> String:
+	var how := Juno.now(tale)
+	return how if how != "gone" else "after_ill" if juno_told == "ill" else "after"
+
+func _bram(how: String, tale: RefCounted) -> Dictionary:
+	if Juno.now(tale) == "gone" and juno_told == "":
+		var lines := tell_juno(tale)
+		return {you = pick("you", "hello" + how, Words.HELLO[how]), them = lines[0], then = " ".join(lines.slice(1)), mark = ""}
+	var on := brams(tale)
+	open = {who = "bram", what = "over"}
+	if not topics.has("bram" + on + how):
+		topics["bram" + on + how] = true
+		return _said("bram", Words.BRAM[on][how])
+	return {you = pick("you", "part" + how, Words.PART[how]), them = pick("bram", on + "pass" + how, Words.BRAM[on].part[how]), then = "", mark = ""}
+
+## How you have been with the two of them: well, ill, or neither.
+func manner(tale: RefCounted) -> String:
+	if sour("bram") or ended.get("bram", "") == "ill":
+		return "ill"
+	var t: Dictionary = tones.get("bram", {kind = 0, rude = 0})
+	return "well" if t.kind > t.rude or (Name.of(tale).to("bram") > 0 and t.rude == 0) else "plain"
+
+## He tells you, once. The lines, in turn; then it is for you to say something, or not.
+func tell_juno(tale: RefCounted) -> Array:
+	juno_told = manner(tale)
+	juno_there = juno_told == "well"
+	open = {who = "bram", what = "juno", ex = [Words.LAST_OF_JUNO[juno_told]], i = 0, last = ""}
+	return Words.LAST_OF_JUNO[juno_told].open
+
+func _of_juno(who: String, tale: RefCounted, keep: bool) -> String:
+	if Juno.now(tale) != "gone" or heard.has(who) or not Words.HEARD.has(who):
+		return ""
+	if juno_told == "":                       # it is for Bram to tell
+		if heard.has("bram") or manner(tale) == "well" or who in ["will", "dick", "pike"]:
+			return ""
+		if not keep:
+			heard.bram = true
+			last[who] = Words.SEE_BRAM
+		return Words.SEE_BRAM
+	if not keep:
+		heard[who] = true
+		last[who] = Words.HEARD[who]
+	return Words.HEARD[who]
 
 ## A price as folk say it.
 static func pence(n: int, small := false) -> String:

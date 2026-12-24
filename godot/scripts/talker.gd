@@ -7,6 +7,7 @@ const Shape := preload("res://scripts/shape.gd")
 const Talk := preload("res://logic/talk.gd")
 const Words := preload("res://logic/words.gd")
 const Name := preload("res://logic/name.gd")
+const Juno := preload("res://logic/juno.gd")
 
 const NEAR := 5.5            # who you can speak to
 const GONE := 9.0            # you have walked off
@@ -40,6 +41,12 @@ func _ready() -> void:
 	name_ = Name.of(tale)
 	talk.close()
 	tale.told.connect(_told)
+	for p: String in ["Juno", "Ending"]:      # what comes last has a part to itself
+		var part: Node3D = load("res://scripts/%s.gd" % p.to_lower()).new()
+		part.name = p
+		part.m = m
+		part.talker = self
+		add_child(part)
 
 func _people() -> Dictionary:
 	var out := {thomas = m.place.tomas, bram = m.place.bram, pike = m.place.pike, will = m.place.lads[0], dick = m.place.lads[1]}
@@ -52,6 +59,9 @@ func _people() -> Dictionary:
 	var far := m.get_node_or_null("Far")
 	if far:
 		out.merge({hayward = far.keeper, ferryman = far.ferryman, foreman = far.foreman})
+	var village := m.get_node_or_null("Villagers")
+	if village:
+		out.merge(village.folk)
 	for who: String in out.keys():
 		if out[who] == null or not is_instance_valid(out[who]) or not out[who].visible:
 			out.erase(who)
@@ -117,6 +127,7 @@ func tone(how: String, kind: String, thing: Node3D) -> bool:
 		r = talk.speak(who, how, tale, _facts(), _when())
 		name_.word(how, r.mark, _hearing())
 	_yours(r.you, f)
+	yours.font_size = _loud(who)
 	var next: Array = [[who, r.them]] if r.them != "" else []
 	if r.then != "":
 		next.append([who, r.then])
@@ -192,6 +203,11 @@ func _say(who: String, words: String) -> void:
 	var f: Node3D = all[who]
 	f.turn_to(m.pos)
 	f.say(words.format({you = Words.CALLED[name_.to(who) + 1]}), 2.2 + _reading(words) * 1.3)
+	f.speech.font_size = _loud(who)
+
+## In church you both speak low.
+func _loud(who: String) -> int:
+	return 64 if not Words.PASS.has(who) and Talk.voice(who) in Words.LOW else 96
 
 func _process(dt: float) -> void:
 	dt = minf(dt, 0.1)
@@ -267,6 +283,8 @@ func _calling(dt: float) -> void:
 		return
 	var all := _people()
 	for who: String in all:
+		if not Words.PASS.has(who):               # the village waits to be spoken to
+			continue
 		var f: Node3D = all[who]
 		if f.talk > 0.0 or _far(f) > CALLS:
 			idle[who] = 0.0
@@ -275,7 +293,9 @@ func _calling(dt: float) -> void:
 		if idle[who] < 3.0 or not _free(who, f):
 			continue
 		var due: bool = talk.owed.has(who)
-		var words: String = "" if who in Talk.CASES.waiting else talk.greeting(who, name_.to(who), tale.day)      # those have it from manor.gd
+		var words: String = "" if who in Talk.CASES.waiting else talk.greeting(who, name_.to(who), tale)      # those have it from manor.gd
+		if words == "" and who not in Talk.CASES.waiting:
+			words = talk.job(who, tale)
 		if words != "":
 			_say(who, words)
 			quiet = 5.0
@@ -335,6 +355,9 @@ func _sundown() -> void:
 
 ## Badly spoken of, you call once and are heard, and call again and are answered. "Stand clear!" is never kept waiting.
 func shout(words: String) -> bool:
+	if words == "Pull!" and Juno.done(tale) and not m.crew.tied and _far(m.place.bram) < m.EARSHOT:
+		_say("bram", Words.BRAM.pull[1 if Juno.now(tale) == "gone" else 0])
+		return true
 	if words != "Come here!" or tale.beyond or name_.to("will") >= 0 or m.played - asked_lads < 25.0:
 		return false
 	for i in 2:
@@ -345,7 +368,18 @@ func shout(words: String) -> bool:
 	return false
 
 ## The satchel has its price by your name too.
-func use(kind: String, _thing: Node3D) -> bool:
+func use(kind: String, thing: Node3D) -> bool:
+	var village := m.get_node_or_null("Villagers")
+	var who: Variant = village.folk.find_key(thing) if village and thing else null
+	if who != null:
+		_say(who, talk.passing(who, tale))
+		return true
+	if kind in ["bram", "horse"] and Juno.done(tale):
+		if Juno.now(tale) == "gone" and talk.juno_told == "":
+			$Juno.tell()
+		elif with != "bram":
+			_say("bram", talk.remark("bram", tale))
+		return true
 	if kind not in ["satchel", "stall", "pike"]:
 		return false
 	tale.tell("met", {who = "pike"})

@@ -837,6 +837,101 @@ const WOMAN := {
 	}]},
 }
 
+# ---- the village, and the church ----
+
+## Those who have no story, only a tongue in their heads. scripts/villagers.gd puts them there under these names (a number after the
+## name is let pass, so child1 and child2 are both "child"; a name that is not here speaks as "anyone").
+## `before` and `after` the stream runs: what they say of themselves when you click. Then two answers to each tone.
+## The women are merry, and loud. In church it is all said low.
+const VILLAGE := {
+	mercy = {      # at the well, a widow, the loudest of them
+		before = ["Down it goes, and up comes half of it. I’ve wrung more out of a stocking.", "Mind that rope. It’s had a man’s hat off him. He was looking in at the time."],
+		after = ["Listen to that bucket! It’s singing!", "Full to the brim, and so am I. I laughed so hard I’ve had to draw it twice."],
+		kind = [["Let me take one of those.", "Take both! No, take the one. If I walk about with empty hands they’ll think somebody’s died."],
+			["You’re in good heart.", "I’m a widow with a sound rope, my love. There’s nothing wrong with me a dry shoe wouldn’t mend."]],
+		dry = [["Is it deep?", "I dropped a spoon in at Easter, and I’m still waiting to hear."], ["You draw a crowd.", "They come for the water. They stop for me!"]],
+		rude = [["Do you never leave off talking?", "I left off once. They sent for the parson!", "liked"], ["You’re slopping it on my feet.", "Then that’s them washed! Oh, look at her face!", "liked"]],
+	},
+	hannah = {     # washing
+		before = ["The same water since Monday. We’re not washing them now, we’re only moving it about.", "Is that yours, on your back? Off with it, then. Nobody’s looking. Everybody’s looking!"],
+		after = ["Clean water! I’ve found out my apron’s blue!", "It’s you that let the stream out! I could kiss you. I’ll do your shift instead."],
+		kind = [["That’s hard on the hands.", "Feel that! You could strike a light on it. Give me yours. Ha! She’s the same!"], ["I’ve a shift that wants doing.", "I know you have. I knew it when you were by the church!"]],
+		dry = [["Whose are those?", "The steward’s. Don’t laugh. Well, laugh. He’ll never know what at."], ["They’ll never come white.", "No more shall I, and I’ve been left out in all weathers!"]],
+		rude = [["You’ve missed a bit.", "I miss nothing, in this village. Sit down and I’ll tell you all of it."], ["It’s a poor sort of work.", "Says she, with a frog in her pocket! There is, look! No. But you looked.", "liked"]],
+	},
+	sal = {        # brews and sells the ale
+		before = ["No water, no ale. I’ve men sat in there looking at a jug.", "That’s the last of the March brewing. It’s the last of the March water, come to that."],
+		after = ["First brew in a month! Stand clear of the door, they’ve heard!", "Drink up! I’ve told them all you’re paying. I’ve not. I have!"],
+		kind = [["You keep a cheerful house.", "I’ve got to be cheerful. Have you seen who comes in?"], ["They think well of you here.", "They do, by nine o’clock. In the morning they can’t recall why!"]],
+		dry = [["Is it strong?", "Strong! My husband took a cup to the sow, and she’s asked him to sit down."], ["Is it good ale?", "It’s wet, it’s brown, and it’s the only one. I’m the same, and I’ve been married twice!"]],
+		rude = [["I’ve had better.", "So’s everybody, somewhere else! And here they all are!", "liked"], ["It tastes of the barrel.", "It’s the barrel you pay for. The ale’s only there to keep it damp.", "liked"]],
+	},
+	prue = {       # with the cow
+		before = ["This is Duchess. She’s not mine, I’m hers.", "Don’t stand behind her. Don’t stand before her, either. She’s very fine in her ways."],
+		after = ["She drank for so long I had to sit down!", "Look at the belly on her! That’s your stream in there!"],
+		kind = [["That’s a handsome cow.", "Don’t tell her! She’ll want a hat!"], ["Is she a good milker?", "She is now. Before the water it was a thimble a day, and a look with it."]],
+		dry = [["Which of you is taking which?", "We’ve not settled it. We’ve been to that gate and back four times."], ["She’s looking at me.", "She likes a big strong girl. She’s one herself!"]],
+		rude = [["Get that beast off the road.", "You get her off it! I’ll hold your hat! I’d pay to see it!", "liked"], ["She smells.", "She’s saying the same of you. Look at that nose go!", "liked"]],
+	},
+	abel = {       # the smith, who is not merry, but has his moments
+		before = ["Iron I’ve got. It’s the quenching. I’ve been spitting on horseshoes.", "If it’s a straight lever you want, that’s one. If it’s a bent one, I’ve several."],
+		after = ["Hear that hiss? That’s water in my trough. I’ve done it six times, for no reason.", "Mind the sparks. They go for strangers."],
+		kind = [["That’s fine work.", "It’s a hinge. But thank you. Nobody ever says so to a hinge."], ["Are you warm enough?", "On the one side. I turn round at dinner time."]],
+		dry = [["What’s it going to be?", "A gate latch. It’ll be a hook, if I look away again."], ["Do you never miss?", "The once. I’ve nine and a half of them now."]],
+		rude = [["What a din.", "What?"], ["I could do that.", "You could. You’ve the arms for it. It’s knowing when to stop I’d have to teach you."]],
+	},
+	giles = {      # on the bench, with Wat
+		before = ["That’s her. That’s the one I said.", "We’re watching you. It’s better than the pigs."],
+		after = ["I said it’d run. Wat says I never. Ask him.", "I felt it in my knee, the day it came. The wet knee."],
+		kind = [["Is it a good seat?", "There’s none better. We got here early. We got here before the houses."], ["You’ll have seen some changes.", "One. They moved the trough."]],
+		dry = [["Don’t get up.", "We weren’t going to. We’d talked it over."], ["What’s the news?", "You are. You’ll do till Thursday."]],
+		rude = [["Is this all you do?", "We’ve done the rest. You should have seen it.", "liked"], ["Stare at somebody else.", "There’s only Wat, and I’ve seen him."]],
+	},
+	wat = {
+		before = ["He’s deaf on that side. Go round. He’s deaf on that side as well.", "I’ve sat here since I was sixty. It was a good seat then."],
+		after = ["He never said it’d run. He’s only said it since.", "There’s water going by, and my feet are dry. I’ve waited eighty years for that."],
+		kind = [["Can I fetch you anything?", "No. Sit down. He’s going to tell the one about the sow."], ["How are the knees?", "There’s one of them still speaks to me."]],
+		dry = [["Has he always talked like that?", "Since he was four. I keep thinking he’ll get to the end."], ["Which of you’s the elder?", "He is, by a day. I’ve never been let forget what the weather was."]],
+		rude = [["He talks enough for two.", "He does. I do the thinking. It comes out about even.", "liked"], ["You’ve dinner on your coat.", "That’s Sunday’s. I’m saving it."]],
+	},
+	noll = {       # the carter
+		before = ["Nine miles there and nine miles back, and the same hole both ways.", "It’s turnips. Yesterday it was turnips. I’ll let you guess at tomorrow."],
+		after = ["Meal on the cart! I went round twice, to let folk see it.", "The ford’s wet. I was never so glad to be stuck."],
+		kind = [["Safe road to you.", "It’s never the road. It’s the wheel."], ["Is it a long day?", "It’s the same as yours, only sat down."]],
+		dry = [["Any news from off?", "There’s a man in the next parish has two hats. I thought you’d want to know."], ["You’re late.", "I’m early for tomorrow. Today’s went by at six."]],
+		rude = [["Move your cart.", "It goes when he goes, and he goes when there’s grass. Take it up with him."], ["You’re in my way.", "I’m in everybody’s. It’s a narrow lane. It’s how I meet people.", "liked"]],
+	},
+	child = {
+		before = ["Are you her that fights the river?", "You’ve got a stick in your hair. You have. It’s got a leaf on it."],
+		after = ["We made a jam! Come and unjam it!", "I can hold my breath as far as the church. I went purple!"],
+		kind = [["What are you playing at?", "Floods! He’s Thomas. He’s got to shout."], ["Mind the water.", "Mind it yourself! You’ve been in it more than us!"]],
+		dry = [["Shouldn’t you be working?", "Shouldn’t you?"], ["What have you got there?", "It was a newt. I’ve opened my hand now. That’s your fault."]],
+		rude = [["Be off with you.", "We were off! We only came back to look at you!", "liked"], ["Wipe your nose.", "It’s his turn!", "liked"]],
+	},
+	anyone = {
+		before = ["It’s dry, and it’s dear, and it’s only Tuesday.", "They say you’re to clear it. They’ve said that before, but not of a woman."],
+		after = ["You can hear it from the lane, of a night. I leave the window open.", "I had a wash. I’d no reason. I only could."],
+		kind = [["Good day to you, and yours.", "And to you. Mine’s asleep, but I’ll pass it on."], ["You’ve a good place here.", "It leans. But it leans all together."]],
+		dry = [["Busy day.", "There was a cart."], ["I’m told this is the village.", "This is all of it. Don’t blink."]],
+		rude = [["What are you gaping at?", "I’ve not decided. Turn round."], ["Haven’t you a door to shut?", "I have, and it’s a good one. Watch."]],
+	},
+	church = {     # in the pews
+		before = ["I come for the sitting down. I’ve told Him so. He’s never minded.", "I prayed for rain. Then I thought, no. I prayed for somebody with a lever."],
+		after = ["I came to say thank you. I’ve said it. I’m stopping on, it’s cool.", "You can hear it in here, if you hold your breath. The water. There."],
+		kind = [["Say one for me.", "I did. I’d not your name, so I said ‘her in the stream’. He’ll know."], ["I’ll sit by you a while.", "Do. You needn’t pray. You can only be out of the wind, if you like."]],
+		dry = [["Does it work?", "It’s like your jam. You don’t leave off because the first pull did nothing."], ["It’s cold in here.", "It always was. It keeps us short."]],
+		rude = [["Much good may it do you.", "It does, a bit. Keep your voice down."], ["You were asleep.", "I was listening with my eyes shut. You might try it with your mouth."]],
+	},
+	widow = {      # and one, by herself, near the front
+		before = ["I’ve a boy at sea. I do him first, and then the cows.", "Hush a minute. I’ve lost my place, and it was a long one."],
+		after = ["That’s the same water, you know. It gets to him in the end.", "I’ve told him about you. Well. I’ve told it, in here. It goes the same road."],
+		kind = [["Is there word of him?", "At Candlemas. He’d seen a fish as long as this church. He always was a liar. I’ve got it here."], ["What’s he called?", "Thomas. Half of them are. I say which."]],
+		dry = [["Who gets the longer prayer?", "The cows. He’d laugh at that. I’m saving it to tell him."], ["That’s a hard bench.", "I’ve worn it. That dip’s mine. It took me nine years."]],
+		rude = [["The sea won’t hear you.", "No. It isn’t the sea I’m talking to.", "hurt"], ["You’ll wear your knees out.", "Then I’ll sit. He’s not particular."]],
+	},
+}
+const LOW := ["church", "widow"]      # those who speak low
+
 # ---- money and the lads ----
 
 ## By your name: ill, nobody in particular, well. %s is the price, said as folk say it.
@@ -864,6 +959,118 @@ const SATCHEL := {
 }
 const PENCE := ["Nothing", "A penny", "Twopence", "Threepence", "Fourpence", "Fivepence", "Sixpence", "Sevenpence", "Eightpence", "Ninepence", "Tenpence",
 	"Elevenpence", "Twelvepence", "Thirteen pence", "Fourteen pence", "Fifteen pence", "Sixteen pence", "Seventeen pence", "Eighteen pence"]
+
+# ---- Juno ----
+
+## Bram, since the third jam. One a day, in this order.
+const SLOWING := [
+	"She did well by that third one. She’s not said so. She’s asleep.",
+	"I’ve let her collar out a hole. She’s no stouter. I don’t know what she is.",
+	"She’ll pull whatever you tie on. It’s the walking home she thinks about.",
+	"There’s that river over the hill. She’s stood and looked that way. She wants to go, God knows why.",
+]
+
+## Bram, once her work is done. rest: she has pulled her last. grass: her one day behind the church. after: he has told you.
+## `lines` when you click him or pass by; the three tones once each, and then `part`.
+const BRAM := {
+	rest = {
+		lines = ["That’s her done. She’ll not go in a collar again. That was a river, that was.", "She’s not for hire. She’s looking at nothing, and she’s earned it."],
+		kind = ["Thank her from me.", "I’ll tell her. I’ll say you said it before anybody."],
+		dry = ["She had a river out by the roots.", "She did. She’ll want it in writing."],
+		rude = ["You’ll be wanting paid twice, for that.", "I’ll want nothing. I was there and I saw it. That’ll do me."],
+		part = {kind = ["Go easy. We mean to.", "She’d say the same, if she was awake."], dry = ["You walk on. We’ve done ours.", "That’s us sat down, the two of us."], rude = ["Not today. We’re resting.", "She’s asleep. Lower your voice, or lower yourself."]},
+	},
+	grass = {
+		lines = ["There. Nobody’s but hers. I said it was for a cow.", "She started at the wall, and she means to do it in rows.", "She’ll not look round. She knows we’re here."],
+		kind = ["She looks well on it.", "She does. I’ve been stood here since it got light. I’d a day’s work to go to, and I’ve not gone."],
+		dry = ["It’s a fine view, for one who never cared for them.", "You can see the mill from here. She’s got her back to it."],
+		rude = ["All that work, for grass.", "All that, for grass. Aye. What do you do it for?"],
+		part = {kind = ["Stop as long as you like. She’s no objection.", "It’s warm, by the wall."], dry = ["Mind where you stand. That bit’s for this afternoon.", "I’d talk, but I’d miss some."], rude = ["Not here. Not today.", "Go and do that somewhere else."]},
+	},
+	after = {
+		lines = ["No horse. There’s a colt, Thursday. He’s no sense.", "I went to fill her pail, this morning. I’d got as far as the well.", "I still walk on the left. The right was hers."],
+		kind = ["How is it, Bram?", "Quiet. I’d not have said she made a noise."],
+		dry = ["You’ve your hands full of nothing.", "I have. I keep looking to see what I’ve put down."],
+		rude = ["You can’t stand about for ever.", "No. I’ll stand about till Thursday."],
+		part = {kind = ["You’re all right. Go on.", "Aye. And you. That was from me, that time."], dry = ["Walk on. There. I still say it.", "Go on, then. I’ll stop here a bit."], rude = ["I’ve not the heart to answer that.", "She’d have kicked you for less. I miss it."]},
+	},
+	after_ill = {
+		lines = ["No horse.", "There’s nothing here for you to hire."],
+		kind = ["I should have been civiller to her.", "You should. She’d not have held it against you. I’m slower."],
+		dry = ["You’re well rid of me, then.", "I’ll not argue."],
+		rude = ["Still here?", "It’s where she is."],
+		part = {kind = ["Aye. Well.", "I heard you."], dry = ["That’ll do.", "As you like."], rude = ["Leave me be.", "Go on. There’s a road."]},
+	},
+	left = "Go on, then.",
+	quiet = "No. There isn’t much to say.",
+	pull = ["Not today. She’s done with that.", "There’s nobody to say it to."],
+}
+
+## He tells you. well: you were good to the two of them, so he comes to your gate for you. plain, and ill: you find him behind the church.
+## `there` is said beside her grass, if you came.
+const LAST_OF_JUNO := {
+	well = {
+		open = ["She’s gone. In the night, lying down.", "She’d the one day of it.", "I’m going up there now, to see it done right. Would you come? You’d not have to say anything."],
+		kind = ["I’ll come.", "Good. Bring nothing. There’s nothing wants lifting, for once."],
+		dry = ["I’ll walk in front.", "She’d have seen through that. Come on, then."],
+		rude = ["It was a horse, Bram.", "It was. I’ve said so myself, for years. Come or don’t.", "hurt"],
+		there = ["I’ve hung her collar up. I couldn’t find where to put it down.", "You always asked after her. Most folk asked after the logs.", "You go when you like. I’ll give it as long as it needs."],
+	},
+	plain = {
+		open = ["She went in the night. Juno. Lying down.", "I’d thought she’d have the summer."],
+		kind = ["I’m sorry, Bram.", "Aye. She was a good horse. That’s the whole of it, and it doesn’t sound much."],
+		dry = ["She pulled a river.", "She did. I’ll have that. I’ll tell it that way."],
+		rude = ["There’s other horses.", "There’s one. Bay. I was to go and see a man today. I’ve not gone.", "hurt"],
+		there = [],
+	},
+	ill = {
+		open = ["Horse is dead. There’s none to hire."],
+		kind = ["I’m sorry for it, Bram.", "You’d not much to say to her when she could hear it."],
+		dry = ["When was it?", "In the night. It’s nothing to you, and I’d as soon it stayed so."],
+		rude = ["You’ll get another.", "Go home.", "hurt"],
+		there = [],
+	},
+}
+
+## The others: before you know, the first of them you meet; and after, each of them once.
+const SEE_BRAM := "Bram’s up behind the church, if you’ve not seen him. I’d go."
+const HEARD := {
+	joan = "She’d stop at the mill door of a morning, Juno, and look in. I’d put the crust out today before I thought.",
+	thomas = "I took my hat off, going by that wall. To a horse. I’d do it again.",
+	perry = "I’ve not a joke about it. I looked.",
+	edgar = "There is no column for a horse. I have put her down under ‘tenants’.",
+	pike = "I was shut for an hour this morning, for Juno. Nobody came. It wasn’t for that.",
+	will = "Dick’s not been crying. I’m to say so if anybody asks.",
+	dick = "Will cried. I only had something in both eyes.",
+	ann = "I’d sent some straw up for her, the good wheat straw. He says she’d lain down on it.",
+}
+
+# ---- your own door, and the page ----
+
+## What you say when you come home from the last gathering: the roof mended, or not.
+const DOOR := {whole = "It’s all roof, now.", poor = "Mostly a roof. And mine."}
+
+## Edgar's page. [name, what stands after it]; or by how their story ended: well, ill, or "" for neither.
+const PAGE := {
+	head = "The Names of those who have Water",
+	under = "as they stood this Summer, set down by Edgar, steward",
+	names = [
+		["Joan", {"": "miller", "well": "miller, and always was", "ill": "miller"}],
+		["Thomas", {"": "who has hay", "well": "his father’s son", "ill": "who has hay"}],
+		["Perry", {"": "who had all of it", "well": "who felled the willow, and said so", "ill": "who had a joke for this"}],
+		["Edgar", {"": "who wrote it down", "well": "and his Master, in one hand", "ill": "who wrote it down"}],
+		["Bram and Juno", "who drew what could not be lifted"],
+		["Pike", {"": "who helped, he says", "well": "of London, very nearly", "ill": "who helped, he says"}],
+		["Will", {"": "who stood upstream", "well": "wheelwright, in seven years", "ill": "who stood upstream"}],
+		["Dick", {"": "who had the shallow end", "well": "who knew", "ill": "who had the shallow end"}],
+		["Ann", {"": "born in the house", "well": "born in the house, who lit the fire", "ill": "born in the house"}],
+		["The ferryman", {"": "thirty year afloat", "well": "who has been across", "ill": "thirty year afloat"}],
+		["The foreman", "and one oak"],
+		["The hayward", "leaning"],
+	],
+	you = {"ill": ["And one other", "who has the house, for life"], "": ["And a stranger", "who has the house, for life"], "well": ["And a neighbour", "who has the house, for life"]},
+	last = "for whoever cleared it",
+}
 
 # ---- the last gathering ----
 

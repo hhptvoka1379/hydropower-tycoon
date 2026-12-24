@@ -7,6 +7,7 @@ const Folk := preload("res://scripts/folk.gd")
 const Buildings := preload("res://scripts/buildings.gd")
 const Days := preload("res://logic/days.gd")
 const Name := preload("res://logic/name.gd")
+const Juno := preload("res://logic/juno.gd")
 const Talk := preload("res://logic/talk.gd")
 
 # The roof as buildings.gd lays it on the cottage, and the three pieces it leaves out.
@@ -156,7 +157,7 @@ func use(kind: String, thing: Node3D) -> bool:
 			thing.turn_to(m.pos)
 			thing.say("Not till the hay’s in. We’re mowing.")
 		"bram", "horse":
-			if not Days.hay(day) or m.crew.rented:
+			if not Days.hay(day) or m.crew.rented or Juno.done(m.tale):
 				return false
 			_dear_horse()
 		"coins": _pay()
@@ -867,7 +868,7 @@ func _talk() -> void:
 	var all := _neighbours()
 	for who: String in all:
 		var f: Node3D = all[who]
-		if said.has(who) or not _near(f, HEAR) or f.talk > 0.0:
+		if said.has(who) or not _near(f, HEAR) or f.talk > 0.0 or (who == "bram" and Juno.done(m.tale)):
 			continue
 		var words: String = ""
 		if not notes.is_empty():
