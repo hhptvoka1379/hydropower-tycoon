@@ -143,7 +143,7 @@ func _open() -> void:
 	opened = true
 	_kept().open = true
 	twine.visible = false
-	m.sound.rustle.play()
+	m.sounds.at("gate", gate.global_position)
 	m._drop_sight()
 	create_tween().tween_property(gate, "rotation:y", 1.75, 1.6).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 

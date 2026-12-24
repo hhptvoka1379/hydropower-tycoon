@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://capw1csipvgy6"
-path="res://.godot/imported/rustle.wav-c65a2296e32eaa10e41adad032096ddb.sample"
+uid="uid://c8qwblo5w72gb"
+path="res://.godot/imported/give3.wav-d2e7a7ab3ac89fd6787db6935563880a.sample"
 
 [deps]
 
-source_file="res://audio/rustle.wav"
-dest_files=["res://.godot/imported/rustle.wav-c65a2296e32eaa10e41adad032096ddb.sample"]
+source_file="res://audio/give3.wav"
+dest_files=["res://.godot/imported/give3.wav-d2e7a7ab3ac89fd6787db6935563880a.sample"]
 
 [params]
 

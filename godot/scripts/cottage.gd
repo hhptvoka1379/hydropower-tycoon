@@ -143,7 +143,7 @@ func tool(kind: String, _thing: Node3D, with: String, _at: Vector3) -> bool:
 	if with == "billhook" and days.cut_hazel():
 		_cut_rod()
 	else:
-		_sound("rustle")
+		m.sounds.hand("twigs")
 	return true
 
 func use(kind: String, thing: Node3D) -> bool:
@@ -164,7 +164,7 @@ func use(kind: String, thing: Node3D) -> bool:
 		"bed": _bed()
 		"hearth":
 			_burn(not fire.emitting)
-			_sound("knock", 1.4)
+			m.sounds.at("timber", fire.global_position, 1.3)
 		"candle": _light_candle()
 		"straw": _take_straw()
 		"ladder": _climb(not up)
@@ -181,10 +181,6 @@ func shout(words: String) -> bool:
 			_say(f, "Hay first!" if words == "To work!" else "Can’t stop! It’ll rain!")
 			break
 	return true
-
-func _sound(which: String, pitch := 1.0) -> void:
-	m.sound[which].pitch_scale = pitch
-	m.sound[which].play()
 
 func _dear_horse() -> void:
 	var bram: Node3D = m.place.bram
@@ -205,7 +201,6 @@ func _pay() -> void:
 		return
 	m.pockets.pence += pence
 	m.tale.tell("paid", {pence = pence, why = "wage"})
-	_sound("knock", 2.6)
 	var hand := Node3D.new()
 	m.cam.add_child(hand)
 	hand.position = Vector3(0.05, -0.19, -0.45)
@@ -228,7 +223,7 @@ func _coin(parent: Node3D, at: Vector3, r: float) -> MeshInstance3D:
 	return c
 
 func _bed() -> void:
-	_sound("rustle", 0.7)
+	m.sounds.hand("straw", 0.9)
 	if m.hour >= Days.BEDTIME:
 		if m.get_node("Talker/Ending").to_bed():
 			return
@@ -351,22 +346,22 @@ func _hole(h: int) -> void:
 		if _place_ladder(h):
 			_climb(true)
 		else:
-			_sound("knock", 0.6)
+			m.sounds.hand("timber")
 		return
 	if side != HOLE[h][0]:
 		return
 	var got: String = days.thatch(h)
 	match got:
-		"laid": _sound("rustle", 0.85)
-		"pegged": _sound("knock", 1.5)
+		"laid": m.sounds.hand("straw")
+		"pegged": m.sounds.hand("timber", 1.5)
 		"closed":
-			_sound("knock", 1.2)
-			_sound("rustle", 0.6)
+			m.sounds.hand("timber", 1.3)
+			m.sounds.hand("straw", 0.9)
 			if days.whole():
 				m.tale.tell("given", {what = "roof"})
 				notes.append("Your roof’s on. I looked for stars through it and found none.")
 		_:
-			_sound("rustle", 1.6)
+			m.sounds.hand("straw", 1.2)
 	_patch(h)
 	_pile()
 
@@ -409,7 +404,7 @@ func _place_ladder(h: int) -> bool:
 	if side == HOLE[h][0] and absf(ladder.position.z - z) < 0.1:
 		return true
 	_set_ladder(HOLE[h][0], z)
-	_sound("knock", 0.8)
+	m.sounds.hand("timber")
 	return false
 
 func _climb(to_top: bool) -> void:
@@ -419,7 +414,7 @@ func _climb(to_top: bool) -> void:
 	climbing = {way = way, t = 0.0, up = to_top}
 	up = false
 	rung.get_child(0).disabled = true
-	_sound("step", 0.7)
+	m.sounds.hand("plank")
 
 func _ascend(dt: float) -> void:
 	var way: Array = climbing.way
@@ -541,7 +536,7 @@ func _pile() -> void:
 		Shape.rod(pile, a, a + Vector3(0.05, 0, 0.7), 0.016, 0.006, HAZEL.lightened(0.1), 4)
 
 func _cut_rod() -> void:
-	_sound("knock", 1.7)
+	m.sounds.hand("chop", 1.1)
 	if rods:
 		for n: Node3D in rods.pop_back():
 			n.visible = false
@@ -554,7 +549,7 @@ func _take_straw() -> void:
 		woman.say("You’ve straw enough. It’s a roof, not a nest.")
 		return
 	bundles.visible = true
-	_sound("rustle", 0.6)
+	m.sounds.hand("straw", 0.9)
 	woman.say("Shoulder what you can. Carry it home and set it down by your door. Then up the ladder with it, and peg it, and it’ll see you a few winters.")
 	_pile()
 
@@ -729,7 +724,7 @@ func _process(dt: float) -> void:
 		rung.get_child(0).disabled = true
 	if bundles.visible and Vector2(m.pos.x - house.position.x, m.pos.z - house.position.z).length() < 9.0:
 		bundles.visible = false
-		_sound("rustle", 0.7)
+		m.sounds.hand("straw")
 		_pile()
 	_coins()
 	if fire.emitting:
@@ -975,7 +970,7 @@ func _hay(dt: float) -> void:
 	if (day == Days.HAY_FIRST - 1) != (leaning != null):
 		_lean_scythe(day == Days.HAY_FIRST - 1)
 	if leaning and _near(m.place.tomas, 14.0) and fmod(clock, 7.0) < dt:
-		_sound("knock", 3.2)      # a whetstone on the blade
+		m.sounds.at("whet", m.place.tomas.position + Vector3(0, 1.1, 0))
 	var mowers: Array = [m.place.tomas, m.place.lads[0], m.place.lads[1]]
 	if Days.hay(day):
 		for i in mowers.size():

@@ -413,8 +413,7 @@ func _say(what: String, on: RigidBody3D, at: Vector3, with: Variant) -> void:
 	away = _way_off()
 	tufts.position = spot
 	tufts.restart()
-	m.sound.rustle.pitch_scale = 1.5
-	m.sound.rustle.play()
+	m.sounds.at("twigs", spot, 1.3)
 	for part: String in ["Manor", "Talker"]:         # nobody talks over him
 		var n := m.get_node_or_null(part)
 		if n and part == "Manor":
@@ -542,7 +541,6 @@ func _act(dt: float) -> void:
 				state = "run"
 				t = 0.0
 				body.gab = 0.0
-				m.sound.step.pitch_scale = 1.9
 		"run":
 			body.run = move_toward(body.run, 1.0, dt * 6.0)
 			body.point = move_toward(body.point, 0.0, dt * 6.0)
@@ -554,15 +552,13 @@ func _act(dt: float) -> void:
 			var y: float = land.height(body.position.x, body.position.z)
 			body.position.y = maxf(y, body.position.y - 3.0 * dt) if body.position.y > y + 0.02 else y
 			if int(body.stride / PI) != int((body.stride - dt * 21.0) / PI):
-				m.sound.step.pitch_scale = 1.9
-				m.sound.step.play()
+				m.sounds.at("grass", body.position, 1.6)
 			if t > OFF:
 				state = "sink"
 				t = 0.0
 				tufts.position = _on_ground(_flat(body.position) + away * 0.5)
 				tufts.restart()
-				m.sound.rustle.pitch_scale = 1.7
-				m.sound.rustle.play()
+				m.sounds.at("twigs", body.position, 1.4)
 		"sink":                         # head first into the grass
 			var u := minf(t / 0.35, 1.0)
 			body.position += Vector3(away.x, 0, away.y) * dt * 2.6
@@ -575,7 +571,6 @@ func _act(dt: float) -> void:
 				body.run = 0.0
 				body.point = 0.0
 				log_ = null
-				m.sound.rustle.pitch_scale = 1.0
 	if state != "":
 		body.move(dt)
 		_speak()
