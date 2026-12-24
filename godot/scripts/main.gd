@@ -22,7 +22,7 @@ const Sounds := preload("res://scripts/sounds.gd")
 ##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
 ##   shout(words) -> bool                 true if nobody else should answer
 ##   tone(how, kind, thing) -> bool       1, 2 or 3 was pressed: "kind", "dry" or "rude", to whatever is before you
-const PARTS := ["manor", "thicket", "channels", "cottage", "far", "hob", "talker", "bunch", "guide", "line", "villagers"]
+const PARTS := ["stroke", "manor", "thicket", "channels", "cottage", "far", "hob", "talker", "bunch", "guide", "line", "villagers"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6
@@ -94,6 +94,7 @@ var how := {}                # how each log got out of the stream: hand, bunch, 
 var turning := 0.0           # the mill wheel, 0 to 1
 var worst := 0.0
 var brisk := 1.0             # quicker than anyone could run, for those in a hurry
+var stroke: Node3D           # the one you are making
 var line: Node3D             # where you type; while it is open no key does anything else
 
 func _ready() -> void:
@@ -175,6 +176,7 @@ void fragment() {
 			parts.append(part)
 			add_child(part)
 	line = get_node_or_null("Line")
+	stroke = get_node("Stroke")
 	for t in ["tour", "look", "body", "look_hauling"]:
 		if "--" + t in OS.get_cmdline_user_args():
 			add_child(load("res://tests/%s.gd" % t).new())
@@ -381,6 +383,11 @@ func use() -> void:
 		else:
 			_stow()
 		return
+	if stroke.on():             # you are in the middle of one, and it is the only one you will get
+		return
+	if stroke.wants(target_kind, target, hands.current()):
+		stroke.begin(target_kind, target, hands.current(), hit_at)
+		return
 	if ask("tool", [target_kind, target, hands.current(), hit_at]) or ask("use", [target_kind, target]):
 		hands.use()
 		return
@@ -393,7 +400,23 @@ func use() -> void:
 		"loose": _loose(target)
 		_:
 			hands.use()
-			_tool()
+			if target_kind == "brush":
+				sound.rustle.play()
+
+## The stroke has bitten: what comes of it.
+func strike(kind: String, thing: Node3D, t: String, at: Vector3) -> void:
+	hit_at = at
+	for i in (stroke.CUTS if kind in ["thicket", "bough"] else 1):
+		var w := get_node_or_null("Thicket")
+		if i > 0 and (not is_instance_valid(thing) or thing.is_queued_for_deletion() or (kind == "thicket" and not w.clumps.has(thing))):
+			return
+		if w:
+			w.ready_at = 0.0       # the pace is the stroke's now
+		if not ask("tool", [kind, thing, t, at]) and i == 0:
+			if kind == "loose":
+				_loose(thing)
+			elif kind in ["log", "brush"]:
+				_tool(kind, thing, t)
 
 # ---- loose timber ----
 
@@ -402,15 +425,13 @@ func _loose(body: RigidBody3D) -> void:
 	var t: String = hands.current()
 	var heavy := Haul.pace(drift.kg(body), drift.afloat(body)) <= 0.0
 	if t == "rope":
-		hands.use()
 		crew.tie("", body)
 	elif drift.gripped(body):
 		return
 	elif heavy and t == "lever":
-		hands.use()
 		sound.knock.pitch_scale = 0.7
 		sound.knock.play()
-		drift.shove(body, _across(body) * Haul.pry(drift.kg(body), drift.afloat(body)), 0.8)
+		drift.shove(body, _across(body) * Haul.pry(drift.kg(body), drift.afloat(body)) * stroke.FAR, 1.3)
 	elif heavy:                # it rocks and settles back
 		sound.knock.pitch_scale = 0.5
 		sound.knock.play()
@@ -549,35 +570,40 @@ func _pike() -> void:
 	else:
 		place.pike.say("Sixpence for the satchel. Come back when you have it.")
 
-func _tool() -> void:
-	var t: String = hands.current()
-	if target_kind == "brush":
+func _tool(kind: String, thing: Node3D, t: String) -> void:
+	var id: String = thing.get_meta("id")
+	if kind == "brush":
 		sound.rustle.play()
-		if t == "billhook":
-			var gone := target
-			_drop_sight()
-			place.cut(gone)
-	elif target_kind == "log":
-		var id: String = target.get_meta("id")
-		if t == "rod" and hit_at.y < -0.3:
+		_drop_sight()
+		place.cut_all(id)       # every clump there is on that log
+	else:
+		if t == "rod" and hit_at.y < place.site_of(id).up - 0.3:
 			_prod()
 		elif t == "rope":
 			crew.tie(id, null)
 		else:
-			_heave(id, 2.0 if t == "lever" else 1.0)
+			_heave(id, 2.0 if t == "lever" else 1.0, stroke.LEVER if t == "lever" else stroke.BARE)
 
 ## A rod in the packed stuff at the base lets the water bleed.
 func _prod() -> void:
 	sound.knock.pitch_scale = 0.7
 	sound.knock.play()
-	place.site_near(hit_at).jam.prod()
+	for i in stroke.PRODS:
+		place.site_near(hit_at).jam.prod()
 	var s: CPUParticles3D = place._spray(hit_at, 14, 0.8)
 	get_tree().create_timer(8.0).timeout.connect(func() -> void: s.emitting = false)
 	get_tree().create_timer(9.5).timeout.connect(s.queue_free)
 
-## Put your back into it. What stirs is what it holds.
-func _heave(id: String, strength: float) -> void:
+## Put your back into it. What stirs is what it holds. `strength` is what decides whether it can move at all, `worth`
+## how far one stroke brings it. A log that would let the water go never comes at the first stroke: it stirs, and groans.
+func _heave(id: String, strength: float, worth: float) -> void:
 	var site: Node3D = place.site_of(id)
+	var p: Dictionary = site.jam.find(id)
+	var need: float = site.jam.effort(p)
+	if not p.brush and need <= site.jam.hands * strength:
+		if p.heaved == 0.0 and _harm(site.jam.copy().take(id)) >= 0.12:
+			worth = minf(worth, need - 0.1)
+		p.heaved += worth - strength
 	var got: String = site.jam.heave(id, strength)
 	sound.knock.pitch_scale = {"stuck": 0.55, "brush": 0.8, "stirs": 1.0, "free": 1.15}[got]
 	sound.knock.play()
@@ -588,11 +614,36 @@ func _heave(id: String, strength: float) -> void:
 				var tw := c.create_tween()
 				tw.tween_property(c, "rotation:z", 0.12, 0.08)
 				tw.tween_property(c, "rotation:z", 0.0, 0.3)
-		"stuck": place.stir(id, 0.012)
+		"stuck":
+			place.stir(id, 0.02)
+			_turn(id, 0.012)
 		"stirs":
-			place.stir(id, 0.07)
+			place.stir(id, 0.12)
+			_turn(id, 0.09)
 			_groan(id)
 		"free": _follow(place.take(id))
+
+## Where you struck it shows: out near an end the log swings about, by what lies on it hardly at all.
+func _turn(id: String, much: float) -> void:
+	var site: Node3D = place.site_of(id)
+	var n: Node3D = site.timber.get(id)
+	var p: Dictionary = site.jam.find(id)
+	if n == null:
+		return
+	var way: Vector3 = p.b - p.a
+	var t := clampf((hit_at - (p.a as Vector3)).dot(way) / way.length_squared(), 0.0, 1.0)
+	for o: Dictionary in site.jam.above(id):
+		var c := Geometry3D.get_closest_points_between_segments(p.a, p.b, o.a, o.b)
+		if c[0].distance_to(hit_at) < 0.6:
+			much *= 0.2
+	var by := much * (t - 0.5) * 2.0 * signf(way.x if absf(way.x) > 0.01 else 1.0)
+	var tw := n.create_tween()
+	tw.tween_method(func(a: float) -> void:
+		if site.timber.get(id) == n:
+			n.basis = Basis(Vector3.UP, a) * Shape.straight(p.a, p.b), 0.0, by, 0.1).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(a: float) -> void:
+		if site.timber.get(id) == n:
+			n.basis = Basis(Vector3.UP, a) * Shape.straight(p.a, p.b), by, 0.0, 0.7).set_trans(Tween.TRANS_ELASTIC).set_ease(Tween.EASE_OUT)
 
 func _harm(out: Dictionary) -> float:
 	return out.drop + out.swept.size() * 0.035
@@ -759,6 +810,9 @@ func _process(dt: float) -> void:
 	cam.position = here + Vector3(0, player.eye + sin(hands.bob) * 0.012 * minf(speed, 2.5), 0)
 	var roll := Time.get_ticks_msec() * 0.001
 	cam.rotation = Vector3(pitch + sin(roll * 2.3) * 0.3 * player.tumble, yaw + sin(roll * 1.7) * 0.25 * player.tumble, sin(roll * 2.9) * 0.55 * player.tumble)
+	var into: Vector2 = stroke.lean()
+	cam.position += cam.basis * Vector3(0, -0.045 * into.x, -0.07 * into.x)
+	cam.rotation += Vector3(-0.028 * into.x, 0, 0.012 * into.y)
 	paper.walk(pos)
 	paper.step(dt, mode)
 	wheel.step(dt)

@@ -102,6 +102,12 @@ static func lay(i: Node3D, a: Vector3, b: Vector3) -> void:
 	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
 	i.transform = Transform3D(Basis(x, y * maxf(d.length(), 0.001), x.cross(y)), (a + b) * 0.5)
 
+## Which way a thing laid from a to b is turned, at its own size.
+static func straight(a: Vector3, b: Vector3) -> Basis:
+	var y := (b - a).normalized()
+	var x := y.cross(Vector3.FORWARD if absf(y.z) < 0.9 else Vector3.RIGHT).normalized()
+	return Basis(x, y, x.cross(y))
+
 static func words(parent: Node, text: String, height: float, c: Color, pos := Vector3.ZERO, italic := false) -> Label3D:
 	var l := Label3D.new()
 	l.text = text

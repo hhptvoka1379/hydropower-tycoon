@@ -141,7 +141,6 @@ func _lay(b: RigidBody3D, to: Transform3D, then := Callable()) -> void:
 ## Straight, side by side about the heaviest, which stays where it is. Then round goes the rope.
 func _tie_up(got: Array) -> void:
 	m.sound.rustle.play()
-	m.hands.use()
 	m._drop_sight()
 	var main: RigidBody3D = got.reduce(func(a: RigidBody3D, b: RigidBody3D) -> RigidBody3D: return b if m.drift.kg(b) > m.drift.kg(a) else a)
 	var way := _level(main)

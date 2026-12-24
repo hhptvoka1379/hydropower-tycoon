@@ -362,7 +362,7 @@ func _all(w: Node, hire: bool) -> void:
 	await w.wait(4.0)
 	check("and the wheel turns", m.turning > 0.5)
 	var mins: float = m.when.get("finished", INF) / 60.0
-	print("pace: %.1f minutes at a person's speed: " % mins, w.note)
+	print("pace: %.1f minutes at a person's speed, %d clicks: " % [mins, w.clicks], w.note)
 	if hire:
 		check("which takes ten to fifteen minutes", mins > 10.0 and mins < 15.0)
 	else:

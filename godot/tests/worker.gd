@@ -2,7 +2,7 @@ extends "res://tests/tour.gd"
 ## A pair of hands for the checks: walks, looks, clicks and shouts with real keys, at a person's speed.
 
 const LANE := 0.2
-const BEAT := 0.9            # between one heave and the next
+const BEAT := 0.25           # between the end of one stroke and the next click
 const LOOK := 0.5            # to turn and find what you want
 
 const Haul := preload("res://logic/haul.gd")

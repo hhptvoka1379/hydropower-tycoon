@@ -27,7 +27,12 @@ func key(k: Key, held := 0.0) -> void:
 		await wait(held if down and held > 0.0 else 0.06)
 
 ## `glance`: if the click empties your hands, look straight up before anything else can be under them.
+var clicks := 0
+
+## A click, and if it began a stroke, the whole of the stroke.
 func click(glance := false) -> void:
+	clicks += 1
+	var had: int = m.place.jam.logs.size()
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
 		e.button_index = MOUSE_BUTTON_LEFT
@@ -38,6 +43,11 @@ func click(glance := false) -> void:
 			m.pitch = 1.2
 			m.cam.rotation.x = 1.2
 		await wait(0.06)
+	while m.stroke.on():
+		await get_tree().process_frame
+		if glance and m.place.jam.logs.size() < had:
+			m.pitch = 1.2
+			m.cam.rotation.x = 1.2
 
 func slide(d: Vector2) -> void:
 	var e := InputEventMouseMotion.new()

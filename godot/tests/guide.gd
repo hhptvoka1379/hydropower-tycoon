@@ -207,6 +207,8 @@ func _click() -> void:
 		Input.parse_input_event(e)
 		Input.flush_buffered_events()
 	await wait(0.1)
+	while m.stroke.on():
+		await process_frame
 
 func _hold(t: String) -> void:
 	while m.hands.current() != t:
