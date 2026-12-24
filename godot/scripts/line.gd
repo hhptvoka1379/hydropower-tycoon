@@ -24,6 +24,7 @@ var ghost: Label3D           # how it might go on
 var others: Label3D          # and what else it might be
 var reply: Label3D
 var nib: MeshInstance3D      # where the next letter goes
+var slip: MeshInstance3D     # a scrap of paper behind a long answer, so that nobody else's words show through it
 var hang := 0.0
 var t := 0.0
 
@@ -37,6 +38,34 @@ func _ready() -> void:
 	reply.width = 0.84 / reply.pixel_size
 	reply.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
+	slip = MeshInstance3D.new()
+	slip.mesh = QuadMesh.new()
+	var paper := ShaderMaterial.new()
+	paper.shader = Shader.new()
+	paper.shader.code = """shader_type spatial;
+render_mode unshaded, depth_test_disabled, fog_disabled;
+uniform sampler2D paper : source_color, repeat_enable;
+uniform vec2 size = vec2(1.0);
+uniform float there = 1.0;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9, 78.2))) * 43758.5); }
+float noise(vec2 p) {
+	vec2 i = floor(p), f = fract(p);
+	f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
+}
+void fragment() {
+	vec2 p = UV * size;
+	vec2 e = min(p, size - p);
+	float edge = min(e.x, e.y) - noise(p * 90.0) * 0.007 - noise(p * 23.0) * 0.006;      // torn off something larger
+	float fold = smoothstep(0.004, 0.0, abs(UV.y - 0.5) * size.y);
+	ALBEDO = texture(paper, p * 1.6).rgb * 0.72 * mix(0.7, 1.0, smoothstep(0.0, 0.03, edge)) * (1.0 - 0.12 * fold);
+	ALPHA = smoothstep(0.0, 0.0015, edge) * there;
+}"""
+	paper.set_shader_parameter("paper", load("res://art/paper.png"))
+	paper.render_priority = 38
+	slip.material_override = paper
+	slip.visible = false
+	m.cam.add_child(slip)
 	nib = MeshInstance3D.new()
 	nib.mesh = QuadMesh.new()
 	nib.mesh.size = Vector2(0.0022, TALL * 0.8)
@@ -73,6 +102,9 @@ func key(e: InputEventKey) -> bool:
 	if not e.pressed:
 		return open
 	if not open:
+		if hang > 0.0 and e.physical_keycode == KEY_ESCAPE:      # read: away with it
+			hang = 0.0
+			return true
 		if e.unicode != 92 and e.unicode != 47:      # \ and /
 			return false
 		begin()
@@ -139,6 +171,14 @@ func _enter() -> void:
 
 func answer(words: String) -> void:
 	reply.text = words
+	var size := reply.font.get_multiline_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, reply.width, reply.font_size) * reply.pixel_size
+	var on_paper := size.y > TALL * 2.6          # three lines and more
+	reply.modulate = Color(0.1, 0.07, 0.05) if on_paper else Color(0.97, 0.93, 0.82)
+	reply.outline_size = 0 if on_paper else 44
+	slip.mesh.size = Vector2(size.x + 0.08, size.y + 0.07)
+	slip.material_override.set_shader_parameter("size", slip.mesh.size)
+	slip.position = Vector3(LEFT + size.x * 0.5, LOW + 0.03 + size.y * 0.5, AWAY)
+	slip.set_meta("on", on_paper)
 	hang = clampf(1.5 + words.length() * 0.055, 3.0, 40.0)
 
 func _write() -> void:
@@ -169,6 +209,8 @@ func _process(dt: float) -> void:
 		l.visible = open
 	nib.visible = open and fmod(t, 1.0) < 0.6
 	reply.visible = hang > 0.0 and not open
+	slip.visible = reply.visible and slip.get_meta("on", false)
+	slip.material_override.set_shader_parameter("there", clampf(hang * 1.5, 0.0, 1.0))
 	reply.modulate.a = clampf(hang * 1.5, 0.0, 1.0)
 	reply.outline_modulate.a = reply.modulate.a * 0.95
 

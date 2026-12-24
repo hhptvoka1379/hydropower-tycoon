@@ -21,7 +21,7 @@ const Tale := preload("res://logic/tale.gd")
 ##   tool(kind, thing, tool, at) -> bool  the same, but asked before the tools do their usual work
 ##   shout(words) -> bool                 true if nobody else should answer
 ##   tone(how, kind, thing) -> bool       1, 2 or 3 was pressed: "kind", "dry" or "rude", to whatever is before you
-const PARTS := ["manor", "thicket", "channels", "cottage", "far", "hob", "talker", "bunch", "guide", "line"]
+const PARTS := ["manor", "thicket", "channels", "cottage", "far", "hob", "talker", "bunch", "guide", "line", "villagers"]
 
 const EARSHOT := 26.0
 const SATCHEL_COST := 6

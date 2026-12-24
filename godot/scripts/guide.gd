@@ -167,10 +167,12 @@ func _over(name_: String) -> String:
 		if far.bake == null:
 			far.bake = Thread.new()
 			far.bake.start(far._ahead.bind(far.HOME if far.far else far.FAR))
+		PhysicsServer3D.set_active(false)      # making a valley takes every hand there is, and the physics engine cannot bear to wait for one
 		far.going = true
 	return "Over the hill."
 
 func _finish_going() -> void:
+	PhysicsServer3D.set_active(true)
 	if tale.kept.has("go"):
 		var name_: String = tale.kept.go
 		tale.kept.erase("go")
@@ -292,7 +294,7 @@ func jobs() -> Array[Dictionary]:
 func chosen() -> Dictionary:
 	var next_ := Jobs.next(tale, m.hour)
 	var want: String = tale.kept.get("chosen", "")
-	var first: bool = next_.get("id", "") in ["work", "meet"] or (next_.get("id", "") == "bed" and tale.kept.get("chose", 0.0) < tale.day + 0.75) or (tale.kept.has("days") and tale.kept.days.straw > 0)
+	var first: bool = next_.get("id", "") in ["work", "meet"] or (next_.get("id", "") == "bed" and tale.kept.get("chose", 0.0) < tale.day + 0.75) or Jobs.roofing(tale.kept.get("days"))
 	if want != "" and not first:
 		for j in Jobs.all(tale, m.hour):
 			if j.id == want and not j.done:

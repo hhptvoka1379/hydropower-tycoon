@@ -132,21 +132,30 @@ func _straw() -> void:
 	var to: Vector2 = (m.land.spot("cottage") - Vector2(hob.body.position.x, hob.body.position.z)).normalized()
 	check("and runs for the cottage", hob.away.dot(to) > 0.6)
 	await _gone()
+	# From here to a whole roof, doing only what he says, with real clicks.
 	guide.go("cottage")
-	for what: String in ["hazel", "ladder", "hole"]:
-		hob.hints.kept.spoke = -1000.0
-		took = await _until(what, 20.0)
-		check("at the house, step by step: " + what, took >= 0.0)
-		await _gone()
-		match what:
-			"hazel":
-				c.days.cut_hazel()
-				c._cut_rod()
-			"ladder":
-				c._hole(0)
-				await wait(0.5)
-				c._hole(0)
-				await wait(3.0)
-				if not c.up:
-					c._hole(0)
-					await wait(3.0)
+	var heard := {}
+	for i in 90:
+		if c.days.whole():
+			break
+		var a: Array = hob.advice()
+		heard[a[0]] = heard.get(a[0], 0) + 1
+		await _step(c, a)
+	check("doing what he says at the house, the roof gets whole (%s)" % heard, c.days.whole() and m.tale.has("given", {what = "roof"}))
+	check("by way of pegs, ladder, straw, and round the back", ["hazel", "ladder", "hole", "down"].all(func(k: String) -> bool: return heard.has(k)))
+
+func _step(c: Node3D, a: Array) -> void:
+	var at: Vector3 = a[2]
+	if a[0] == "hazel":
+		await _hold("billhook")
+	if not c.up:                                   # near enough to the thing to click it
+		var q: Vector3 = c.house.to_local(at)
+		var p: Vector3 = c.house.to_global(Vector3(signf(q.x) * (absf(q.x) + 1.8 if a[0] == "hazel" else 5.3), 0, q.z))
+		m.pos = Vector3(p.x, m.land.height(p.x, p.z) + 0.05, p.z)
+		await wait(0.2)
+	var d: Vector3 = at - m.cam.global_position
+	m.yaw = atan2(-d.x, -d.z)
+	m.pitch = clampf(atan2(d.y, Vector2(d.x, d.z).length()), -1.3, 1.2)
+	await wait(0.2)
+	await _click()
+	await wait(2.6 if a[0] in ["ladder", "down", "pegs"] else 0.4)

@@ -21,6 +21,8 @@ func _initialize() -> void:
 		await _hob_close()
 	if _want("play"):
 		await _play()
+	if _want("folk"):
+		await _folk()
 	if _want("bunch"):
 		await _bunch()
 	quit()
@@ -149,3 +151,22 @@ func _play() -> void:
 		await _shoot("play-pole-" + at[0], 1.2)
 	m.swap("map")
 	await _shoot("play-map", 14.0)
+
+## The village and the church.
+func _folk() -> void:
+	var v: Node3D = m.get_node("Villagers")
+	m.get_node("Manor").skip()
+	m.hour = 10.5
+	m.hands.visible = false
+	v.speak = 999.0
+	for q: Array in [["mercy", 1.0], ["sal", 1.2], ["hannah", 1.0], ["prue", 1.6], ["abel", 1.3], ["noll", 1.8]]:
+		m.get_node("Guide").go(q[0])
+		var f: Node3D = v.folk[q[0]]
+		var d: Vector3 = (m.pos - f.global_position).slide(Vector3.UP).normalized().rotated(Vector3.UP, 0.6) * 2.4 * float(q[1])
+		_see(Vector2(f.global_position.x + d.x, f.global_position.z + d.z), f.global_position + Vector3(0, 0.95, 0))
+		await _shoot("folk-" + q[0], 1.0)
+	for q: Array in [["in", Vector3(0.2, 0, 6.0), Vector3(0, 0.9, -8.0)], ["pray", Vector3(0.2, 0, -5.6), Vector3(-1.4, 0.7, -2.4)]]:
+		var a: Vector3 = v.church * (q[1] as Vector3)
+		_see(Vector2(a.x, a.z), v.church * (q[2] as Vector3))
+		m.pos.y = a.y + 0.12
+		await _shoot("folk-church-" + q[0], 1.0)

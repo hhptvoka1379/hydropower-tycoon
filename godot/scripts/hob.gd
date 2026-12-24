@@ -228,7 +228,7 @@ func advice() -> Array:
 	if job.is_empty():
 		return on.call("idle", null, Vector3.INF, null, false)
 	var days: RefCounted = tale.kept.get("days")
-	if days and days.straw > 0 and not tale.beyond:
+	if Jobs.roofing(days) and not tale.beyond:
 		return _roof(on, days)
 	if m.hour >= 19.2 and not tale.beyond:
 		return on.call("bed")
@@ -268,10 +268,15 @@ func _roof(on: Callable, days: RefCounted) -> Array:
 		return on.call("straw") if days.straw > 0 else on.call("thatch", null, Vector3.INF, null, false)
 	if days.straw == 0 and days.wanted() > 0:
 		return on.call("thatch")
-	if days.pegs == 0:
+	var need: int = Days.HOLES * Days.COURSES - (days.done as Array).reduce(func(a: int, b: int) -> int: return a + b, 0)
+	if c.up and days.pegs == 0 and need > 0:
+		return on.call("pegs", null, c.ladder.to_global(Vector3(1.0, 2.15, 0)))
+	if not c.up and days.pegs < need:           # all three rods while you are at it
 		return on.call("hazel", null, c.stool.global_position + Vector3(0, 0.9, 0))
 	var h := range(Days.HOLES).filter(func(i: int) -> bool: return not days.patched(i))
 	var at: Vector3 = c.house.to_global(c._mid(h[0])) if h else Vector3.INF
+	if c.up and h and c.side != c.HOLE[h[0]][0]:
+		return on.call("down", null, c.ladder.to_global(Vector3(1.0, 2.15, 0)))
 	return on.call("hole" if c.up else "ladder", null, at)
 
 ## The jam you are at, step by step.
@@ -305,13 +310,16 @@ func _timber(on: Callable) -> Array:
 	if near and (s.opened or out.size() >= 2 or not hints.kept.told.has("loose")):
 		if m.drift.kg(near) <= Haul.MOST:
 			return on.call("loose", near)
+		var afloat: bool = Haul.pace(m.drift.kg(near), m.drift.afloat(near)) > 0.0
+		if m.place.site_near(near.global_position).at.distance_to(_flat(near.global_position)) > 45.0:       # she will not come down there for it
+			return on.call("tow" if afloat else "pry", near)
 		if m.crew.rented:
 			return on.call("heavy", near)
 		if m.pockets.pence >= _price():
 			return on.call("horse", null, m.place.bram.position + Vector3(0, 1.3, 0))
 		if _owing() + m.pockets.pence >= _price():
 			return on.call("wage")
-		return on.call("loose" if Haul.pace(m.drift.kg(near), m.drift.afloat(near)) > 0.0 else "pry", near)
+		return on.call("tow" if afloat else "pry", near)
 	if s.opened or s.jam.logs.is_empty() or s.at.distance_to(_me()) > 30.0:
 		return []
 	if s.jam.leak < s.jam.leak_most * 0.55 and s.jam.level > s.up + s.jam.leak_to + 0.1:
