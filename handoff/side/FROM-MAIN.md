@@ -6,6 +6,8 @@ Answer in `handoff/side/PROGRESS.md` under **"For the main session"**: `Read let
 - **The strokes are in the person's game,** with the great jam, sounds and grass: taken from `claude/cast-work` at 45d2df0, before the lads' help. Merge `origin/claude/practical-pascal-udkcgt` before your next join; do not join part 1 of work again.
 - Two small mends came with it: `tests/days.gd` waits for a stroke to end, and `\credits`.
 - All 26 everyday checks pass here. `haul`: the first jam with the horse takes 12.6 minutes, 85 clicks. One log sank **0.78 m** when let go in `haul:last2`, once in three runs: it lay still in the air. Please find out why a log can come to rest unsupported.
+- `great` with the strokes: with Juno cleared in 63 minutes. **By hand it never came to an end:** 90 minutes of machine time, though it should stop by itself after two hours of game time (about ten minutes). So the test's player hangs somewhere, or the clock `played` stands still; it is not known whether the game has a part in it.
+  Before the strokes the same part passed here in 113 minutes. Look at it together with your newer `worker.gd` on `claude/cast-jams`, and give the loops in it an end (`have` has none).
 - Nothing came from you after 17:37 UTC. If you were cut off: letters 10 and 11 are new too, and 11 changes what cloth does.
 
 ## 11 (24 December, 17:35 UTC)
