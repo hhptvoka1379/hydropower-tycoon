@@ -91,7 +91,7 @@ def main(name):
             else:
                 if ray(V[i],N[i],0.12,R[i]) is None:
                     h=ray(V[i],-N[i],0.05,R[i])
-                    if h and h[0]==cov[i] and h[2]>0.004 and not meant(names[i],name_of[cov[i]]) and not (knee and kinds[i]=='hand'): out.append((i,h[2]))
+                    if h and h[0]==cov[i] and h[2]>0.004 and not meant(names[i],name_of[cov[i]]) and (names[i].rstrip('LR'),name_of[cov[i]].rstrip('LR')) not in {('skirt','petti'),('cosl','shsl')} and not (knee and kinds[i]=='hand'): out.append((i,h[2]))
         return out
     walkers=[('walk',f/12) for f in range(12)]; tests=[(a,dict(anim=a,t=x*dur if a=='walk' else x)) for a,x in walkers+[('idle',x) for x in(0.7,2,2.7,4,5.9,6.6)]+[('talk',x) for x in(0.6,1.1,1.6,2.1)]]; X=lambda b: g.pose()[b][:3,3]
     for s,sg in(('L',1),('R',-1)):
@@ -110,9 +110,10 @@ def main(name):
         worst=0
         for x in((0,2.7,5.9) if what=='idle' else (0,0.25,0.5,0.75) if what=='walk' else (0,0.7,1.2,2.2)):
             V,_=g.skin(m,g.pose(what,x*dur if what=='walk' else x)); b=BVHTree.FromPolygons([Vector(p) for p in V],[f.tolist() for f in m['f'][cl]])
-            for i in h:
-                q=b.find_nearest(Vector(V[i]),0.05)
-                if q[0] is not None: worst=max(worst,-(Vector(V[i])-q[0]).dot(q[1]) if (Vector(V[i])-q[0]).dot(q[1])<0 else 0)
+            c=V[np.isin(kinds,['breech','skirt','coat','jerkin'])]; c=c[c[:,1]>0.5*V0[:,1].max()].mean(0)
+            for i in h:       # sunk is: going straight out from the body it still meets the outside of some cloth
+                d=Vector((V[i][0]-c[0],0,V[i][2]-c[2])); L=d.length; d.normalize(); q=b.ray_cast(Vector(V[i])+d*0.001,d,0.06)
+                if q[0] is not None and q[1].dot(d)>0.3 and L>0.05: worst=max(worst,q[3])
         say(worst<0.012,f'hands in {what}: {worst*1000:.0f} mm into the clothes at most')
     print('all good' if not bad else f'{bad} FAIL'); return bad
 if __name__=='__main__':

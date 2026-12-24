@@ -45,7 +45,7 @@ def sleeves(name,to='long',ease=0.010,dye_='linen',px=(128,128),cuff=None,ruffle
             if to=='long' and not coat: f=f+0.010*smoothstep(end-0.10,end-0.045,u)*smoothstep(end-0.018,end-0.035,u)-e*0.75*smoothstep(end-0.045,end-0.012,u)
             r=r+f*folds*min(1,ease/0.008+0.25)
             if coat and sd in UNDER:
-                m=np.max([UNDER[sd](q+a,u+b) for a in(-18,0,18) for b in(-0.022,0,0.022)],0)+0.0080; r=np.maximum(r,m)
+                m=np.max([UNDER[sd](q+a,u+b) for a in(-18,0,18) for b in(-0.030,-0.012,0.012,0.030)],0)+0.0100; r=np.maximum(r,m)
             return r*smoothstep(-0.075,0.004,u)
         if not coat:
             def un(q,u,r_=r_,sd=sd):
@@ -305,7 +305,7 @@ def garment_jerkin(dye='leather',long=0.90,open=(0.0,0.0,0.004,0.02),neck=0.10,b
     bs=[]
     if buttons_: bs=[column(np.array(z),np.array(gap_phi(np.array(z),g(z)+0.010)),off+0.002,flare) for z in np.linspace(1.340-neck,max(long+0.03,0.93),n)]
     deg=np.array([0,25,44,62,80,98,122,150,180]); ss=np.r_[deg,(360-deg[:-1])[::-1]]/360; ss=np.r_[0,0.022,(0.022+0.956*ss)[1:-1],0.978,1]
-    grid('jerkin','jerkin',fn,ss,[0,0.03,0.19,0.38,0.57,0.77,0.97,1.0],hang_weights(0.95,0.90,0.64),px=px,lod=((11,5),(7,3)),paint=Paint(dye,decos(dec,worn(mends),buttons(bs,0.0062,buttons_ or 'hide',(-1,0,0))),weave=0.00006 if leather else 0.0003,period=4,rough=0.9,seed=18))
+    grid('jerkin','jerkin',fn,ss,[0,0.03,0.19,0.38,0.57,0.77,0.97,1.0],hang_weights(0.97,0.93,0.73),px=px,lod=((11,5),(7,3)),paint=Paint(dye,decos(dec,worn(mends),buttons(bs,0.0062,buttons_ or 'hide',(-1,0,0))),weave=0.00006 if leather else 0.0003,period=4,rough=0.9,seed=18))
 def garment_coat(dye='ochre',long=0.62,flare=1.0,open=(0.055,0.070,0.085,0.12),buttons_='hide',n=8,cuff=0.0,collar_=0.0,off=0.0,pockets=0.80,sleeves_='long',ease=0.019,
                  mends=(),elbows=(),faded_=0.5,mud_=0.4,trim=None,vents=True,px=(512,256),lapel=0.0):
     """Comes off in warm weather. long: height of the hem. open: half the gap at chest, waist, hip and hem. cuff: metres turned back.

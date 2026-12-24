@@ -96,7 +96,7 @@ def garment_petticoat(dye='madder',hem=0.108,stripes=True,around=(-130,22)):
     """only what shows is made: around, in degrees, where the skirt is tucked up over it"""
     a0,a1=[(a+180)/360 for a in around]
     def fn(S,T):
-        phi=-math.pi+S*2*math.pi; hz=hem+0.008*np.sin(phi*4+0.5)+0.015*smoothstep(0.5,1.0,np.sin(-phi)); z=hz+(0.80-hz)*np.clip((T-0.08)/0.92,0,1); k=np.interp(z,[0.1,0.45,0.8],[0.87,0.84,0.80])
+        phi=-math.pi+S*2*math.pi; hz=hem+0.008*np.sin(phi*4+0.5)+0.015*smoothstep(0.5,1.0,np.sin(-phi)); z=hz+(0.80-hz)*np.clip((T-0.08)/0.92,0,1); k=np.interp(z,[0.1,0.45,0.8],[0.885,0.865,0.80])
         x,y=_ring(z,phi,_sa(z)*k,np.where(np.cos(phi)>=0,_sbf(z),_sbb(z))*k); f=0.012*np.sin(phi*11+1+0.5*np.sin(phi*3))*smoothstep(0.75,0.2,z)+0.028*np.exp(-((z-0.46)/0.2)**2)*np.exp(-(pdiff(phi,rad(28*FREE))/0.5)**2)
         inner=np.clip((0.08-T)/0.08,0,1); l=np.hypot(x,y); f=f-0.01*inner; return np.stack([cx(z)+x+x/l*f,cy(z)+y+y/l*f,z+0.014*inner],-1)
     def dec(part,S,T,P,col,h,rg):
@@ -146,17 +146,17 @@ def over_all():
     G=gaussian_filter(R0,(2.0,2.4),mode=('nearest','wrap')); R=gaussian_filter(np.maximum(R0*0.985,G),(0.9,1.1),mode=('nearest','wrap')); s=RectBivariateSpline(zs,phis,R,kx=1,ky=1); return lambda z,phi: s.ev(z,phi)
 def drape_weights(arm):
     def w(V,st):
-        t=torso_weights(V,st); x,z=V[:,0]-cx(V[:,2]),V[:,2]; k=smoothstep(body.SH*0.80,body.SH*1.45,np.abs(x))*smoothstep(1.345,1.25,z)*arm; o={b:v*(1-k) for b,v in t.items()}
+        t=torso_weights(V,st); x,z=V[:,0]-cx(V[:,2]),V[:,2]; k=smoothstep(body.SH*0.62,body.SH*1.20,np.abs(x))*smoothstep(1.352,1.29,z)*arm*0.72; o={b:v*(1-k) for b,v in t.items()}
         o['upperarm_L']=k*(x>0); o['upperarm_R']=k*(x<0); lo=o.pop('hips'); o['spine']=o['spine']+lo; return o
     return w
-def garment_kerchief(dye='unbleached',long=1.235,point=0.075,cross=1.125,mends=(),ease=0.0105):
+def garment_kerchief(dye='unbleached',long=1.235,point=0.075,cross=1.125,mends=(),ease=0.0130):
     """over the shoulders, a point behind, the ends crossed on the breast and tucked in. long: its edge at the sides. cross: height where the ends meet."""
     R=over_all(); edge=lambda z: np.interp(z,[cross,cross+0.05,1.28,1.352],[-7,4,21,34])
     def fn(S,T):
         s=np.clip((S-0.02)/0.96,0,1); t=np.clip((T-0.05)/0.95,0,1); a0=s*360; a0=np.where(a0>180,360-a0,a0); low=np.interp(a0,[0,14,40,75,110,140,180],[cross,cross+0.018,long-0.045,long,long-0.006,long-0.030,long-point]); top=np.interp(a0,[0,40,90,180],[1.348,1.353,1.356,1.359])
         z=low+(top-low)*t; g=edge(z); ph=np.radians(g+s*(360-2*g)); a=np.degrees(np.minimum(ph,2*math.pi-ph)); sd=np.where(s<0.5,1.0,-1.0); p=pdiff(ph,0)
         fo=np.sin(a*0.20+(1.36-z)*58+sd)*smoothstep(1.0,0.8,t)*(0.35+0.65*smoothstep(80,20,a))+0.7*np.sin(a*0.13-(1.36-z)*40)*smoothstep(70,130,a)*(1-t)        # gathered toward the crossing, slack behind
-        e=np.clip((0.02-S)/0.02,0,1)+np.clip((S-0.98)/0.02,0,1)+np.clip((0.05-T)/0.05,0,1); r=R(z,p)+ease+0.0034*fo+0.0055*(sd>0)*smoothstep(34,12,a)+0.0045*smoothstep(75,45,a)*smoothstep(0.75,0.45,t)-0.0050*np.clip(e,0,1)-0.0165*smoothstep(0.86,1.0,t)+0.005*np.exp(-((t-0.84)/0.09)**2)+0.0065*np.exp(-((a-88)/28)**2)
+        e=np.clip((0.02-S)/0.02,0,1)+np.clip((S-0.98)/0.02,0,1)+np.clip((0.05-T)/0.05,0,1); r=R(z,p)+ease+0.0034*fo+0.0055*(sd>0)*smoothstep(34,12,a)+0.0045*smoothstep(75,45,a)*smoothstep(0.75,0.45,t)-0.0050*np.clip(e,0,1)-0.0165*smoothstep(0.86,1.0,t)+0.005*np.exp(-((t-0.84)/0.09)**2)+0.0095*np.exp(-((a-85)/30)**2)
         return np.stack([cx(z)+np.sin(p)*r,cy(z)-np.cos(p)*r,z],-1)
     def dec(part,S,T,P,col,h,rg):
         d=np.minimum(np.minimum(S,1-S)*0.95,T*0.15); col=mix(col,col*0.70,stitch(d-0.012,S*0.9+T*0.2,0.0012,0.007)*0.7); h=h+0.0009*np.exp(-((d-0.005)/0.004)**2); a=np.minimum(S,1-S)
