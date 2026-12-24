@@ -16,7 +16,7 @@ void vertex() {
 	vec3 at = MODEL_MATRIX[3].xyz;
 	float big = length(MODEL_MATRIX[0].xyz);
 	float t = min(age, 1.0);
-	at -= normalize(MODEL_MATRIX[2].xyz) * 0.34 * sqrt(t) * big;
+	at -= normalize(MODEL_MATRIX[2].xyz) * 0.25 * sqrt(t) * big;
 	at += vec3(wind.x * 0.12, 0.13, wind.y * 0.12) * t * t;
 	vec2 q = VERTEX.xy * mix(0.05, 0.42, sqrt(t)) * big * step(age, 1.0);
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * vec4(at, 1.0) + vec4(q, 0.0, 0.0));

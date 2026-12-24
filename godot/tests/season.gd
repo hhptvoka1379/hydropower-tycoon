@@ -69,8 +69,8 @@ func _go() -> void:
 		land._sow(key, 0, box, 1.0, 1.0)
 		for k in 6:
 			for i in range(15, box[k].size(), 16):
-				sorts.get_or_add(k, {})[snappedf(box[k][i], 0.1)] = true
-	check("every tuft says what it is %s" % [sorts], sorts[0].has(1.0) and sorts[1].has(0.7) and sorts[3].keys() == [0.6] and sorts[2].keys() == [0.4] and sorts[4].keys().all(func(a: float) -> bool: return a < 0.33))
+				sorts.get_or_add(k, {})[roundi(box[k][i] * 10.0)] = true
+	check("every tuft says what it is %s" % [sorts], sorts[0].has(10) and sorts[1].has(7) and sorts[3].keys() == [6] and sorts[2].keys() == [4] and sorts[4].keys().all(func(a: int) -> bool: return a < 4))
 	for kind: String in ["oak", "thorn", "apple", "yew"]:
 		var c: PackedColorArray = land._tree(kind, 3)[0][2]
 		var n := [0, 0, 0]       # blossom, leaf, wood or evergreen

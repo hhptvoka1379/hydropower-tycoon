@@ -19,7 +19,7 @@ const VIEWS := {      # x, z, look at, metres above your eyes
 	"folk": [0.0, 0.0, Vector3.ZERO, 0],
 	"breath": [0.0, 0.0, Vector3.ZERO, 0],        # close beside whoever it is, every puff held half out
 	"horse": [0.0, 0.0, Vector3.ZERO, 0],
-	"midges": [9.0, 41.0, Vector3(4.0, 0.2, 44.0), 0],
+	"midges": [0.0, 0.0, Vector3.ZERO, 0],
 }
 var m: Node3D
 
@@ -57,6 +57,7 @@ func _go() -> void:
 		for day: float in _numbers(a, "day", [1, 4, 7, 10]):
 			m.tale.day = int(day)
 			for hour: float in _numbers(a, "hour", [6.2, 12.0, 19.0]):
+				m.weather.looked = 0.0
 				var f: Node3D = {breath = m.place.tomas, horse = m.place.horse}.get(name_)
 				for i in (80 if f else 14):
 					m.hour = hour
@@ -81,6 +82,9 @@ func _place(name_: String) -> Array:
 					c += Vector2(p[0], p[1]) / area.points.size()
 				var from := c.lerp(Vector2(area.points[0][0], area.points[0][1]), 0.75)
 				return [from.x, from.y, Vector3(c.x, land.height(c.x, c.y) + 1.0, c.y), 0]
+	if name_ == "midges":
+		var x: float = land.cx(44.0) - 3.5
+		return [x + 4.5, 42.0, Vector3(x, land.water_level(x, 44.0) + 1.3, 44.0), 0]
 	if name_ == "folk":
 		var f: Vector3 = m.place.tomas.position
 		return [f.x + 1.6, f.z + 1.6, f + Vector3(0, 1.5, 0), 0]
