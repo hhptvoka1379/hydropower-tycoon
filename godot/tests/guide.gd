@@ -293,4 +293,4 @@ func _binding() -> void:
 	check("and then the three are a bunch", _bunches().size() == 1 and _bunches()[0].get_meta("right"))
 
 func _told_why() -> bool:
-	return line.hang > 0.0 and line.reply.text != ""
+	return "This one" in m.get_node("Hob").words

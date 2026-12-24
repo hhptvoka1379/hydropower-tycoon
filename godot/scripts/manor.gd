@@ -5,6 +5,7 @@ extends Node3D
 const Folk := preload("res://scripts/folk.gd")
 const Talk := preload("res://logic/talk.gd")
 const Name := preload("res://logic/name.gd")
+const Juno := preload("res://logic/juno.gd")
 
 const EDGE := Vector2(4.6, 0.6)        # where you begin, from the crossing; you face west, over the stream
 const RING := {"edgar": Vector2(0.4, -2.1), "thomas": Vector2(-1.9, -0.6), "perry": Vector2(-1.6, 1.4), "joan": Vector2(0.3, 2.2),
@@ -335,7 +336,7 @@ func _busy(who: String) -> bool:
 		return c != null and c.get("his") in ["waiting", "digging", "done"]
 	if who == "bram":
 		var t := m.get_node_or_null("Thicket")
-		return m.crew.tied or (t != null and t.get("bringing") == true)
+		return m.crew.tied or (t != null and t.get("bringing") == true) or (Juno.now(tale) == "gone" and talk.juno_told == "")
 	return false
 
 func _facts() -> Dictionary:
@@ -354,16 +355,17 @@ func _call_out(dt: float) -> void:
 			continue
 		if _busy(who):
 			continue
-		if seen.get(who) == what and m.played - float(seen_at.get(who, 0.0)) < 240.0:
+		var wants: bool = stage == "work" and talk.job(who, tale, true) != ""      # what they want of you, before any passing word
+		if not wants and seen.get(who) == what and m.played - float(seen_at.get(who, 0.0)) < 240.0:
 			continue
 		seen[who] = what
 		seen_at[who] = m.played
 		_turn(who, _you())
-		var first: String = talk.greeting(who, name_.to(who), tale.day)
-		if first != "":
+		var first: String = talk.greeting(who, name_.to(who), tale)
+		if first != "" or wants:
 			seen.erase(who)             # and the rest in a moment
-		say(who, first if first != "" else talk.remark(who, tale, facts))
-		hail = 5.0 if first != "" else 8.0
+		say(who, first if first != "" else talk.job(who, tale) if wants else talk.remark(who, tale, facts))
+		hail = 5.0 if first != "" else 12.0 if wants else 8.0
 		return
 
 func _jam_at(i: int) -> Vector2:
@@ -378,7 +380,7 @@ func _bog() -> Vector2:
 func _troubles() -> void:
 	if _you().distance_to(_jam_at(1)) < 30.0:
 		kept.wood = true
-	if kept.get("wood", false) and not tale.has("helped", {who = "bram"}) and _far("bram") < 14.0 and folk.bram.talk <= 0.0 and m.played > next_thicket and not _busy("bram"):
+	if kept.get("wood", false) and not Juno.done(tale) and not tale.has("helped", {who = "bram"}) and _far("bram") < 14.0 and folk.bram.talk <= 0.0 and m.played > next_thicket and not _busy("bram"):
 		_turn("bram", _you())
 		say("bram", Talk.THICKET[said_thicket % Talk.THICKET.size()])
 		said_thicket += 1
@@ -496,6 +498,8 @@ func use(kind: String, _thing: Node3D) -> bool:
 		_bring_news()
 	elif who == "thomas" and at_bog and not tale.has("helped", {who = "thomas"}):
 		say(who, talk.pick(who, "bog", Talk.BOG))
+	elif stage == "work" and talk.job(who, tale, true) != "":
+		say(who, talk.job(who, tale))
 	else:
 		say(who, talk.remark(who, tale, _facts()))
 		seen[who] = talk.news_of(tale, _facts())
@@ -514,7 +518,7 @@ func shout(words: String) -> bool:
 				best = who
 		if best:
 			_turn(best, _you())
-			var first: String = talk.greeting(best, name_.to(best), tale.day)
+			var first: String = talk.greeting(best, name_.to(best), tale)
 			_answer.call_deferred(best, first if first != "" else talk.pick(best, "day", Talk.GOOD_DAY[best]))
 	return false               # the lads and the others hear it too
 
