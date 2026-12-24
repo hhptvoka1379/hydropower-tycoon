@@ -264,7 +264,7 @@ func by_horse(body: RigidBody3D) -> bool:
 		if m.crew.tied:
 			break
 	if not m.crew.tied:
-		tell("could not tie %.0f kg" % drift.kg(body))
+		tell("could not tie %.0f kg" % (drift.kg(body) if is_instance_valid(body) else 0.0))
 		return false
 	await go(from_jam().x + 7.5 + wide, clampf(m.pos.z, from_jam().y + 4.0, from_jam().y + 12.0), 0.8)
 	if place.lads.any(func(l: Node3D) -> bool: return m.land.height(l.position.x, l.position.z) - m.land.fall(l.position.z) < -0.3):

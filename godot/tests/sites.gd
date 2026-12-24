@@ -73,6 +73,7 @@ func _play(_w: Node) -> void:
 		check("its timber stays within reach (%d loose, %d gone further)" % [mine.size(), far.size()], not mine.is_empty() and far.is_empty())
 		if far:
 			print(far.map(func(b: RigidBody3D) -> Vector3: return b.global_position.snappedf(0.1)))
+	await _hemmed_in()
 	check("the first jam never noticed", not sites[0].opened and sites[0].jam.logs.size() == 25 and not m.tale.has("log_out", {jam = 0}))
 	var last: Node3D = sites[3]
 	last.draw_lump()
@@ -81,3 +82,21 @@ func _play(_w: Node) -> void:
 		last.jam.take(last.jam.logs[-1].id)
 	last.draw_lump()
 	check("a jam with no logs left is drawn from far off as nothing", drawn and last._lump.mesh == null)
+
+## Loose logs two high on all four sides, too high to climb: you must still get out, and logs must be solid again after.
+func _hemmed_in() -> void:
+	var at := Vector2(m.place.sites[3].pile_at.x - 5.0, m.place.sites[3].at.y + 14.0)
+	await w.stand(at.x, at.y)
+	var home: Vector3 = m.pos
+	var logs: Array = m.drift.loose.slice(0, 8)
+	for i in logs.size():
+		var way := Vector3.RIGHT.rotated(Vector3.UP, PI * 0.5 * (i % 4))
+		logs[i].freeze = true
+		logs[i].global_transform = Transform3D(Basis(Quaternion(Vector3.UP, way.cross(Vector3.UP))), home + way * (0.35 + logs[i].get_meta("r")) + Vector3(0, 0.5 if i < 4 else 1.2, 0))
+	w.press(KEY_W, true)
+	await w.wait(2.0)
+	var held: float = m.pos.distance_to(home)
+	await w.wait(5.0)
+	w.press(KEY_W, false)
+	check("hemmed in by %d loose logs you are held (%.1f m), then worm out (%.1f m)" % [logs.size(), held, m.pos.distance_to(home)], logs.size() == 8 and held < 1.0 and m.pos.distance_to(home) > 1.5)
+	check("and loose logs are solid to you again", m.player.collision_mask & 4 != 0)

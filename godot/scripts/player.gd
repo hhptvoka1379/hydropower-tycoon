@@ -17,6 +17,8 @@ var ended := 0.0             # time since the water let go
 var tumble := 0.0
 var hoist := 0.0             # still pulling yourself up
 var eye := EYE
+var _spot := Vector3.ZERO    # where you last got a metre further
+var _pushing := 0.0          # and how long you have pushed against loose timber since
 
 func _ready() -> void:
 	var c := CollisionShape3D.new()
@@ -59,12 +61,37 @@ func step(dt: float, wish: Vector3) -> void:
 		if _clamber(dt, wish):
 			return
 		move_and_slide()
+		_squeeze(dt, wish)
 	if position.y < land.height(position.x, position.z) - 0.6:      # never through the ground
 		position.y = land.height(position.x, position.z)
 		velocity.y = 0.0
 	tumble = move_toward(tumble, 1.0 if swept else 0.0, dt * (3.0 if swept else 0.8))
 	var afloat: float = maxf(0.35, float(level.call(position)) - position.y + 0.12)
 	eye = lerpf(eye, minf(afloat, EYE) if swept else EYE, 1.0 - exp(-dt * (6.0 if swept else 2.2)))
+
+## Loose timber can close round you and over you, with no way out on any side: push for a while and you worm through.
+func _squeeze(dt: float, wish: Vector3) -> void:
+	if position.distance_to(_spot) > 1.0:
+		if collision_mask & 4 or not _in_timber():
+			collision_mask |= 4
+			_spot = position
+			_pushing = 0.0
+		return
+	for i in get_slide_collision_count():
+		var b := get_slide_collision(i).get_collider() as CollisionObject3D
+		if wish.length() > 0.2 and b and b.collision_layer & 4:
+			_pushing += dt
+			break
+	if _pushing > 3.0:
+		collision_mask = 1 | 2
+
+func _in_timber() -> bool:
+	var q := PhysicsShapeQueryParameters3D.new()
+	q.shape = (get_child(0) as CollisionShape3D).shape
+	q.transform = global_transform.translated(Vector3(0, 0.85, 0))
+	q.collision_mask = 4
+	q.exclude = get_collision_exceptions().map(func(b: PhysicsBody3D) -> RID: return b.get_rid())
+	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 func _carried(dt: float, wish: Vector3, run: Vector3, d: float) -> void:
 	var to := run + wish.limit_length(1.0) * 0.8           # you can only strike out a little for the bank
