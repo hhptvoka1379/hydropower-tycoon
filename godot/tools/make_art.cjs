@@ -90,7 +90,7 @@ ${row('tools', 'O', 'Take up another tool', 'The rod, the billhook, the lever, o
 ${row('map', 'P', 'Unfold your map', 'You draw it as you walk.')}
 <hr><h3>Of Timber, when it is loose</h3><div class="three">
 ${col('hold', 'Take hold', 'Click a log and walk off with its end. Click again to let it lie.')}
-${col('bunch', 'Bind it up', 'Lay three or more even on the bank. Take the twine from your pouch and click one.')}
+${col('bunch', 'Bind it up', 'Lay three side by side, rope in hand, and click one. Click again for the horse.')}
 ${col('pry', 'Heavy ones', 'What you cannot drag, the lever will shift. Click, and it goes the way you face.')}
 </div>
 <hr><div class="foot">Walk with W A S D. &nbsp;Look with mouse, trackpad or arrows.<br>Click to use what is in your hands, or to deal with whoever is before you.<br>Or speak to them: 1 kindly, 2 drily, 3 rudely. Word gets round.<br>Or press \\ and write: \\go mill, \\jobs, \\next. &nbsp;\\help tells the rest.<br><i>Click to fold this away. H unfolds it again.</i></div>`;
