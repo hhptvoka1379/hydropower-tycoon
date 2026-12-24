@@ -89,19 +89,22 @@ def sheet(key,px):
     if key not in ATLAS: ATLAS[key]=px
     return key
 def pack(size=1024):
-    """largest first into the lowest free corner, on a 32 px grid"""
-    g=size//32; free=np.ones((g,g),bool); RECT.clear()
-    for key,(w,h) in sorted(ATLAS.items(),key=lambda a:(-max(a[1]),-a[1][0]*a[1][1],a[0])):
-        cw,ch=-(-w//32),-(-h//32); done=False
-        for y in range(g-ch+1):
-            for x in range(g-cw+1):
-                if free[y:y+ch,x:x+cw].all():
-                    free[y:y+ch,x:x+cw]=False; RECT[key]=(x*32,y*32,w,h); done=True; break
-            if done: break
-        if not done:
-            asked=sum(w*h for w,h in ATLAS.values())/size**2
-            raise SystemExit(f'the paint sheet is full at "{key}" ({asked:.0%} asked for): give something a smaller px=. '+', '.join(f'{k} {w}x{h}' for k,(w,h) in sorted(ATLAS.items(),key=lambda a:-a[1][0]*a[1][1])[:12]))
-    return 1-free.mean()
+    """lays everything on one sheet, on a 32 px grid. If it will not go, the largest cloth gives up a little and we try again."""
+    g=size//32; want={k:list(v) for k,v in ATLAS.items()}
+    def lay(order):
+        free=np.ones((g,g),bool); out={}
+        for key in order:
+            w,h=want[key]; cw,ch=-(-w//32),-(-h//32); at=next(((x,y) for y in range(g-ch+1) for x in range(g-cw+1) if free[y:y+ch,x:x+cw].all()),None)
+            if at is None: return None
+            free[at[1]:at[1]+ch,at[0]:at[0]+cw]=False; out[key]=(at[0]*32,at[1]*32,w,h)
+        return out,1-free.mean()
+    for _ in range(60):
+        for f in (lambda k:(-max(want[k]),-want[k][0]*want[k][1],k),lambda k:(-want[k][1],-want[k][0],k),lambda k:(-want[k][0]*want[k][1],k),lambda k:(-want[k][0],-want[k][1],k)):
+            r=lay(sorted(want,key=f))
+            if r: RECT.clear(); RECT.update(r[0]); return r[1]
+        k=max((k for k in want if k not in('head','hand')),key=lambda k:want[k][0]*want[k][1]); m=0 if want[k][0]>=want[k][1] else 1; want[k][m]-=32
+        if want[k][m]<64: break
+    raise SystemExit('the paint sheet cannot hold all this')
 
 def _sub(a,n): return np.interp(np.linspace(0,len(a)-1,n),np.arange(len(a)),a)
 def grid(name,kind,fn,ss,ts,weights,px=(64,64),key=None,closed=False,out=None,wrap_uv=(0,1,0,1),lod=None,even=False,push=0.0,paint=None,cull=None):

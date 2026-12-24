@@ -31,6 +31,7 @@ for w in whats:
     if a in('whole','bare'): shots(w,(330,660),5.0*k,0.82*k,92,I(0,-45,90,180),coat=a=='whole')
     elif a=='face': shots(w,(480,560),1.5*k,fz,175,I(12,-32,40),18,3)
     elif a=='form': shots(w,(420,500),1.5*k,fz,165,I(*[me.stance['head'][0]*-1+q for q in (0,-45,-90)]),18,3)
+    elif a=='close': shots(w,(620,720),1.5*k,fz-0.02*k,215,I(me.stance['head'][0]*-1+8,me.stance['head'][0]*-1-38),30,2)
     elif a=='turn': shots(w,(400,460),1.5*k,fz,150,I(0,45,90,180,-90,-45,20,-15))
     elif a=='bust': shots(w,(480,560),2.0*k,1.30*k,118,I(0,-40,150),18,3)
     elif a=='arms': shots(w,(420,420),2.0*k,1.05*k,120,I(0,60,-60,180),16)

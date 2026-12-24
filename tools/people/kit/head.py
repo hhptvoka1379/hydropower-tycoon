@@ -24,7 +24,7 @@ def hup(x): return (0.45+0.55*MO['up'])*np.interp(x,[-26,-25,-20,-14,-6,0,6,14,2
 def hlo(x): return (0.45+0.55*MO['low'])*np.interp(x,[-26,-25,-20,-14,-7,0,7,14,20,25,26],[0,0.2,3.0,6.4,8.8,9.3,8.9,6.5,3.1,0.2,0])
 
 # ---- eyes
-EYE_C={1:np.array([30.3,-66.8,0.0]),-1:np.array([-30.1,-66.8,-0.15])}
+EYE_C={1:np.array([30.3,-65.3,0.0]),-1:np.array([-30.1,-65.3,-0.15])}
 EYE_R=12.3
 AX=np.array([-13.9,-10.4,-5.7,0,5.5,10.2,13.9])
 ZUP=np.array([-1.3,1.7,3.9,4.5,3.9,2.4,0.1])
@@ -48,14 +48,16 @@ def nose_height(x,z):
     tip=(17.6*NO['out']/0.83+NO['tip'])*np.exp(-np.abs(np.hypot(x/(8.9*nw),(z+39.2)/np.where(z>-39.2,10.5,8.0)))**2.3); h=_smax(h,tip,1.8)
     col=np.interp(z,[-55,-53,-50,-46,-42,-36,-30],[0,0.8,5.2,10.5,13.0,8.0,0])*NO['out']/0.83*np.exp(-np.abs(x/3.6)**2.4); h=_smax(h,col,1.2)
     for s in (1,-1):
-        wing=10.6*np.exp(-np.abs(np.hypot((x-s*11.0*nw)/(6.0*nw),(z+44.6-0.10*(np.abs(x)-11))/np.where(z>-44.6,7.4,5.2)))**2.7); h=_smax(h,wing,1.0)
+        wing=9.4*np.exp(-np.abs(np.hypot((x-s*10.6*nw)/(6.6*nw),(z+44.6-0.10*(np.abs(x)-11))/np.where(z>-44.6,8.4,5.2)))**2.3); h=_smax(h,wing,2.2)
     for s in (1,-1):
         u=(x-s*6.6*nw)*s; v=z+47.7; a=0.45; h=h-(1.6 if mesh else 4.6)*np.exp(-np.abs(np.hypot((u*math.cos(a)+v*math.sin(a))/(3.2*nw),(-u*math.sin(a)+v*math.cos(a))/1.9))**2.4)
-        h=h-1.2*np.exp(-((x-s*17.4*nw)/2.4)**2-((z+44)/6.5)**2)                                                 # the crease round the wing
+        h=h-0.8*np.exp(-((x-s*17.6*nw)/2.4)**2-((z+44)/6.5)**2)                                                 # the crease round the wing
     return h
 def base_dy(x,z):
     """everything that is not skull, along +y (back); negative = forward"""
     x=np.asarray(x,float); z=np.asarray(z,float); ax=np.abs(x); d=np.zeros_like(x)
+    for s in (1,-1):
+        d-=1.6*np.exp(-(((x-s*33)/17)**2+((z+12)/6.5)**2))          # the pad of the lower lid
     for s in (1,-1):      # round the eyes; the sockets themselves are in the skull
         c=EYE_C[s][0]; dx=(x-c)*s
         d-=EY['hood']*np.exp(-((dx-4)/12)**2-((z-9.5)/4.0)**2)          # skin that hangs over the lid
@@ -151,7 +153,7 @@ def build(spacing=1.0):
                     w=smoothstep(8.0,13.8,abs(d))
                     y=ys*(1-w)+(yc-[0.3,1.3,1.0,0.3][k])*w
                     if k>=2:      # the lid runs out into the face: whichever stands further forward, rounded over
-                        b=ys if rr*rr-lx*lx-lz*lz>12 else yc+3.0; m_=min(b,yc); y=m_-1.2*math.exp(-abs(b-yc)/1.6)*(1.0 if k==2 else 0.5)
+                        b=ys if rr*rr-lx*lx-lz*lz>12 else yc+3.0; m_=min(b,yc); y=m_-1.0*math.exp(-abs(b-yc)/1.6)*(k==2); y=y*[0,0,0.80,0.45][k]+(yc-0.3)*[0,0,0.20,0.55][k]
                     # never sink into the eyeball
                     r2=12.45**2-lx*lx-lz*lz
                     if r2>0: y=min(y,c[1]-math.sqrt(r2))
@@ -311,7 +313,8 @@ def eyeball(s,target_local,nseg=16):
         a0=1+k*nseg; a1=a0+nseg
         for j in range(nseg):
             F.append([a0+j,a1+j,a1+(j+1)%nseg,a0+(j+1)%nseg])
-    return warp_eye(s,np.array(V)),F,UV
+    V=np.array(V); V[:,1]+=2.2*np.maximum(np.abs(V[:,2]-c[2])-5.2,0)      # behind the lids it falls away, or it comes through them
+    return warp_eye(s,V),F,UV
 
 def ear_fn(s):
     """T: 0 hollow of the ear, over the inner ridge and the rolled rim, 1 behind it on the skull. S goes round from the back."""

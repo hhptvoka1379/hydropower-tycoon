@@ -86,7 +86,7 @@ def build_head():
     for s,sd in ((1,'L'),(-1,'R')):
         V,Fe,UVe=head.eyeball(s,look,nseg=10)
         ep=part('eye'+sd,'eye',head_world(V,np.ones(len(V))),Fe,[[UVe[i] for i in f] for f in Fe],'eye',(64,64),{'eye_'+sd:np.ones(len(V))},paint=lambda cv,p: paint.paint_eye(cv,'eye'))
-    if 'coif' not in me.wear: ears((9,[0,0.16,0.32,0.62,0.76,0.88,1.0]))
+    if 'coif' not in me.wear: ears((13,[0,0.16,0.32,0.62,0.76,0.88,1.0]))
 def ears(res):
     for s,sd in ((1,'L'),(-1,'R')):
         fn=head.ear_fn(s); g=lambda S,T,fn=fn: head_world(fn(S,T),np.ones(np.shape(S)))

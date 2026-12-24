@@ -24,6 +24,7 @@ def worn(m):
     return decos(*[mended(**a) for a in m])
 
 # ================================================================== sleeves, for shirts, shifts and coats
+UNDER={}      # how far out the shirt sleeve reaches, for the coat sleeve that must go over it
 def sleeves(name,to='long',ease=0.010,dye_='linen',px=(128,128),cuff=None,ruffle=0.0,coat=False,mends=(),wool=False,seed=7,folds=1.0,roll=0.013,deco=None):
     """to: 'high' above the elbow, 'rolled' just above it, 'pushed' bunched on the forearm, 'long' to the wrist.
     The cloth lies on the shoulder and hangs from the arm below it. ruffle: metres of fine linen falling over the hand."""
@@ -42,8 +43,15 @@ def sleeves(name,to='long',ease=0.010,dye_='linen',px=(128,128),cuff=None,ruffle
             if to=='pushed': f=f+0.0085*np.abs(np.sin(u*95+0.7*np.sin(np.radians(q)+sg)))*smoothstep(end-0.13,end-0.04,u)
             if to in('rolled','high'): f=f+0.004*np.sin(u*130+1.4*np.sin(np.radians(2*q)))*smoothstep(end-0.09,end-0.02,u)
             if to=='long' and not coat: f=f+0.010*smoothstep(end-0.10,end-0.045,u)*smoothstep(end-0.018,end-0.035,u)-e*0.75*smoothstep(end-0.045,end-0.012,u)
-            r=r+f*folds*min(1,ease/0.008+0.25); r=r*smoothstep(-0.075,0.004,u)
-            return r
+            r=r+f*folds*min(1,ease/0.008+0.25)
+            if coat and sd in UNDER:
+                m=np.max([UNDER[sd](q+a,u+b) for a in(-18,0,18) for b in(-0.022,0,0.022)],0)+0.0062; r=np.maximum(r,m)
+            return r*smoothstep(-0.075,0.004,u)
+        if not coat:
+            def un(q,u,r_=r_,sd=sd):
+                k=smoothstep(-0.075,0.004,u); r=r_(q,np.minimum(u,end))/np.maximum(k,0.05)*(u<end+0.006); a=arm_r(sd,q,np.full(np.shape(u),end),MU*0.6)+roll+0.004
+                return np.maximum(r,np.where((u>end-0.050)&(u<end+0.008),a,0)) if to in('rolled','high') else r
+            UNDER[sd]=un
         def fn(S,T,A=A,r_=r_):
             t=np.clip((T-0.0)/0.965,0,1); u=beg+(end-beg)*t; q=S*360; r=r_(q,u); r=np.where(T>0.965,r-(T-0.965)/0.035*0.006,r); return A.at(q,u,r)
         hi=(UPPER-beg)/(end-beg)
@@ -176,8 +184,8 @@ def garment_breeches(dye='brown',full=1.0,below=0.050,mends=(),fly=True,ribbons=
         A=LEG[sd]; L1=A.len[0]; u1=L1+below; u0=-0.160; H=J['thigh_'+sd]
         def fn(S,T,sg=sg,A=A,sd=sd,u1=u1):
             q=S*360; t=np.clip((T-0.03)/0.97,0,1); u=u1+(u0-u1)*t
-            puff=np.interp(u1-u,[0,0.018,0.030,0.065,0.13,0.25,0.36,0.6],[0.0035,0.0055,0.0065,0.0175,0.0225,0.0190,0.0150,0.012])*np.where(u1-u>0.03,full,1)
-            g=np.sin(np.radians(q)*11+sg)*0.0030*np.exp(-((u1-u-0.052)/0.026)**2)+0.0050*np.sin(np.radians(q)*3+u*17+sg)*smoothstep(0.05,0.14,u1-u)*smoothstep(0.42,0.30,u1-u)
+            puff=np.interp(u1-u,[0,0.018,0.030,0.065,0.13,0.25,0.36,0.6],[0.0065,0.0085,0.0090,0.0180,0.0225,0.0190,0.0150,0.012])*np.where(u1-u>0.03,full,1)
+            g=np.sin(np.radians(q)*11+sg)*0.0012*np.exp(-((u1-u-0.052)/0.026)**2)+0.0050*np.sin(np.radians(q)*3+u*17+sg)*smoothstep(0.05,0.14,u1-u)*smoothstep(0.42,0.30,u1-u)
             g=g+0.0046*np.sin(u*115+1.5*np.sin(np.radians(q)))*bumpq(q,90,60)*np.exp(-((u-L1)/0.045)**2)                       # crumpled behind the knee
             r=leg_r(sd,q,u)+puff+g*min(1,full); r=np.where(T<0.03,r-(0.03-T)/0.03*0.007,r); P=A.at(q,u,r)
             z=0.840-np.minimum(u,0.10); qq=np.where(q>270,q-360,q); inner=(qq>90); phi=np.radians(np.where(inner,0,90+np.clip(qq,-90,90)))*sg
@@ -298,11 +306,11 @@ def garment_jerkin(dye='leather',long=0.90,open=(0.0,0.0,0.004,0.02),neck=0.10,b
     if buttons_: bs=[column(np.array(z),np.array(gap_phi(np.array(z),g(z)+0.010)),off+0.002,flare) for z in np.linspace(1.340-neck,max(long+0.03,0.93),n)]
     deg=np.array([0,24,44,62,76,90,104,122,150,180]); ss=np.r_[deg,(360-deg[:-1])[::-1]]/360; ss=np.r_[0,0.022,(0.022+0.956*ss)[1:-1],0.978,1]
     grid('jerkin','jerkin',fn,ss,[0,0.03,0.17,0.32,0.48,0.64,0.80,0.97,1.0],hang_weights(0.95,0.90,0.64),px=px,lod=((11,5),(7,3)),paint=Paint(dye,decos(dec,worn(mends),buttons(bs,0.0062,buttons_ or 'hide',(-1,0,0))),weave=0.00006 if leather else 0.0003,period=4,rough=0.9,seed=18))
-def garment_coat(dye='ochre',long=0.62,flare=1.0,open=(0.055,0.070,0.085,0.12),buttons_='hide',n=8,cuff=0.0,collar_=0.0,off=0.0,pockets=0.80,sleeves_='long',ease=0.015,
+def garment_coat(dye='ochre',long=0.62,flare=1.0,open=(0.055,0.070,0.085,0.12),buttons_='hide',n=8,cuff=0.0,collar_=0.0,off=0.0,pockets=0.80,sleeves_='long',ease=0.019,
                  mends=(),elbows=(),faded_=0.5,mud_=0.4,trim=None,vents=True,px=(512,256),lapel=0.0):
     """Comes off in warm weather. long: height of the hem. open: half the gap at chest, waist, hip and hem. cuff: metres turned back.
     collar_: 0 none, 1 an ordinary turned one. trim: a dye for edges and buttonholes. elbows: patches on the sleeves."""
-    body.LAYER='coat'; base=0.0175+off+(0.008 if 'jerkin' in W else 0); g=front_edge(open)
+    body.LAYER='coat'; base=0.0195+off+(0.008 if 'jerkin' in W else 0); g=front_edge(open)
     top=lambda a: np.interp(a,[0,30,50,75,100,130,180],[1.318,1.328,1.348,1.350,1.352,1.360,1.362])
     def fn(S,T):
         s=np.clip((S-0.018)/0.964,0,1); t=np.clip((T-0.025)/0.955,0,1); z=long+(1.34-long)*t; p0=gap_phi(z,g(z)); phi=p0+s*(2*math.pi-2*p0); zt=top(np.abs(np.degrees(pdiff(phi,0)))); z=long+(zt-long)*t; a=np.abs(np.degrees(pdiff(phi,0)))
@@ -327,10 +335,10 @@ def garment_coat(dye='ochre',long=0.62,flare=1.0,open=(0.055,0.070,0.085,0.12),b
     bs=[]
     if buttons_: 
         for sx in (1,-1): bs+=[column(np.array(z),np.array(sx*gap_phi(np.array(z),g(z)+0.012)),base+0.004,flare) for z in np.linspace(1.285,0.93,n)]
-    deg=np.array([0,16,36,56,74,92,112,136,158,180]); ss=np.r_[deg,(360-deg[:-1])[::-1]]/360; ss=np.r_[0,0.018,(0.018+0.964*ss)[1:-1],0.982,1]
-    k=(1.02-long)/(1.34-long); ts=[0,0.025]+[0.025+0.955*a for a in (k*0.33,k*0.66,k,k+(1-k)*0.28,k+(1-k)*0.55,k+(1-k)*0.80)]+[0.98,1]
+    p0=math.degrees(float(gap_phi(np.array(1.24),g(1.24)))); deg=np.array([p0,44,62,80,98,122,150,180.0]); ss=(np.r_[deg,(360-deg[:-1])[::-1]]-p0)/(360-2*p0); ss=np.r_[0,0.018,(0.018+0.964*ss)[1:-1],0.982,1]      # the same columns as the shirt under it, so neither cuts through the other
+    k=(1.02-long)/(1.34-long); ts=[0,0.025]+[0.025+0.955*a for a in (k*0.33,k*0.66,k,k+(1-k)*0.26,k+(1-k)*0.50,k+(1-k)*0.70,k+(1-k)*0.86)]+[0.98,1]
     grid('coat','coat',fn,ss,ts,hang_weights(0.95,0.90,0.62),px=px,lod=((11,6),(7,4)),push=0.004,paint=Paint(dye,decos(dec,worn(mends),faded(faded_),mud(long+0.16,mud_) if mud_ else None,buttons(bs,0.0066,buttons_ or 'hide',(-1,0,0)) if bs else None),weave=0.0003,period=4,seed=21))
-    if collar_: collar('cocol',dye,gap=40,stand=-4,big=0.2+0.8*(collar_-1),point=5,inner=17,reach=26+14*(collar_-1),over=base+0.0065,wool=True,deco=lambda part,S,T,P,col,h,rg:(col*0.93,h,rg),seed=24)
+    if collar_: collar('cocol',dye,gap=40,stand=-4,big=0.2+0.8*(collar_-1),point=12,inner=17,reach=19+16*(collar_-1),over=base+0.0065,wool=True,deco=lambda part,S,T,P,col,h,rg:(col*0.93,h,rg),seed=24)
     sleeves('co',sleeves_,ease,dye,px=(128,256),cuff=cuff or None,coat=True,wool=True,mends=elbows,seed=22,deco=faded(faded_))
     body.LAYER=''
 def garment_leather_apron(dye='buff',long=0.44,bib=0.0,wide=72,off=0.030,tie='hide',wear=0.7,px=(256,256)):

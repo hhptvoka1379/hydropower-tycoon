@@ -79,13 +79,13 @@ def paint_hair(thin=0.0,fade=0.30,across=130,edge=0):
         k=np.clip((smoothstep(fade,0.02,tt+0.28*(a-0.5)+0.2*(b-0.5)) if fade>0.03 else 0)+thin*smoothstep(0.44,0.62,noise(np.stack([flow*1.4,T*1.5,0*S],-1),1.0,17+seed)),0,1)
         skin=TONES[me.skin['tone']][0]*(1-0.12*me.skin['sun']); col=mix(col,skin,k*0.85); h=h*(1-k)
         P=part.fn(S,T); dx,dy=metres_per_texel(P)
-        cv.put(part.rect,np.clip(col,0,1),height_normal(h,dx,dy),np.full(S.shape,0.50),patch_field(part,part.ao,S,T,part.closed))
+        cv.put(part.rect,np.clip(col,0,1),height_normal(h,dx,dy),np.full(S.shape,0.50),np.maximum(patch_field(part,part.ao,S,T,part.closed),np.clip(k*1.5,0,1)))
     return f
-def lock(ctrl,w,name='lock',cup=0.28,shape=(0.8,1.0,0.6,0.05),n=6,fall=False):
+def lock(ctrl,w,name='lock',cup=0.28,shape=(0.8,1.0,0.6,0.05),n=6,close=False):
     """one shaped lock: (degrees, height, mm off the skull) from root to tip"""
     pts=[]
     for thd,z,off in ctrl:
-        th=rad(thd); p=hang(np.array(th),np.array(float(z)),np.array(float(off))); pts.append(head_world(p,1.0))
+        th=rad(thd); p=(on_head if close else hang)(np.array(th),np.array(float(z)),np.array(float(off))); pts.append(head_world(p,1.0))
     mid=rad(ctrl[1][0]); nrm=HEAD_R@np.array([math.sin(mid),-math.cos(mid),0])
     return ribbon(pts,w*1.45,tuple(nrm),name,'lock',HEAD,n=n,taper=lambda t:np.interp(t,[0,0.3,0.75,1],shape),cup=cup,px=(128,64),key='lock',paint=paint_hair(0,0.0,9))
 
@@ -95,10 +95,10 @@ def build_hair():
     if st=='tucked': return tucked()
     hat='hat' in W or 'cap' in W; vol=H['volume']; thin=0.75 if st=='thin' else 0.0
     def shell(S,T):
-        th=-math.pi+S*2*math.pi; e=hairline(th)-2; top=np.minimum(cover(th)+2,107.0) if hat else 107.0+0*th
+        th=-math.pi+S*2*math.pi; e=hairline(th)-2; top=np.minimum(cover(th)-7,107.0) if hat else 107.0+0*th
         z=e+(top-e)*T; a=np.abs(np.degrees(th))
         full=smoothstep(0.0,0.4,T)*(0.45+0.55*smoothstep(50,120,a))*vol
-        lump=1.2*np.sin(th*7+me.seed)*np.sin(T*5+th*3)+0.8*np.sin(S*63)*smoothstep(0,0.5,T)
+        full=full*(1-0.65*hat*smoothstep(0.6,1.0,T)); lump=1.2*np.sin(th*7+me.seed)*np.sin(T*5+th*3)+0.8*np.sin(S*63)*smoothstep(0,0.5,T)
         part=-2.5*np.exp(-((np.degrees(th)-H['part'])/9)**2)*smoothstep(0.1,0.4,T)*(st!='thin')
         off=0.7+full+(lump*smoothstep(0.05,0.4,T)+part)*(0.4 if st=='thin' else 1.0)
         return head_world(on_head(th,z,off),np.ones(S.shape))
@@ -120,7 +120,7 @@ def build_hair():
             sd=1 if i%2 else -1; t=sd*(r.uniform(66,82) if i%5==0 else r.uniform(112,178)); e=float(hairline(rad(t)))
             z0=min(e+r.uniform(18,34),hatz(t)); end=min(e-r.uniform(4,16),L+r.uniform(-8,8)) if abs(t)>100 else e-r.uniform(2,9); o=vol*0.55
             c=[(t+sd*r.uniform(-1.5,1.5)*k,z0+(end-z0)*k/3,(0.5+o,1.4+o,1.0+o*0.7,0.8+o*0.4+r.uniform(0,1.6))[k]) for k in range(4)]
-            lock(c,r.uniform(0.012,0.018),n=4,shape=(0.75,1.0,0.75,0.12),cup=0.18)
+            lock(c,r.uniform(0.012,0.018),n=4,shape=(0.75,1.0,0.75,0.12),cup=0.18,close=True)
     for c in H['wisps']: lock(c[1],c[0],'wisp')
 
 def tucked():
@@ -131,7 +131,7 @@ def tucked():
         th=np.radians(-84+168*S); e=edge(th); a=np.abs(np.degrees(th)); part=np.exp(-(np.degrees(th)/7)**2)
         depth=np.interp(a,[0,12,30,50,62,72,84],[9,14,19,17,16,15,3])
         z=e+3-(depth+3)*(1-T)+1.5*np.sin(S*47)*(T<0.3)+3*part*(1-T)
-        off=0.8+5.2*smoothstep(0.0,0.65,T)+0.9*np.sin(S*63)*smoothstep(0,0.5,T)
+        off=0.1+5.9*smoothstep(0.0,0.65,T)+0.9*np.sin(S*63)*smoothstep(0,0.5,T)
         return head_world(on_head(th,z,off),np.ones(S.shape))
     grid('hairline','hair',fn,lin(19),[0,0.3,0.65,1.0],HEAD,px=(256,64),lod=((7,2),None),paint=paint_hair(0,0.34,130))
     for c in H['wisps']: lock(c[1],c[0],'wisp')

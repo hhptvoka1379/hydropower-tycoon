@@ -282,7 +282,7 @@ def paint_head(cv,part):
         for k,zz in enumerate((-128,-143,-157)):
             line=np.maximum(line,np.exp(-((z-zz-3*np.sin(th*2.1+k)-6*(an/60)**2)/0.9)**2)*smoothstep(75,40,an)*0.42*smoothstep(0.95,1.35,age))
         crs=np.abs(noise(P3,150,71)-0.5); line=np.maximum(line,smoothstep(0.03,0.0,crs)*smoothstep(70,110,an)*neck*0.5*old)
-    col=mix(col,mix(C(134,80,64),C(112,62,46),K['sun']*0.7),line*(0.52+0.10*min(age,1)+0.16*old))
+    col=mix(col,mix(C(134,80,64),C(112,62,46),K['sun']*0.7),line*(0.52+0.10*min(age,1)+0.08*old))
     # freckles and sun spots, a mole
     fr=smoothstep(0.70,0.80,noise(P3,520,9))*(cheeks*1.2+blob(0,-22,12,20)+0.25*smoothstep(-20,30,z)*front)
     col=mix(col,C(142,92,66),fr*0.55*K['freckles'])

@@ -29,7 +29,7 @@ def bone(p):
     d=join(d,ell(p,(0,-48,-61),(25,36.5,23)),12)                                                       # the arch of the teeth
     d=join(d,cap(p,(33,-64,-23),((51.5+3*m)*W+ck*0.6,-40,-17),8.5,8.0),10); d=join(d,cap(p,((51.5+3*m)*W+ck*0.6,-40,-17),((56+4*m)*W+ck,-14,-13),8.0,5.0),8); d=join(d,cap(p,((56+4*m)*W+ck,-14,-13),((55+4*m)*W,12,-12),5.0),8)      # cheekbone, and its bar back to the ear
     d=join(d,cap(p,((45.5+2*m)*W,-56,13),(48.5*W+2*m,-52,-14),4.6),7)                                                # outer rim of the socket
-    d=cut(d,ell(p,(31,-86+0.0*m,-1),(18.5,(8 if STAGE!='bone' else 38)+F['deep'],15.0-0.6*m)),7 if STAGE=='bone' else 10)                                # the socket
+    d=cut(d,ell(p,(31,-86,-1 if STAGE=='bone' else 4.5),(18.5,(3.0 if STAGE!='bone' else 38)+F['deep'],15.0-0.6*m if STAGE=='bone' else 11.5)),7 if STAGE=='bone' else 10)                                # the socket
     g=(37.0+6.0*m)*jw; gz=-66-4*m-F['jaw_low']; cy=-F['chin']*0.6
     jawd=cap(p,(52*W,9,-20),(g,2,gz),8.0,7.6+m,0.8)                                                      # up to the hinge
     jawd=join(jawd,cap(p,(g,2,gz),(26+2.5*m,-46,-86),7.6+m,9.2,0.9),8)                                    # along the jaw
