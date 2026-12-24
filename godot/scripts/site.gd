@@ -237,6 +237,7 @@ func take(id: String, hauled := false) -> Dictionary:
 			_settle(timber[p.id], was[p.id], p)
 	for gone: String in out.swept:
 		var b := _wash(gone, was[gone])
+		b.set_meta("wrench", 3.0)      # the water takes it right out of the face, whatever still stands there
 		b.linear_velocity = Vector3(randf_range(-0.6, 0.6), 0.4, 1.5)
 		b.angular_velocity = Vector3(randf_range(-0.5, 0.5), randf_range(-0.8, 0.8), 0)
 	for k: String in brush:         # clumps go with their logs
@@ -290,9 +291,10 @@ func _berth(long: float, r: float, nudge: float) -> Array:
 		ends.append(Vector3(pile_at.x + x, lerpf(y[0], y[1], inverse_lerp(-BEARER, BEARER, x)) + on.y, pile_at.z + on.x))
 	return ends
 
-## Either end or the middle near enough to the pile to be rolled on to it.
+## Near enough to the pile to be rolled on to it: the middle, or the end it was brought by. How near its other end
+## lies says nothing, or a long log left beside the pile would go on it. Whoever asks with more slack knows it is meant.
 func by_pile(b: RigidBody3D, slack := 1.6) -> bool:
-	return [-0.9, 0.0, 0.9].any(func(t: float) -> bool:
+	return ([-0.9, 0.0, 0.9] if slack > 1.6 else [0.0, b.get_meta("led", 0.0)]).any(func(t: float) -> bool:
 		var p: Vector3 = b.position + b.basis.y * float(b.get_meta("half")) * t
 		return absf(p.z - pile_at.z) < pile.wide + slack and absf(p.x - pile_at.x) < 3.6)
 
