@@ -58,10 +58,10 @@ func step(dt: float, wish: Vector3) -> void:
 		var lean := run * clampf(d / 0.6, 0.0, 1.0) * 0.45 + tug      # a current shoves before it takes you
 		var flat := Vector3(velocity.x, 0, velocity.z).lerp(wish * slow + lean, 1.0 - exp(-dt * (12.0 if is_on_floor() else 2.5)))
 		velocity = Vector3(flat.x, velocity.y - 14.0 * dt if not is_on_floor() else -0.5, flat.z)
+		_squeeze(dt, wish)
 		if _clamber(dt, wish):
 			return
 		move_and_slide()
-		_squeeze(dt, wish)
 	if position.y < land.height(position.x, position.z) - 0.6:      # never through the ground
 		position.y = land.height(position.x, position.z)
 		velocity.y = 0.0
@@ -77,20 +77,17 @@ func _squeeze(dt: float, wish: Vector3) -> void:
 			_spot = position
 			_pushing = 0.0
 		return
-	for i in get_slide_collision_count():
-		var b := get_slide_collision(i).get_collider() as CollisionObject3D
-		if wish.length() > 0.2 and b and b.collision_layer & 4:
-			_pushing += dt
-			break
+	if wish.length() > 0.2 and _in_timber(0.1):      # beside it will do: pushing, you touch it only now and then
+		_pushing += dt
 	if _pushing > 3.0:
 		collision_mask = 1 | 2
 
-func _in_timber() -> bool:
+func _in_timber(near := 0.0) -> bool:
 	var q := PhysicsShapeQueryParameters3D.new()
 	q.shape = (get_child(0) as CollisionShape3D).shape
 	q.transform = global_transform.translated(Vector3(0, 0.85, 0))
 	q.collision_mask = 4
-	q.exclude = get_collision_exceptions().map(func(b: PhysicsBody3D) -> RID: return b.get_rid())
+	q.margin = near
 	return not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 func _carried(dt: float, wish: Vector3, run: Vector3, d: float) -> void:
